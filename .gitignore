@@ -1,0 +1,15 @@
+dist/
+
+# local workspace while a library is developed next to this repository (ADR-0010)
+go.work
+go.work.sum
+
+# log_dir when it points inside the repository
+logs/
+
+# working files of local tooling, never part of the repository
+.tmp-stage/
+.remote-scripts/
+
+# leftovers of files deleted while open on a shared (FUSE) folder
+.fuse_hidden*
