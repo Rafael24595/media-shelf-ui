@@ -1,0 +1,167 @@
+// Package schema loads the machine-readable definition of the media-shelf data files
+// (media-shelf/schema/schema.json, ADR-0006 in media-shelf).
+package schema
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"sort"
+)
+
+// Column describes one CSV column.
+type Column struct {
+	Name          string `json:"name"`
+	Type          string `json:"type"` // id, text, list, enum, boolean, integer, date, isbn
+	Required      bool   `json:"required"`
+	Description   string `json:"description,omitempty"`
+	Values        string `json:"values,omitempty"`    // vocabulary key (formats, platforms, missing_items, ...)
+	Min           *int   `json:"min,omitempty"`       // integer / integer list items
+	Max           *int   `json:"max,omitempty"`       //
+	ItemType      string `json:"item_type,omitempty"` // for lists of integers
+	Style         string `json:"style,omitempty"`     // "kebab": lowercase, hyphens instead of spaces
+	Synonyms      string `json:"synonyms,omitempty"`  // vocabulary key of a synonym map
+	Forbidden     string `json:"forbidden,omitempty"` // vocabulary key of forbidden values
+	AllowYearOnly bool   `json:"allow_year_only,omitempty"`
+	References    string `json:"references,omitempty"` // "data_ids"
+	Scale         string `json:"scale,omitempty"`
+}
+
+// MediaType is one data file (movies, video games, ...).
+type MediaType struct {
+	Key          string   `json:"-"`
+	Label        string   `json:"label"`
+	File         string   `json:"file"`
+	IDPrefix     string   `json:"id_prefix"`
+	Formats      []string `json:"formats"`
+	ExtraColumns []Column `json:"extra_columns"`
+}
+
+// Vocabularies holds the controlled vocabularies.
+type Vocabularies struct {
+	DigitalFormats []string            `json:"digital_formats"`
+	MissingItems   map[string][]string `json:"missing_items"` // value -> media types it applies to
+	ConditionScale map[string]string   `json:"condition_scale"`
+	Platforms      []string            `json:"platforms"`
+	SeriesTypes    []string            `json:"series_types"`
+	GenreSynonyms  map[string]string   `json:"genre_synonyms"`
+	TagSynonyms    map[string]string   `json:"tag_synonyms"`
+	ForbiddenTags  []string            `json:"forbidden_tags"`
+}
+
+// ReviewQueue describes data/review_queue.csv.
+type ReviewQueue struct {
+	File     string            `json:"file"`
+	IDPrefix string            `json:"id_prefix"`
+	Columns  []Column          `json:"columns"`
+	Statuses []string          `json:"statuses"`
+	Reasons  map[string]string `json:"reasons"`
+}
+
+// Manifest describes the data folder's manifest (ADR-0008 in media-shelf).
+type Manifest struct {
+	File     string `json:"file"`
+	Required bool   `json:"required"`
+}
+
+// Schema is the whole contract.
+type Schema struct {
+	Version           string                `json:"version"`
+	CoreColumns       []Column              `json:"core_columns"`
+	MediaTypes        map[string]*MediaType `json:"media_types"`
+	Vocabularies      Vocabularies          `json:"vocabularies"`
+	IdentifyingFields []string              `json:"identifying_fields"`
+	ReviewQueue       ReviewQueue           `json:"review_queue"`
+	Manifest          *Manifest             `json:"manifest,omitempty"`
+	Raw               json.RawMessage       `json:"-"`
+}
+
+// Load reads and checks schema.json.
+func Load(path string) (*Schema, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var s Schema
+	if err := json.Unmarshal(raw, &s); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	if len(s.CoreColumns) == 0 || len(s.MediaTypes) == 0 || s.ReviewQueue.File == "" {
+		return nil, fmt.Errorf("%s: incomplete schema", path)
+	}
+	for k, mt := range s.MediaTypes {
+		mt.Key = k
+	}
+	s.Raw = raw
+	return &s, nil
+}
+
+// MediaTypeKeys returns the media type keys in a stable order (by file name).
+func (s *Schema) MediaTypeKeys() []string {
+	keys := make([]string, 0, len(s.MediaTypes))
+	for k := range s.MediaTypes {
+		keys = append(keys, k)
+	}
+	order := map[string]int{"movie": 0, "video_game": 1, "book": 2, "series": 3}
+	sort.Slice(keys, func(i, j int) bool {
+		oi, iok := order[keys[i]]
+		oj, jok := order[keys[j]]
+		if iok && jok {
+			return oi < oj
+		}
+		if iok != jok {
+			return iok
+		}
+		return keys[i] < keys[j]
+	})
+	return keys
+}
+
+// Columns returns the full column list (core + extra) of a media type.
+func (s *Schema) Columns(mediaType string) []Column {
+	mt := s.MediaTypes[mediaType]
+	cols := append([]Column{}, s.CoreColumns...)
+	if mt != nil {
+		cols = append(cols, mt.ExtraColumns...)
+	}
+	return cols
+}
+
+// Header returns the column names of a media type, in order.
+func (s *Schema) Header(mediaType string) []string {
+	cols := s.Columns(mediaType)
+	h := make([]string, len(cols))
+	for i, c := range cols {
+		h[i] = c.Name
+	}
+	return h
+}
+
+// QueueHeader returns the column names of the review queue.
+func (s *Schema) QueueHeader() []string {
+	h := make([]string, len(s.ReviewQueue.Columns))
+	for i, c := range s.ReviewQueue.Columns {
+		h[i] = c.Name
+	}
+	return h
+}
+
+// MediaTypeByFile finds the media type stored in a file name.
+func (s *Schema) MediaTypeByFile(name string) (string, bool) {
+	for k, mt := range s.MediaTypes {
+		if mt.File == name {
+			return k, true
+		}
+	}
+	return "", false
+}
+
+// IsIdentifying reports whether a field is an identifying field (ADR-0004).
+func (s *Schema) IsIdentifying(field string) bool {
+	for _, f := range s.IdentifyingFields {
+		if f == field {
+			return true
+		}
+	}
+	return false
+}

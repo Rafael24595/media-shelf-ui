@@ -1,0 +1,576 @@
+// Package validate checks the media-shelf data files against schema.json.
+//
+// It is a faithful port of the original scripts/validate.py of media-shelf: same rules,
+// same messages, same exit behaviour (errors fail, warnings do not). Row-level checks are
+// exported so the server can validate an edit before writing it.
+package validate
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"media-shelf-ui/internal/csvio"
+	"media-shelf-ui/internal/schema"
+)
+
+// Severity of an issue.
+const (
+	Error   = "error"
+	Warning = "warning"
+)
+
+// Issue is one validation finding.
+type Issue struct {
+	Severity string `json:"severity"`
+	File     string `json:"file"`
+	Line     int    `json:"line"`
+	ID       string `json:"id,omitempty"`
+	Field    string `json:"field,omitempty"`
+	Message  string `json:"message"`
+}
+
+// String formats an issue like the original validator ("file:line: message").
+func (i Issue) String() string {
+	if i.Line > 0 {
+		return fmt.Sprintf("%s:%d: %s", i.File, i.Line, i.Message)
+	}
+	return fmt.Sprintf("%s: %s", i.File, i.Message)
+}
+
+// FileSummary counts the rows of one file.
+type FileSummary struct {
+	File     string `json:"file"`
+	Rows     int    `json:"rows"`
+	Open     int    `json:"open,omitempty"` // review queue only
+	IsQueue  bool   `json:"is_queue,omitempty"`
+	Reviewed int    `json:"reviewed,omitempty"`
+}
+
+// Report is the result of validating a data directory.
+type Report struct {
+	SchemaVersion string        `json:"schema_version"`
+	DataVersion   string        `json:"data_schema_version,omitempty"` // from the manifest
+	Files         []FileSummary `json:"files"`
+	Errors        []Issue       `json:"errors"`
+	Warnings      []Issue       `json:"warnings"`
+	Rows          int           `json:"rows"`
+	Reviewed      int           `json:"reviewed"`
+}
+
+// OK reports whether there are no errors.
+func (r *Report) OK() bool { return len(r.Errors) == 0 }
+
+func (r *Report) add(is []Issue) {
+	for _, i := range is {
+		if i.Severity == Error {
+			r.Errors = append(r.Errors, i)
+		} else {
+			r.Warnings = append(r.Warnings, i)
+		}
+	}
+}
+
+var (
+	dateRe     = regexp.MustCompile(`^\d{4}(-\d{2}-\d{2})?$`)
+	fullDateRe = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
+	isbnRe     = regexp.MustCompile(`^(\d{9}[\dX]|\d{13})$`)
+)
+
+// pyList formats a sorted list like Python's repr of a list of strings.
+func pyList(vals []string) string {
+	s := append([]string{}, vals...)
+	sort.Strings(s)
+	q := make([]string, len(s))
+	for i, v := range s {
+		q[i] = "'" + v + "'"
+	}
+	return "[" + strings.Join(q, ", ") + "]"
+}
+
+func keys[V any](m map[string]V) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	return out
+}
+
+func contains(list []string, v string) bool {
+	for _, x := range list {
+		if x == v {
+			return true
+		}
+	}
+	return false
+}
+
+func splitList(v string) []string {
+	if v == "" {
+		return nil
+	}
+	return strings.Split(v, "|")
+}
+
+func validDate(v string) bool {
+	_, err := time.Parse("2006-01-02", v)
+	return err == nil
+}
+
+// CheckRow validates one data row (a map column -> value) of a media type. It covers every
+// rule that depends only on the row itself; id uniqueness and ordering are checked by the
+// caller. file/line are only used to label the issues.
+func CheckRow(s *schema.Schema, media string, r map[string]string, file string, line int) []Issue {
+	var out []Issue
+	id := r["id"]
+	add := func(sev, field, msg string) {
+		out = append(out, Issue{Severity: sev, File: file, Line: line, ID: id, Field: field, Message: msg})
+	}
+	mt := s.MediaTypes[media]
+	cols := s.Columns(media)
+
+	for _, c := range cols {
+		v := r[c.Name]
+		if v != strings.TrimSpace(v) {
+			add(Error, c.Name, c.Name+": leading/trailing whitespace")
+		}
+		if c.Required && strings.TrimSpace(v) == "" {
+			add(Error, c.Name, c.Name+": required field is empty")
+		}
+		if c.Type == "list" && v != "" {
+			items := strings.Split(v, "|")
+			bad := false
+			seen := map[string]bool{}
+			dup := false
+			for _, it := range items {
+				if it == "" || it != strings.TrimSpace(it) {
+					bad = true
+				}
+				if seen[it] {
+					dup = true
+				}
+				seen[it] = true
+			}
+			if bad {
+				add(Error, c.Name, fmt.Sprintf("%s: empty item or spaces around '|' in '%s'", c.Name, v))
+			}
+			if dup {
+				add(Warning, c.Name, fmt.Sprintf("%s: duplicated items in '%s'", c.Name, v))
+			}
+		}
+	}
+
+	// id format
+	if id != "" {
+		if n, ok := idNumber(id, mt.IDPrefix); !ok {
+			add(Error, "id", fmt.Sprintf("id: '%s' must be %s-NNNN", id, mt.IDPrefix))
+		} else if n == 0 {
+			add(Error, "id", "id: number must be positive")
+		}
+	}
+
+	// formats
+	formats := splitList(r["formats"])
+	for _, f := range formats {
+		if !contains(mt.Formats, f) {
+			add(Error, "formats", fmt.Sprintf("formats: '%s' not allowed in %s %s", f, mt.File, pyList(mt.Formats)))
+		}
+	}
+
+	// release_date
+	if d := r["release_date"]; d != "" {
+		if !dateRe.MatchString(d) {
+			add(Error, "release_date", fmt.Sprintf("release_date: '%s' is not YYYY-MM-DD or YYYY", d))
+		} else if len(d) == 10 && !validDate(d) {
+			add(Error, "release_date", fmt.Sprintf("release_date: '%s' is not a real date", d))
+		}
+	}
+
+	consumed := r["consumed"]
+	if consumed != "" && consumed != "true" && consumed != "false" {
+		add(Error, "consumed", fmt.Sprintf("consumed: '%s' must be 'true' or 'false'", consumed))
+	}
+	if rv := r["reviewed"]; rv != "" && rv != "true" && rv != "false" {
+		add(Error, "reviewed", fmt.Sprintf("reviewed: '%s' must be 'true' or 'false'", rv))
+	}
+
+	// condition
+	if c := r["condition"]; c != "" {
+		if !contains([]string{"1", "2", "3", "4", "5"}, c) {
+			add(Error, "condition", fmt.Sprintf("condition: '%s' must be an integer 1-5", c))
+		} else if len(formats) > 0 {
+			allDigital := true
+			for _, f := range formats {
+				if !contains(s.Vocabularies.DigitalFormats, f) {
+					allDigital = false
+				}
+			}
+			if allDigital {
+				add(Warning, "condition", "condition: set on a digital-only item")
+			}
+		}
+	}
+
+	// missing_items
+	missing := splitList(r["missing_items"])
+	for _, m := range missing {
+		applies, ok := s.Vocabularies.MissingItems[m]
+		if !ok {
+			add(Error, "missing_items", fmt.Sprintf("missing_items: '%s' not in vocabulary %s", m, pyList(keys(s.Vocabularies.MissingItems))))
+		} else if !contains(applies, media) {
+			add(Warning, "missing_items", fmt.Sprintf("missing_items: '%s' does not usually apply to %s", m, media))
+		}
+	}
+	if contains(missing, "other") && r["notes"] == "" {
+		add(Error, "missing_items", "missing_items: 'other' requires an explanation in notes")
+	}
+
+	// rating
+	if rt := r["rating"]; rt != "" {
+		n, err := strconv.Atoi(rt)
+		if err != nil || !isDigits(rt) || n < 1 || n > 10 {
+			add(Error, "rating", fmt.Sprintf("rating: '%s' must be an integer 1-10", rt))
+		} else if consumed == "false" {
+			add(Warning, "rating", "rating: set on an item that is not consumed")
+		}
+	}
+
+	// lowercase, hyphenated lists
+	for _, field := range []string{"genre", "tags"} {
+		v := r[field]
+		if v != "" && v != strings.ToLower(v) {
+			add(Warning, field, fmt.Sprintf("%s: should be lowercase ('%s')", field, v))
+		}
+		if strings.Contains(v, " ") {
+			add(Warning, field, fmt.Sprintf("%s: use hyphens instead of spaces ('%s')", field, v))
+		}
+	}
+
+	// canonical genres and tags (ADR-0005)
+	genres := splitList(r["genre"])
+	for _, g := range genres {
+		if c, ok := s.Vocabularies.GenreSynonyms[g]; ok {
+			add(Error, "genre", fmt.Sprintf("genre: '%s' is not canonical, use '%s'", g, c))
+		}
+	}
+	for _, t := range splitList(r["tags"]) {
+		if c, ok := s.Vocabularies.TagSynonyms[t]; ok {
+			add(Error, "tags", fmt.Sprintf("tags: '%s' is not canonical, use '%s'", t, c))
+		} else if contains(s.Vocabularies.ForbiddenTags, t) {
+			add(Error, "tags", fmt.Sprintf("tags: '%s' is not allowed", t))
+		} else if contains(genres, t) {
+			add(Error, "tags", fmt.Sprintf("tags: '%s' repeats a genre of the same row", t))
+		}
+	}
+
+	// type-specific
+	switch media {
+	case "video_game":
+		for _, p := range splitList(r["platform"]) {
+			if !contains(s.Vocabularies.Platforms, p) {
+				add(Error, "platform", fmt.Sprintf("platform: '%s' not in the platform vocabulary (see docs/csv-schema.md)", p))
+			}
+		}
+	case "book":
+		if v := r["isbn"]; v != "" && !isbnRe.MatchString(v) {
+			add(Error, "isbn", fmt.Sprintf("isbn: '%s' must be 10 or 13 digits (no hyphens)", v))
+		}
+		if v := r["pages"]; v != "" {
+			if n, err := strconv.Atoi(v); err != nil || !isDigits(v) || n <= 0 {
+				add(Error, "pages", fmt.Sprintf("pages: '%s' must be a positive integer", v))
+			}
+		}
+	case "series":
+		if v := r["series_type"]; v != "" && !contains(s.Vocabularies.SeriesTypes, v) {
+			add(Error, "series_type", fmt.Sprintf("series_type: '%s' not in %s", v, pyList(s.Vocabularies.SeriesTypes)))
+		}
+		for _, x := range splitList(r["seasons"]) {
+			if n, err := strconv.Atoi(x); err != nil || !isDigits(x) || n <= 0 {
+				add(Error, "seasons", fmt.Sprintf("seasons: '%s' must be a positive integer", x))
+			}
+		}
+		if r["series_type"] == "miniseries" && r["seasons"] != "" {
+			add(Warning, "seasons", "seasons: set on a miniseries")
+		}
+	}
+	return out
+}
+
+func isDigits(s string) bool {
+	if s == "" {
+		return false
+	}
+	for _, c := range s {
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+func idNumber(id, prefix string) (int, bool) {
+	p := prefix + "-"
+	if !strings.HasPrefix(id, p) || len(id) != len(p)+4 || !isDigits(id[len(p):]) {
+		return 0, false
+	}
+	n, _ := strconv.Atoi(id[len(p):])
+	return n, true
+}
+
+// CheckQueueEntry validates one review queue entry. dataIDs may be nil to skip the
+// related_ids existence check.
+func CheckQueueEntry(s *schema.Schema, r map[string]string, dataIDs map[string]bool, file string, line int) []Issue {
+	var out []Issue
+	id := r["id"]
+	add := func(sev, field, msg string) {
+		out = append(out, Issue{Severity: sev, File: file, Line: line, ID: id, Field: field, Message: msg})
+	}
+	q := s.ReviewQueue
+	for _, c := range q.Columns {
+		v := r[c.Name]
+		if v != strings.TrimSpace(v) {
+			add(Error, c.Name, c.Name+": leading/trailing whitespace")
+		}
+		if c.Required && strings.TrimSpace(v) == "" {
+			add(Error, c.Name, c.Name+": required field is empty")
+		}
+		if c.Type == "list" && v != "" {
+			for _, it := range strings.Split(v, "|") {
+				if it == "" || it != strings.TrimSpace(it) {
+					add(Error, c.Name, fmt.Sprintf("%s: empty item or spaces around '|' in '%s'", c.Name, v))
+					break
+				}
+			}
+		}
+	}
+	if n, ok := idNumber(id, q.IDPrefix); !ok || n == 0 {
+		add(Error, "id", fmt.Sprintf("id: '%s' must be %s-NNNN", id, q.IDPrefix))
+	}
+	if v := r["status"]; v != "" && !contains(q.Statuses, v) {
+		add(Error, "status", fmt.Sprintf("status: '%s' not in %s", v, pyList(q.Statuses)))
+	}
+	if v := r["reason"]; v != "" {
+		if _, ok := q.Reasons[v]; !ok {
+			add(Error, "reason", fmt.Sprintf("reason: '%s' not in %s", v, pyList(keys(q.Reasons))))
+		}
+	}
+	if v := r["media_type"]; v != "" {
+		if _, ok := s.MediaTypes[v]; !ok {
+			add(Error, "media_type", fmt.Sprintf("media_type: '%s' not in %s", v, pyList(keys(s.MediaTypes))))
+		}
+	}
+	for _, field := range []string{"created", "resolved"} {
+		if v := r[field]; v != "" && (!fullDateRe.MatchString(v) || !validDate(v)) {
+			add(Error, field, fmt.Sprintf("%s: '%s' is not a valid YYYY-MM-DD date", field, v))
+		}
+	}
+	switch r["status"] {
+	case "resolved", "discarded":
+		if r["resolved"] == "" {
+			add(Error, "resolved", "resolved: required when status is not 'open'")
+		}
+		if r["resolution"] == "" {
+			add(Error, "resolution", "resolution: required when status is not 'open'")
+		}
+	case "open":
+		if r["resolved"] != "" {
+			add(Warning, "resolved", "resolved: date set on an open entry")
+		}
+	}
+	if dataIDs != nil {
+		for _, rid := range splitList(r["related_ids"]) {
+			if !dataIDs[rid] {
+				add(Error, "related_ids", fmt.Sprintf("related_ids: '%s' does not exist in the data files", rid))
+			}
+		}
+	}
+	return out
+}
+
+// ToMap converts a record to a column -> value map using a header.
+func ToMap(header, fields []string) map[string]string {
+	m := make(map[string]string, len(header))
+	for i, h := range header {
+		if i < len(fields) {
+			m[h] = fields[i]
+		}
+	}
+	return m
+}
+
+func fileIssue(file string, line int, msg string) Issue {
+	return Issue{Severity: Error, File: file, Line: line, Message: msg}
+}
+
+// checkFileBasics checks encoding, BOM and header. It returns the parsed file, or nil when
+// the rows cannot be checked.
+func checkFileBasics(path string, header []string, rep *Report) *csvio.File {
+	name := filepath.Base(path)
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		rep.add([]Issue{fileIssue(name, 0, "file not found (every data file must exist)")})
+		return nil
+	}
+	if !utf8.Valid(raw) {
+		rep.add([]Issue{fileIssue(name, 1, "file is not valid UTF-8")})
+		return nil
+	}
+	f, err := csvio.Parse(raw)
+	if err != nil {
+		rep.add([]Issue{fileIssue(name, 1, "cannot parse CSV: "+err.Error())})
+		return nil
+	}
+	if f.HasBOM {
+		rep.add([]Issue{fileIssue(name, 1, "file starts with a UTF-8 BOM; save it as UTF-8 without BOM")})
+	}
+	if f.Header == nil {
+		rep.add([]Issue{fileIssue(name, 1, "file is empty (the header is mandatory)")})
+		return nil
+	}
+	if strings.Join(f.Header, ",") != strings.Join(header, ",") {
+		rep.add([]Issue{fileIssue(name, 1, fmt.Sprintf("header mismatch.\n  expected: %s\n  found:    %s",
+			strings.Join(header, ","), strings.Join(f.Header, ",")))})
+		return nil
+	}
+	return f
+}
+
+// CheckManifest reads the data folder's manifest and checks that it declares the schema
+// version in use. It returns the declared version (if readable) and the issues found. A
+// schema without a manifest section needs no manifest.
+func CheckManifest(s *schema.Schema, dataDir string) (string, []Issue) {
+	if s.Manifest == nil {
+		return "", nil
+	}
+	name := s.Manifest.File
+	raw, err := os.ReadFile(filepath.Join(dataDir, name))
+	if err != nil {
+		if s.Manifest.Required {
+			return "", []Issue{fileIssue(name, 0, "file not found (the data folder must declare its schema version)")}
+		}
+		return "", nil
+	}
+	var m struct {
+		SchemaVersion string `json:"schema_version"`
+	}
+	if err := json.Unmarshal(raw, &m); err != nil {
+		return "", []Issue{fileIssue(name, 0, "invalid JSON: "+err.Error())}
+	}
+	if m.SchemaVersion == "" {
+		return "", []Issue{{Severity: Error, File: name, Field: "schema_version", Message: "schema_version: required field is empty"}}
+	}
+	if m.SchemaVersion != s.Version {
+		return m.SchemaVersion, []Issue{{Severity: Error, File: name, Field: "schema_version",
+			Message: fmt.Sprintf("schema_version: data declares '%s' but the schema is '%s'; migrate the data before using it", m.SchemaVersion, s.Version)}}
+	}
+	return m.SchemaVersion, nil
+}
+
+// Dir validates every file of a media-shelf data folder.
+func Dir(s *schema.Schema, dataDir string) *Report {
+	rep := &Report{SchemaVersion: s.Version, Errors: []Issue{}, Warnings: []Issue{}}
+	dv, mIssues := CheckManifest(s, dataDir)
+	rep.DataVersion = dv
+	rep.add(mIssues)
+
+	// unexpected CSV files
+	entries, _ := os.ReadDir(dataDir)
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".csv") {
+			continue
+		}
+		if _, ok := s.MediaTypeByFile(e.Name()); !ok && e.Name() != s.ReviewQueue.File {
+			rep.add([]Issue{fileIssue(e.Name(), 0, "unexpected CSV in data/ (not part of the schema)")})
+		}
+	}
+
+	seen := map[string]string{} // id -> "file:line"
+	for _, media := range s.MediaTypeKeys() {
+		mt := s.MediaTypes[media]
+		path := filepath.Join(dataDir, mt.File)
+		f := checkFileBasics(path, s.Header(media), rep)
+		if f == nil {
+			continue
+		}
+		sum := FileSummary{File: mt.File}
+		prev := 0
+		for _, rec := range f.Records {
+			if len(rec.Fields) != len(f.Header) {
+				rep.add([]Issue{fileIssue(mt.File, rec.Line, fmt.Sprintf("expected %d fields, found %d", len(f.Header), len(rec.Fields)))})
+				continue
+			}
+			sum.Rows++
+			r := ToMap(f.Header, rec.Fields)
+			rep.add(CheckRow(s, media, r, mt.File, rec.Line))
+			if r["reviewed"] == "true" {
+				sum.Reviewed++
+			}
+			if n, ok := idNumber(r["id"], mt.IDPrefix); ok {
+				if where, dup := seen[r["id"]]; dup {
+					rep.add([]Issue{{Severity: Error, File: mt.File, Line: rec.Line, ID: r["id"], Field: "id",
+						Message: fmt.Sprintf("id: %s already used at %s", r["id"], where)}})
+				} else {
+					seen[r["id"]] = fmt.Sprintf("%s:%d", mt.File, rec.Line)
+				}
+				if n <= prev {
+					rep.add([]Issue{{Severity: Warning, File: mt.File, Line: rec.Line, ID: r["id"], Field: "id",
+						Message: fmt.Sprintf("id: %s is not greater than the previous id", r["id"])}})
+				}
+				if n > prev {
+					prev = n
+				}
+			}
+		}
+		rep.Files = append(rep.Files, sum)
+		rep.Rows += sum.Rows
+		rep.Reviewed += sum.Reviewed
+	}
+
+	// review queue (related_ids checked against every data id)
+	q := s.ReviewQueue
+	f := checkFileBasics(filepath.Join(dataDir, q.File), s.QueueHeader(), rep)
+	if f != nil {
+		ids := map[string]bool{}
+		for id := range seen {
+			ids[id] = true
+		}
+		sum := FileSummary{File: q.File, IsQueue: true}
+		qseen := map[string]int{}
+		prev := 0
+		for _, rec := range f.Records {
+			if len(rec.Fields) != len(f.Header) {
+				rep.add([]Issue{fileIssue(q.File, rec.Line, fmt.Sprintf("expected %d fields, found %d", len(f.Header), len(rec.Fields)))})
+				continue
+			}
+			sum.Rows++
+			r := ToMap(f.Header, rec.Fields)
+			rep.add(CheckQueueEntry(s, r, ids, q.File, rec.Line))
+			if r["status"] == "open" {
+				sum.Open++
+			}
+			if n, ok := idNumber(r["id"], q.IDPrefix); ok && n > 0 {
+				if l, dup := qseen[r["id"]]; dup {
+					rep.add([]Issue{{Severity: Error, File: q.File, Line: rec.Line, ID: r["id"], Field: "id",
+						Message: fmt.Sprintf("id: %s already used on line %d", r["id"], l)}})
+				}
+				qseen[r["id"]] = rec.Line
+				if n <= prev {
+					rep.add([]Issue{{Severity: Warning, File: q.File, Line: rec.Line, ID: r["id"], Field: "id",
+						Message: fmt.Sprintf("id: %s is not greater than the previous id", r["id"])}})
+				}
+				if n > prev {
+					prev = n
+				}
+			}
+		}
+		rep.Files = append(rep.Files, sum)
+	}
+	return rep
+}
