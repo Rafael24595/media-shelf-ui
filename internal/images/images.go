@@ -1,0 +1,334 @@
+// Package images keeps the images of each item in a folder named after its id (ADR-0015):
+// <root>/<id>/. The cover is the file named cover.<ext>; the rest are related images in
+// name order. Removed images are moved to <root>/.deleted/<id>/, never deleted. Covers have
+// a thumbnail in <root>/.thumbs/ (thumbs.go, ADR-0017).
+//
+// Only files whose content is a supported image are listed or served, so the interface
+// never gets a name that would show as a broken image.
+package images
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"media-shelf-ui/internal/imagefile"
+)
+
+// CoverBase is the name, without extension, of an item's cover.
+const CoverBase = "cover"
+
+// deletedFolder holds the removed images, by item.
+const deletedFolder = ".deleted"
+
+var (
+	// ErrNotFound is returned for an image that does not exist (or is not an image).
+	ErrNotFound = errors.New("image not found")
+	// ErrNotConfigured is returned when no images folder is configured.
+	ErrNotConfigured = errors.New("images folder not configured (images_dir)")
+)
+
+var (
+	idPattern   = regexp.MustCompile(`^[A-Z]+-[0-9]+$`)
+	namePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
+)
+
+// Image is one image of an item.
+type Image struct {
+	Name     string    `json:"name"`
+	Cover    bool      `json:"cover"`
+	Size     int64     `json:"size"`
+	Modified time.Time `json:"modified"`
+}
+
+// Gallery is the images folder.
+type Gallery struct {
+	root    string
+	mu      sync.Mutex // serializes changes
+	thumbMu sync.Mutex // serializes making thumbnails (ADR-0017)
+}
+
+// New returns the gallery rooted at dir ("" for none).
+func New(dir string) *Gallery { return &Gallery{root: dir} }
+
+// Configured tells whether there is an images folder.
+func (g *Gallery) Configured() bool { return g.root != "" }
+
+func (g *Gallery) dir(id string) (string, error) {
+	if !g.Configured() {
+		return "", ErrNotConfigured
+	}
+	if !idPattern.MatchString(id) {
+		return "", fmt.Errorf("invalid id %q", id)
+	}
+	return filepath.Join(g.root, id), nil
+}
+
+// List returns the images of an item: the cover first, then the rest by name. An item
+// without a folder has none.
+func (g *Gallery) List(id string) ([]Image, error) {
+	dir, err := g.dir(id)
+	if err != nil {
+		return nil, err
+	}
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return []Image{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	list := []Image{}
+	cover := false
+	for _, e := range entries {
+		name := e.Name()
+		if !e.Type().IsRegular() || !namePattern.MatchString(name) || !imagefile.IsImage(filepath.Join(dir, name)) {
+			continue
+		}
+		info, err := e.Info()
+		if err != nil {
+			continue
+		}
+		img := Image{Name: name, Size: info.Size(), Modified: info.ModTime()}
+		if !cover && isCover(name) {
+			img.Cover, cover = true, true
+		}
+		list = append(list, img)
+	}
+	sort.SliceStable(list, func(i, j int) bool {
+		if list[i].Cover != list[j].Cover {
+			return list[i].Cover
+		}
+		return strings.ToLower(list[i].Name) < strings.ToLower(list[j].Name)
+	})
+	return list, nil
+}
+
+func isCover(name string) bool {
+	return strings.EqualFold(strings.TrimSuffix(name, filepath.Ext(name)), CoverBase)
+}
+
+// Covers returns the cover file name of every item that has one, by id.
+func (g *Gallery) Covers() (map[string]string, error) {
+	covers := map[string]string{}
+	if !g.Configured() {
+		return covers, nil
+	}
+	entries, err := os.ReadDir(g.root)
+	if errors.Is(err, fs.ErrNotExist) {
+		return covers, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	for _, e := range entries {
+		if !e.IsDir() || !idPattern.MatchString(e.Name()) {
+			continue
+		}
+		for _, ext := range []string{".jpg", ".jpeg", ".png", ".webp", ".gif"} {
+			name := CoverBase + ext
+			if imagefile.IsImage(filepath.Join(g.root, e.Name(), name)) {
+				covers[e.Name()] = name
+				break
+			}
+		}
+	}
+	return covers, nil
+}
+
+// Path returns the file of an image, checking that it is one.
+func (g *Gallery) Path(id, name string) (string, error) {
+	dir, err := g.dir(id)
+	if err != nil {
+		return "", err
+	}
+	if !namePattern.MatchString(name) {
+		return "", ErrNotFound
+	}
+	p := filepath.Join(dir, name)
+	if info, err := os.Stat(p); err != nil || !info.Mode().IsRegular() || !imagefile.IsImage(p) {
+		return "", ErrNotFound
+	}
+	return p, nil
+}
+
+// Save stores an image read from r as base (plus its real extension) among the item's
+// images. With cover, it becomes the cover (the previous one stays as a related image).
+func (g *Gallery) Save(id, base string, r io.Reader, cover bool) (Image, error) {
+	dir, err := g.dir(id)
+	if err != nil {
+		return Image{}, err
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if isCover(base) {
+		base = "image" // "cover" is only given by SetCover
+	}
+	name, _, err := imagefile.Write(dir, base, r, g.taken(dir))
+	if err != nil {
+		return Image{}, err
+	}
+	if cover {
+		if name, err = g.setCover(dir, name); err != nil {
+			return Image{}, err
+		}
+	}
+	return g.stat(dir, name)
+}
+
+// Link adds the file at src to the item's images without copying it when it can (a hard
+// link, which takes no space, on the same disk), and with a copy otherwise.
+func (g *Gallery) Link(id, src string) (Image, error) {
+	dir, err := g.dir(id)
+	if err != nil {
+		return Image{}, err
+	}
+	if !imagefile.IsImage(src) {
+		return Image{}, imagefile.ErrNotImage
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	base := strings.TrimSuffix(filepath.Base(src), filepath.Ext(src))
+	ext := strings.ToLower(filepath.Ext(src))
+	if ext == ".jpeg" {
+		ext = ".jpg"
+	}
+	taken := g.taken(dir)
+	for _, img := range mustList(g, id) {
+		// the same photo linked twice: nothing to do
+		if same(filepath.Join(dir, img.Name), src) {
+			return img, nil
+		}
+	}
+	name := base + ext
+	for i := 2; taken(name) || isCover(name); i++ {
+		name = fmt.Sprintf("%s-%d%s", base, i, ext)
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return Image{}, err
+	}
+	dst := filepath.Join(dir, name)
+	if err := os.Link(src, dst); err != nil {
+		f, err := os.Open(src)
+		if err != nil {
+			return Image{}, err
+		}
+		defer func() { _ = f.Close() }() // read only: closing cannot lose anything
+		written, _, err := imagefile.Write(dir, strings.TrimSuffix(name, ext), f, taken)
+		if err != nil {
+			return Image{}, err
+		}
+		name = written
+	}
+	return g.stat(dir, name)
+}
+
+func mustList(g *Gallery, id string) []Image {
+	list, _ := g.List(id)
+	return list
+}
+
+func same(a, b string) bool {
+	ia, err1 := os.Stat(a)
+	ib, err2 := os.Stat(b)
+	return err1 == nil && err2 == nil && os.SameFile(ia, ib)
+}
+
+// SetCover makes an image the item's cover; the previous cover stays as a related image.
+func (g *Gallery) SetCover(id, name string) (Image, error) {
+	if _, err := g.Path(id, name); err != nil {
+		return Image{}, err
+	}
+	dir, _ := g.dir(id)
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	name, err := g.setCover(dir, name)
+	if err != nil {
+		return Image{}, err
+	}
+	return g.stat(dir, name)
+}
+
+// setCover renames: the current cover to a free related name, then name to cover.<ext>.
+// Renames only, so nothing can be lost. Called with mu held.
+func (g *Gallery) setCover(dir, name string) (string, error) {
+	if isCover(name) {
+		return name, nil
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return "", err
+	}
+	taken := g.taken(dir)
+	for _, e := range entries {
+		if !isCover(e.Name()) {
+			continue
+		}
+		ext := filepath.Ext(e.Name())
+		old := "former-cover" + ext
+		for i := 2; taken(old); i++ {
+			old = fmt.Sprintf("former-cover-%d%s", i, ext)
+		}
+		if err := os.Rename(filepath.Join(dir, e.Name()), filepath.Join(dir, old)); err != nil {
+			return "", err
+		}
+	}
+	cover := CoverBase + strings.ToLower(filepath.Ext(name))
+	if err := os.Rename(filepath.Join(dir, name), filepath.Join(dir, cover)); err != nil {
+		return "", err
+	}
+	return cover, nil
+}
+
+// Remove moves an image to <root>/.deleted/<id>/.
+func (g *Gallery) Remove(id, name string) error {
+	src, err := g.Path(id, name)
+	if err != nil {
+		return err
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	bin := filepath.Join(g.root, deletedFolder, id)
+	if err := os.MkdirAll(bin, 0o755); err != nil {
+		return err
+	}
+	ext := filepath.Ext(name)
+	base := strings.TrimSuffix(name, ext)
+	dst := name
+	for i := 2; exists(filepath.Join(bin, dst)); i++ {
+		dst = fmt.Sprintf("%s-%d%s", base, i, ext)
+	}
+	return os.Rename(src, filepath.Join(bin, dst))
+}
+
+// taken tells whether a name is used in dir (case-insensitively, as on Windows).
+func (g *Gallery) taken(dir string) func(string) bool {
+	used := map[string]bool{}
+	if entries, err := os.ReadDir(dir); err == nil {
+		for _, e := range entries {
+			used[strings.ToLower(e.Name())] = true
+		}
+	}
+	return func(name string) bool { return used[strings.ToLower(name)] }
+}
+
+func (g *Gallery) stat(dir, name string) (Image, error) {
+	info, err := os.Stat(filepath.Join(dir, name))
+	if err != nil {
+		return Image{}, err
+	}
+	return Image{Name: name, Cover: isCover(name), Size: info.Size(), Modified: info.ModTime()}, nil
+}
+
+func exists(p string) bool {
+	_, err := os.Stat(p)
+	return err == nil
+}
