@@ -1,0 +1,75 @@
+/* Photos: thumbnails, full-screen viewer, photo picker, uploads and the photos view. */
+
+/* photos (ADR-0006) */
+.photos { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; align-items: flex-start; }
+.thumb { position: relative; padding: 0; width: 96px; height: 96px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--bg); cursor: zoom-in; min-height: 0; }
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.thumb.fresh { border: 2px solid var(--accent); }
+.thumb .badge { position: absolute; top: 4px; left: 4px; background: var(--accent); color: #fff; font-size: 10px; font-weight: 600; padding: 0 5px; border-radius: 4px; }
+.lightbox { position: fixed; inset: 0; z-index: 50; background: rgba(8, 10, 14, .985); display: flex; flex-direction: column; color: #e8eaee; }
+.lightbox .lbbar { flex: none; display: flex; gap: 10px; align-items: center; padding: 8px 12px; font-size: 13px; }
+.lightbox .lbbar .name { font-family: ui-monospace, Consolas, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lightbox .lbbar .hint { color: #9aa1ad; font-size: 12px; white-space: nowrap; }
+.lightbox .lbbar .spacer { flex: 1; }
+.lightbox button { background: rgba(255, 255, 255, .1); color: #fff; border: none; min-width: 36px; }
+.lightbox button:hover { background: rgba(255, 255, 255, .2); }
+/* min-height: 0 lets the stage shrink to the window (a flex item grows with its content) */
+.lightbox .stage { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.lightbox .stage img { display: block; width: 100%; height: 100%; object-fit: contain; padding: 0 56px 16px; cursor: zoom-in; }
+.lightbox .nav { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 64px; font-size: 26px; border-radius: 8px; z-index: 1; }
+.lightbox .nav.prev { left: 6px; }
+.lightbox .nav.next { right: 6px; }
+.lightbox.zoom .stage { overflow: auto; }
+.lightbox.zoom .stage img { width: auto; height: auto; max-width: none; max-height: none; padding: 0; object-fit: initial; cursor: zoom-out; }
+.lightbox.zoom .nav { position: fixed; }
+/* photo picker, uploads and the photos view (ADR-0007) */
+.picker { display: grid; gap: 8px; border-radius: 6px; }
+.picker.dropping, .qcard.dropping, .psection.dropping { outline: 2px dashed var(--accent); outline-offset: 3px; }
+.pchosen { position: relative; display: inline-block; }
+.premove { position: absolute; top: -6px; right: -6px; width: 20px; height: 20px; min-height: 0; padding: 0; border-radius: 50%; line-height: 18px; font-size: 13px; background: var(--panel); }
+.pmore summary { cursor: pointer; color: var(--accent); font-size: 13px; }
+.ptabs { display: flex; gap: 4px; flex-wrap: wrap; margin: 8px 0; }
+.ptabs button { min-height: 26px; padding: 2px 8px; font-size: 12px; }
+.ptabs button.on { background: var(--accent-soft); color: var(--accent); border-color: transparent; font-weight: 600; }
+.pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; max-height: 320px; overflow-y: auto; padding: 2px; }
+.pgrid.big { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); max-height: none; overflow: visible; margin-top: 10px; }
+.pgrid .thumb { width: 100%; height: auto; aspect-ratio: 1; }
+.pitem { position: relative; display: grid; gap: 2px; }
+.pitem.on .thumb { border: 2px solid var(--accent); }
+.pitem .badge { position: absolute; top: 4px; left: 4px; background: var(--accent); color: #fff; font-size: 11px; font-weight: 700; padding: 0 5px; border-radius: 4px; }
+.pzoom { position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; min-height: 0; padding: 0; font-size: 13px; line-height: 22px; opacity: .85; }
+.pname { font-size: 10px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, Consolas, monospace; }
+/* photos chosen for a catalog request (Fotos, pending): a box on the thumbnail; the photos
+   left out are dimmed */
+.pitem .pcheck { position: absolute; top: 6px; left: 6px; z-index: 1; width: 18px; height: 18px; margin: 0; cursor: pointer; }
+.pitem.out .thumb { opacity: .4; }
+.pupload { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 8px 0 0; }
+.psection .psection-help { margin-top: 6px; }
+.psection .pupload { margin-top: 14px; }
+.psection .meta { margin-top: 10px; }
+/* the photos chosen for a catalog request, above the grid */
+.pchoose { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.pchoose .spacer { flex: 1; }
+.psection { margin-bottom: 12px; }
+.psection summary { cursor: pointer; list-style: none; }
+.psection summary h3 { display: inline; }
+.psection summary::-webkit-details-marker { display: none; }
+
+/* images of an item (components/images.js) */
+.iimages { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; }
+.iimages.dropping { border-color: var(--accent); background: var(--bg); }
+.iimages-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.iimages-head .spacer { flex: 1; }
+.iimages-list { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; align-items: flex-start; }
+.iimage, .icand { margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.iimage .thumb { width: 110px; height: 150px; }
+.iimage figcaption { display: flex; flex-direction: column; align-items: flex-start; font-size: 12px; }
+.icand { width: 150px; }
+.icand .thumb { width: 150px; height: 210px; cursor: pointer; display: block; }
+.icand figcaption { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; font-size: 12px; }
+.icand-title { font-weight: 600; }
+.iimages-found { margin-top: 12px; border-top: 1px dashed var(--line); padding-top: 8px; }
+.icand-group { margin-top: 10px; }
+.icand-group + .icand-group { border-top: 1px dotted var(--line); padding-top: 8px; }
+.icand-head { font-size: 13px; }
+.icand-notice { margin-top: 6px; font-size: 11px; }

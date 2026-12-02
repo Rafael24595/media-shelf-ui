@@ -1,0 +1,76 @@
+<!-- Cola de revisión (/queue): toolbar, review photos not assigned to an entry, and the
+     entries. Filled and redrawn by queue.js; the photo strips and upload buttons are built
+     by components/photos.js where their placeholders are. -->
+
+<h1>Cola de revisión</h1>
+
+<div class="toolbar">
+  <input type="search" placeholder="Buscar…" data-slot="search">
+  <select data-slot="status"><option value="">Todos los estados</option><template data-slot="option"><option data-slot="option"></option></template></select>
+  <select data-slot="reason"><option value="">Todos los motivos</option><template data-slot="option"><option data-slot="option"></option></template></select>
+  <select data-slot="media"><option value="">Todos los tipos</option><template data-slot="option"><option data-slot="option"></option></template></select>
+  <span class="spacer"></span>
+  <button class="primary" data-slot="new">+ Nueva entrada</button>
+</div>
+
+<div data-slot="unassigned">
+  <template data-slot="panel">
+    <div class="unassigned">
+      <h3 data-slot="title"></h3>
+      <div class="help">Fotos de .source/review/ que ninguna entrada menciona. Asígnalas a su entrada, o pide a Claude que las identifique (agente media-reviewer).</div>
+      <div class="ugrid" data-slot="photos">
+        <template data-slot="photo">
+          <div class="ucard">
+            <div data-slot="strip"></div>
+            <div class="mono sub" data-slot="name"></div>
+            <select data-slot="entry"><option value="">Elige una entrada…</option><template data-slot="option"><option data-slot="option"></option></template></select>
+            <button data-slot="assign">Asignar</button>
+          </div>
+        </template>
+      </div>
+    </div>
+  </template>
+</div>
+
+<div class="qlist" data-slot="entries">
+  <template data-slot="entry">
+    <div class="qcard" data-slot="card">
+      <div class="head">
+        <span class="mono" data-slot="id"></span>
+        <span class="chip" data-slot="status"></span>
+        <span class="chip" data-slot="reason"></span>
+        <span class="chip" data-slot="media"></span>
+        <span class="sub" data-slot="dates"></span>
+        <span class="spacer"></span>
+        <button class="link" data-slot="edit">Editar</button>
+      </div>
+      <div data-slot="description"></div>
+      <div class="q" data-slot="question"></div>
+      <div class="meta" data-slot="candidates-row">Candidatos: <span data-slot="candidates"></span></div>
+      <div class="meta" data-slot="related-row">Relacionado: <span data-slot="related"><template data-slot="item"><a class="chip" data-slot="link"></a></template><template data-slot="missing"><span class="chip err" data-slot="id"></span></template></span></div>
+      <div class="meta" data-slot="location-row">Ubicación: <span data-slot="location"></span></div>
+      <div data-slot="strip"></div>
+      <div class="meta" data-slot="notes-row">Notas: <span data-slot="notes"></span></div>
+      <div class="meta" data-slot="resolution-row">Resolución: <span data-slot="resolution-text"></span></div>
+
+      <!-- a closed entry -->
+      <div class="actions" data-slot="closed"><button data-slot="reopen">Reabrir</button></div>
+
+      <!-- an open entry -->
+      <div class="actions" data-slot="tools">
+        <span data-slot="upload"></span>
+        <button title="Avisa a quien revisa para que proponga la resolución" data-slot="request">Pedir revisión</button>
+        <button title="Crea una fila nueva y la enlaza a esta entrada" data-slot="add-row"></button>
+        <button title="Marca como revisadas las filas relacionadas y resuelve la entrada" data-slot="review-resolve"></button>
+      </div>
+      <textarea placeholder="Resolución: qué has comprobado o decidido, y qué filas cambian…" data-slot="resolution"></textarea>
+      <div class="actions" data-slot="close">
+        <button class="primary" data-slot="resolve">Resolver</button>
+        <button data-slot="discard">Descartar</button>
+      </div>
+    </div>
+  </template>
+  <template data-slot="empty">
+    <div class="empty">No hay entradas con estos filtros.</div>
+  </template>
+</div>

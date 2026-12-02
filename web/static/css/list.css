@@ -1,0 +1,110 @@
+/* Collection lists: toolbar, filters (multi-select, active chips), the table with its
+   sticky header and pager, selection. */
+
+/* the row of the item open in the drawer (or last opened) */
+.tablewrap tbody tr.current td { background: var(--accent-soft); }
+.tablewrap tbody tr.current td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+/* toolbar */
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.toolbar .spacer { flex: 1; }
+/* the focused control's ring reaches the band the sticky table header paints above itself:
+   lift it over the header (it stays below the top bar) */
+.toolbar :focus { position: relative; z-index: 3; }
+input[type=search], input[type=text], input[type=number], select, textarea {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 9px; min-height: 32px;
+}
+input[type=search] { min-width: 260px; }
+.selection { background: var(--accent-soft); color: var(--accent); padding: 4px 10px; border-radius: 6px; display: flex; gap: 8px; align-items: center; }
+/* table */
+/* The list is a card: the header row sticks below the top bar and the pager above the bottom
+   of the window, each with a gap filled with the page background so the rows scrolling under
+   them do not show. No overflow on .tablewrap (it would stop position: sticky); the card's
+   borders are drawn on the cells, so the stuck header keeps its own rounded frame. */
+.tablewrap { --gap: 10px; --stick-top: calc(52px + var(--gap)); }
+.tablewrap table { width: 100%; border-collapse: separate; border-spacing: 0; }
+.tablewrap td { background: var(--panel); }
+.tablewrap tbody tr:hover td { background: var(--bg); }
+.tablewrap tbody tr.selected td { background: var(--accent-soft); }
+.tablewrap th { top: var(--stick-top); border-top: 1px solid var(--line); }
+.tablewrap th::before {
+  content: ''; position: absolute; left: -1px; right: -1px; top: calc(-1px - var(--gap)); height: var(--gap);
+  background: var(--bg);
+}
+.tablewrap th:first-child { border-left: 1px solid var(--line); border-top-left-radius: var(--radius); }
+.tablewrap th:last-child { border-right: 1px solid var(--line); border-top-right-radius: var(--radius); }
+/* the outside of each rounded corner is painted with the page background, so rows scrolling
+   under the stuck header or pager do not show through it */
+.tablewrap th:first-child::after, .tablewrap th:last-child::after, .pager::before {
+  content: ''; position: absolute; pointer-events: none;
+  --r: var(--radius); --o: transparent calc(var(--r) - .5px), var(--bg) var(--r);
+}
+.tablewrap th:first-child::after { left: -1px; top: -1px; width: var(--r); height: var(--r); background: radial-gradient(circle at 100% 100%, var(--o)); }
+.tablewrap th:last-child::after { right: -1px; top: -1px; width: var(--r); height: var(--r); background: radial-gradient(circle at 0 100%, var(--o)); }
+.pager::before {
+  left: -1px; right: -1px; bottom: -1px; height: var(--r);
+  background: radial-gradient(circle at 100% 0, var(--o)) left / var(--r) var(--r) no-repeat,
+              radial-gradient(circle at 0 0, var(--o)) right / var(--r) var(--r) no-repeat;
+}
+.tablewrap td:first-child { border-left: 1px solid var(--line); }
+.tablewrap td:last-child { border-right: 1px solid var(--line); }
+.tablewrap tbody tr:last-of-type td { border-bottom: none; } /* not last-child: the row <template> comes last */
+.tablewrap > .empty { background: var(--panel); border: 1px solid var(--line); border-bottom: none; border-radius: var(--radius) var(--radius) 0 0; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+th { position: sticky; top: 52px; z-index: 2; background: var(--panel); font-size: 12px; color: var(--muted); font-weight: 600; cursor: pointer; user-select: none; white-space: nowrap; }
+th.nosort { cursor: default; }
+th .arrow { opacity: .6; }
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: var(--bg); }
+tbody tr.selected { background: var(--accent-soft); }
+td.id { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--muted); white-space: nowrap; }
+td .orig { display: block; font-size: 12px; color: var(--muted); }
+td.check, th.check { width: 32px; text-align: center; cursor: default; }
+/* the pager sticks above the bottom of the window while the table is in view (see .tablewrap) */
+.pager {
+  --gap: 10px;
+  position: sticky; bottom: var(--gap); z-index: 5;
+  display: flex; gap: 8px; align-items: center; justify-content: flex-end; padding: 8px 12px;
+  color: var(--muted); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 0 0 var(--radius) var(--radius); box-shadow: 0 -6px 16px -10px rgba(16, 24, 40, .35);
+}
+.pager::after {
+  content: ''; position: absolute; left: -1px; right: -1px; top: calc(100% + 1px); height: var(--gap);
+  background: var(--bg);
+}
+.pager .count { color: var(--text); font-weight: 600; }
+.empty { padding: 40px; text-align: center; color: var(--muted); }
+/* multi-select filters */
+.ms { position: relative; }
+.ms-btn { display: inline-flex; gap: 6px; align-items: center; }
+.ms-btn.on, select.on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.ms-n { background: var(--accent); color: #fff; border-radius: 999px; font-size: 11px; padding: 0 6px; line-height: 17px; }
+.ms-caret { opacity: .6; font-size: 11px; }
+.ms-panel {
+  position: absolute; top: calc(100% + 4px); left: 0; z-index: 15; min-width: 230px; max-width: 320px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 8px;
+}
+.ms-panel input[type=search] { width: 100%; min-width: 0; margin-bottom: 6px; }
+.ms-list { max-height: 300px; overflow-y: auto; display: grid; gap: 1px; }
+.ms-list label { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; padding: 4px 6px; border-radius: 4px; cursor: pointer; }
+.ms-list label:hover { background: var(--bg); }
+.ms-list .n { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.ms-mode { display: flex; gap: 12px; align-items: center; border-top: 1px solid var(--line); margin-top: 6px; padding-top: 8px; font-size: 13px; }
+.ms-mode label { display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; }
+.ms-mode button { margin-left: auto; min-height: 26px; padding: 2px 8px; }
+.ms-mode button ~ button { margin-left: 0; }
+.activebar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: -4px 0 10px; }
+.chip.filter { background: var(--accent-soft); color: var(--accent); border-color: transparent; padding: 2px 4px 2px 9px; }
+.chip.filter button { border: none; background: none; color: inherit; min-height: 0; padding: 0 4px; cursor: pointer; }
+.selbar { margin-bottom: 10px; display: flex; }
+.pager .spacer { flex: 1; }
+.pager .toggle { padding-top: 0; }
+.pager select { min-height: 28px; padding: 2px 6px; }
+.pagenum { width: 64px; min-height: 28px; text-align: center; }
+
+/* cover icon and preview (ADR-0017) */
+.ttl .cover-icon { display: inline-flex; vertical-align: -1px; margin-left: 6px; color: var(--muted); }
+.ttl .cover-icon[hidden] { display: none; }
+.cover-preview { position: fixed; z-index: 50; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 24px rgba(0, 0, 0, .18); pointer-events: none; }
+.cover-preview[hidden] { display: none; }
+.cover-preview img { display: block; border-radius: 3px; }

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>media-shelf</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%233b5bdb'/><path d='M9 9h4l3 6 3-6h4v14h-3.5v-8l-3.5 6.5-3.5-6.5v8H9z' fill='white'/></svg>">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/layout.css">
+  <link rel="stylesheet" href="/css/list.css">
+  <link rel="stylesheet" href="/css/drawer.css">
+  <link rel="stylesheet" href="/css/queue.css">
+  <link rel="stylesheet" href="/css/photos.css">
+  <link rel="stylesheet" href="/css/proposals.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">media-shelf</a>
+    <nav id="nav"></nav>
+    <span id="sync"></span>
+    <span id="status" class="status" title="Estado de validación"></span>
+  </header>
+  <main id="view" tabindex="-1"></main>
+  <aside id="drawer" class="drawer" hidden aria-label="Ficha"></aside>
+  <div id="drawer-backdrop" class="backdrop" hidden></div>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+  <script type="module" src="/js/main.js"></script>
+</body>
+</html>

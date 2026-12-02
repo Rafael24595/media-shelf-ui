@@ -1,0 +1,9 @@
+<!-- Thumbnails of some photos (components/photos.js, photoStrip): a click opens them full
+     screen; "nueva" marks photos that will be added to the entry. Without a photo folder,
+     only their names. -->
+
+<div class="photos" data-slot="photos">
+  <template data-slot="photo"><button type="button" class="thumb" data-slot="thumb"><img loading="lazy" decoding="async" data-slot="img"><span class="badge" data-slot="badge">nueva</span></button></template>
+  <template data-slot="missing"><span class="chip err" title="No está en la carpeta de fotos" data-slot="missing"></span></template>
+</div>
+<div class="meta" data-slot="names">Fotos: <span data-slot="list"></span></div>

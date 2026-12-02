@@ -1,0 +1,31 @@
+<!-- Fotos (/photos): photos waiting to be cataloged (with upload and catalog requests) and
+     the other folders, read-only. Filled and redrawn by photos.js; only the first section
+     (pending) has the upload bar and the open requests. -->
+
+<h1>Fotos</h1>
+
+<div class="empty" data-slot="message">No hay carpeta de fotos configurada. Añade photos_dir (la carpeta .source del repositorio de datos) a la configuración.</div>
+
+<div data-slot="sections">
+  <template data-slot="section">
+    <details class="card psection" data-slot="section">
+      <summary><h3 data-slot="title"></h3></summary>
+      <div class="sub psection-help" data-slot="help"></div>
+      <div class="pupload" data-slot="upload-bar"><span data-slot="upload"></span><span class="sub">o arrástralas sobre este recuadro. Se guardan en .source/pending/.</span></div>
+      <div class="meta" data-slot="requests-row">Encargos abiertos: <span data-slot="requests"><template data-slot="request"><a class="chip" data-slot="link"></a></template></span></div>
+      <!-- which photos the catalog request sends -->
+      <div class="pchoose" data-slot="choose-bar">
+        <span class="sub" data-slot="chosen"></span>
+        <button type="button" class="link" data-slot="choose-all">Marcar todas</button>
+        <button type="button" class="link" data-slot="choose-none">Desmarcar todas</button>
+        <span class="spacer"></span>
+        <button class="primary" data-slot="ask"></button>
+      </div>
+      <div class="pgrid big" data-slot="grid">
+        <!-- in pending, the box chooses the photos the catalog request will send -->
+        <template data-slot="photo"><div class="pitem" data-slot="cell"><input type="checkbox" class="pcheck" data-slot="check"><button type="button" class="thumb" data-slot="thumb"><img loading="lazy" data-slot="img"></button><div class="pname" data-slot="name"></div></div></template>
+        <template data-slot="none"><span class="sub">Ninguna.</span></template>
+      </div>
+    </details>
+  </template>
+</div>

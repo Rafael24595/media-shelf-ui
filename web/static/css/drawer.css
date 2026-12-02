@@ -1,0 +1,26 @@
+/* The side drawer and its forms (item form, review-entry form, request form). */
+
+/* drawer */
+.backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, .25); z-index: 20; }
+.drawer {
+  position: fixed; top: 0; right: 0; bottom: 0; width: min(620px, 100vw); z-index: 30;
+  background: var(--panel); box-shadow: var(--shadow); display: flex; flex-direction: column;
+}
+.drawer header { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.drawer header h2 { margin: 0; flex: 1; font-size: 17px; }
+.drawer .body { padding: 16px 18px; overflow-y: auto; flex: 1; }
+.drawer footer { padding: 12px 18px; border-top: 1px solid var(--line); display: flex; gap: 8px; align-items: center; }
+.drawer footer .spacer { flex: 1; }
+.form { display: grid; grid-template-columns: 150px 1fr; gap: 10px 14px; align-items: start; }
+.form label.k { padding-top: 6px; color: var(--muted); font-size: 13px; }
+.form label.k .req { color: var(--err); }
+.form .help { font-size: 12px; color: var(--muted); margin-top: 3px; }
+.form .fielderr { font-size: 12px; color: var(--err); margin-top: 3px; }
+.form textarea { width: 100%; min-height: 64px; resize: vertical; }
+.form input[type=text] { width: 100%; }
+.checks { display: flex; flex-wrap: wrap; gap: 4px 14px; padding-top: 5px; }
+.checks label { display: inline-flex; gap: 5px; align-items: center; white-space: nowrap; }
+.chipedit { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; border: 1px solid var(--line); border-radius: 6px; padding: 3px 5px; min-height: 32px; background: var(--panel); }
+.chipedit input { border: none; min-width: 120px; flex: 1; padding: 3px; min-height: 24px; background: transparent; }
+.chipedit input:focus { outline: none; }
+.chipedit .chip button { border: none; background: none; padding: 0 0 0 4px; min-height: 0; cursor: pointer; color: var(--muted); }

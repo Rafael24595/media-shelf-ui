@@ -1,0 +1,49 @@
+/* Page frame and summary: top bar, navigation, status badge, main area, cards and figures. */
+
+/* top bar */
+.topbar {
+  position: sticky; top: 0; z-index: 10;
+  display: flex; align-items: center; gap: 18px;
+  padding: 0 20px; height: 52px;
+  background: var(--panel); border-bottom: 1px solid var(--line);
+}
+.brand { font-weight: 700; color: var(--text); font-size: 16px; }
+.brand:hover { text-decoration: none; }
+#nav { display: flex; gap: 4px; flex: 1; overflow-x: auto; }
+#nav a {
+  padding: 6px 10px; border-radius: 6px; color: var(--muted); white-space: nowrap;
+}
+#nav a:hover { background: var(--bg); text-decoration: none; color: var(--text); }
+#nav a.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.count { font-size: 12px; opacity: .75; margin-left: 4px; }
+.status { font-size: 12px; padding: 4px 10px; border-radius: 999px; white-space: nowrap; cursor: pointer; }
+.status.ok { background: var(--ok-soft); color: var(--ok); }
+.status.bad { background: var(--err-soft); color: var(--err); }
+/* data sync (components/sync.js) */
+#sync:empty { display: none; }
+.sync { display: flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 13px; }
+.sync button { padding: 4px 10px; font-size: 13px; }
+.sync-incoming { color: var(--muted); cursor: help; }
+.sync-problem { color: var(--warn); cursor: help; }
+main { padding: 20px; max-width: 1500px; margin: 0 auto; outline: none; }
+/* cards & dashboard */
+.grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+.big { font-size: 30px; font-weight: 700; line-height: 1.1; }
+.kpis { display: flex; gap: 24px; margin: 8px 0 14px; }
+.bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; margin: 4px 0 10px; }
+.bar > span { display: block; height: 100%; background: var(--accent); }
+.bar.ok > span { background: var(--ok); }
+.rows { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; font-size: 13px; }
+.rows .n { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+/* summary links (each figure opens its view with that filter) */
+.card h3 a, a.big, a.kpi, a.rowlink { color: inherit; }
+a.big { display: inline-block; }
+.card h3 a:hover, a.big:hover, a.kpi:hover, a.rowlink:hover { color: var(--accent); text-decoration: none; }
+a.kpi { display: block; border-radius: 6px; margin: -2px -6px; padding: 2px 6px; }
+a.kpi:hover { background: var(--accent-soft); }
+.permedia { display: inline-flex; gap: 8px; margin-left: 8px; font-size: 12px; }
+.permedia a { color: var(--muted); }
+.permedia a:hover { color: var(--accent); }
+.section { margin-top: 24px; }
+.rows .mono { text-align: right; word-break: break-all; }

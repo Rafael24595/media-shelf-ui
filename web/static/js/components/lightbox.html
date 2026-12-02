@@ -1,0 +1,13 @@
+<!-- A photo full screen (components/photos.js, openLightbox): ←/→ to move, click to zoom at
+     that point, Esc to close. The arrows only show with several photos. -->
+
+<div class="lightbox" role="dialog" aria-label="Foto" data-slot="box">
+  <div class="lbbar">
+    <span class="name" data-slot="caption"></span>
+    <span class="hint" data-slot="counter"></span>
+    <span class="spacer"></span>
+    <span class="hint" data-slot="hint"></span>
+    <button aria-label="Cerrar" title="Cerrar (Esc)" data-slot="close">✕</button>
+  </div>
+  <div class="stage" data-slot="stage"><img alt="" data-slot="img"><button class="nav prev" aria-label="Anterior" title="Anterior (←)" data-slot="prev">‹</button><button class="nav next" aria-label="Siguiente" title="Siguiente (→)" data-slot="next">›</button></div>
+</div>

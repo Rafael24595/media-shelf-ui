@@ -1,0 +1,13 @@
+<!-- The item form in the drawer (item.js, openItem): the item's open review entries, errors
+     that belong to no field, and one row per column of the schema. The controls depend on
+     the schema and are built by components/fields.js where their placeholders are. -->
+
+<div class="notice warn" data-slot="queue"><strong data-slot="queue-title"></strong><template data-slot="entry"><div><a data-slot="link"></a> · <span data-slot="question"></span></div></template></div>
+<div data-slot="images"></div>
+<div data-slot="general"></div>
+<div class="form" data-slot="form">
+  <template data-slot="field">
+    <label class="k"><span data-slot="label"></span><span class="req" data-slot="required"> *</span></label>
+    <div><span data-slot="control"></span><div class="help" data-slot="help">Márcalo solo cuando hayas comprobado los datos con tu ejemplar.</div><div class="fielderr" data-slot="error"></div></div>
+  </template>
+</div>

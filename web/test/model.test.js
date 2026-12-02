@@ -1,0 +1,122 @@
+import { strict as assert } from 'node:assert';
+import { beforeEach, describe, it } from 'node:test';
+
+import { canNotify, columns, dataSignature, findItem, formatField, mediaKeys, openEntriesFor, proposedCount, vocab } from '../static/js/core/model.js';
+import { state } from '../static/js/core/state.js';
+import { items, resetState, testSchema } from './fixture.js';
+
+beforeEach(() => resetState());
+
+describe('mediaKeys', () => {
+  it('lists the media types in the order of the schema', () => {
+    assert.deepEqual(mediaKeys(), ['movie', 'video_game', 'book']);
+    const { book, movie } = testSchema().media_types;
+    resetState({ schema: { ...testSchema(), media_types: { comic: { file: 'comics.csv', extra_columns: [] }, book, movie } } });
+    assert.deepEqual(mediaKeys(), ['comic', 'book', 'movie']);
+  });
+});
+
+describe('columns', () => {
+  it('gives the core columns, then the extra ones of the type', () => {
+    const names = columns('video_game').map((c) => c.name);
+    assert.equal(names[0], 'id');
+    assert.equal(names.at(-1), 'platform');
+    assert.equal(names.length, 12);
+  });
+});
+
+describe('formatField', () => {
+  it('is the platform column of a media type that has one', () => assert.equal(formatField('video_game'), 'platform'));
+  it('is formats otherwise', () => {
+    assert.equal(formatField('movie'), 'formats');
+    assert.equal(formatField('book'), 'formats');
+  });
+  it('follows the schema, not the name of the media type', () => {
+    const schema = testSchema();
+    schema.media_types.book.extra_columns.push({ name: 'device', values: 'platforms' });
+    resetState({ schema });
+    assert.equal(formatField('book'), 'device');
+  });
+});
+
+describe('vocab', () => {
+  const col = (values) => ({ name: 'x', values });
+  it('gives the formats of the media type', () => assert.deepEqual(vocab(col('formats'), 'book'), ['Paperback', 'Hardcover']));
+  it('gives the shared platforms', () => assert.deepEqual(vocab(col('platforms'), 'video_game'), ['PS2', 'Switch']));
+  it('gives only the missing items that apply to the media type', () => {
+    assert.deepEqual(vocab(col('missing_items'), 'video_game'), ['box', 'manual']);
+    assert.deepEqual(vocab(col('missing_items'), 'book'), ['dust_jacket']);
+  });
+  it('is null for a free-text column', () => assert.equal(vocab({ name: 'notes' }, 'movie'), null));
+});
+
+describe('findItem', () => {
+  beforeEach(() => resetState({
+    data: { movie: items({ id: 'MOV-0001' }), book: items({ id: 'BOO-0001' }) },
+  }));
+  it('finds an item and its media type', () => {
+    assert.deepEqual(findItem('BOO-0001'), { media: 'book', item: { id: 'BOO-0001' } });
+  });
+  it('is null for an unknown id', () => assert.equal(findItem('MOV-9999'), null));
+  it('skips media types whose data is not loaded', () => assert.equal(findItem('VID-0001'), null));
+});
+
+describe('openEntriesFor', () => {
+  it('gives the open review entries that mention the item', () => {
+    resetState({
+      queue: items(
+        { id: 'Q1', status: 'open', related_ids: 'MOV-0001|MOV-0002' },
+        { id: 'Q2', status: 'resolved', related_ids: 'MOV-0001' },
+        { id: 'Q3', status: 'open', related_ids: 'MOV-00011' },
+      ),
+    });
+    assert.deepEqual(openEntriesFor('MOV-0001').map((e) => e.id), ['Q1']);
+  });
+  it('is empty before the queue is loaded', () => assert.deepEqual(openEntriesFor('MOV-0001'), []));
+});
+
+describe('canNotify', () => {
+  it('needs requests configured and at least one notifier', () => {
+    resetState({ requests: { configured: true, notifiers: ['mail'], list: [] } });
+    assert.equal(canNotify(), true);
+    resetState({ requests: { configured: true, notifiers: [], list: [] } });
+    assert.equal(canNotify(), false);
+    resetState({ requests: { configured: false, notifiers: ['mail'], list: [] } });
+    assert.equal(canNotify(), false);
+  });
+  it('is false before the requests are loaded', () => assert.ok(!canNotify()));
+});
+
+describe('proposedCount', () => {
+  it('counts proposed requests without problems', () => {
+    resetState({
+      requests: {
+        list: [
+          { status: 'proposed' },
+          { status: 'proposed', problem: 'unreadable' },
+          { status: 'applied' },
+          { status: 'proposed' },
+        ],
+      },
+    });
+    assert.equal(proposedCount(), 2);
+  });
+  it('is 0 before the requests are loaded', () => assert.equal(proposedCount(), 0));
+});
+
+describe('dataSignature', () => {
+  it('changes when a file version, the photos or the requests change, and only then', () => {
+    resetState({ data: { movie: { version: 'v1', items: [] } }, queue: { version: 'q1', items: [] }, photos: { list: [{ name: 'a.jpg', folder: 'pending' }] }, requests: { list: [{ id: 'R1', status: 'pending' }] } });
+    const base = dataSignature();
+    assert.equal(dataSignature(), base);
+    state.data.movie = { version: 'v2', items: [] };
+    assert.notEqual(dataSignature(), base);
+    state.data.movie = { version: 'v1', items: [{ id: 'MOV-0001' }] }; // same version: same data
+    assert.equal(dataSignature(), base);
+    state.photos.list[0].folder = 'pending/processed';
+    const moved = dataSignature();
+    assert.notEqual(moved, base);
+    state.requests.list[0].status = 'proposed';
+    assert.notEqual(dataSignature(), moved);
+  });
+});

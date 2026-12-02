@@ -1,0 +1,49 @@
+<!-- The images of an item in its drawer (components/images.js, ADR-0015): the cover first,
+     then the related images; uploading (button or dropping files), and looking up a cover
+     in the sources configured for its media type, grouped by source (ADR-0016); without
+     sources the button is removed. Without an images folder nothing is shown; an image
+     that fails to load is removed instead of showing broken. -->
+
+<section class="iimages" data-slot="section">
+  <div class="iimages-head">
+    <strong data-slot="title">Imágenes</strong>
+    <span class="spacer"></span>
+    <span data-slot="upload"></span>
+    <button type="button" data-slot="find" title="Busca la portada en las fuentes configuradas para este tipo, agrupada por fuente. No se guarda nada hasta que elijas una.">Buscar portada…</button>
+  </div>
+  <div class="iimages-list" data-slot="list">
+    <template data-slot="image">
+      <figure class="iimage" data-slot="fig">
+        <button type="button" class="thumb" data-slot="thumb"><img loading="lazy" decoding="async" alt="" data-slot="img"><span class="badge" data-slot="badge">Portada</span></button>
+        <figcaption>
+          <button type="button" class="link" data-slot="cover">Usar como portada</button>
+          <button type="button" class="link" data-slot="remove">Quitar</button>
+        </figcaption>
+      </figure>
+    </template>
+  </div>
+  <div class="iimages-found" data-slot="found">
+    <div class="meta" data-slot="found-title"></div>
+    <div data-slot="groups">
+      <template data-slot="group">
+        <div class="icand-group" data-slot="box">
+          <div class="icand-head"><strong data-slot="name"></strong> <span class="meta" data-slot="note"></span></div>
+          <div class="iimages-list" data-slot="candidates">
+            <template data-slot="candidate">
+              <figure class="icand" data-slot="fig">
+                <a class="thumb" target="_blank" rel="noopener noreferrer" data-slot="link"><img loading="lazy" decoding="async" alt="" data-slot="img"></a>
+                <figcaption>
+                  <div class="icand-title" data-slot="title"></div>
+                  <div class="meta" data-slot="note"></div>
+                  <button type="button" class="primary" data-slot="as-cover">Usar como portada</button>
+                  <button type="button" class="link" data-slot="add">Añadir sin más</button>
+                </figcaption>
+              </figure>
+            </template>
+          </div>
+          <div class="meta icand-notice" data-slot="notice"></div>
+        </div>
+      </template>
+    </div>
+  </div>
+</section>

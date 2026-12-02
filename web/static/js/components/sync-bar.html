@@ -1,0 +1,10 @@
+<!-- The data sync in the top bar (components/sync.js, ADR-0014): the remote changes not
+     downloaded, and the buttons to download them and to publish the local ones. Parts with
+     nothing to show are left out. -->
+
+<span class="sync" data-slot="bar">
+  <span class="sync-problem" role="img" aria-label="Problema al sincronizar" data-slot="problem">⚠</span>
+  <span class="sync-incoming" data-slot="incoming"></span>
+  <button class="sync-pull" data-slot="pull"></button>
+  <button class="sync-publish primary" data-slot="publish"></button>
+</span>

@@ -1,0 +1,25 @@
+<!-- The form that asks a configured reviewer for a catalog or a review, in the drawer
+     (proposals.js, requestForm). The notifier choice only shows with several notifiers; the
+     photos, all chosen at first, only when there are some: a click on one leaves it out or
+     takes it back, ⤢ shows it full screen. Photos chosen before (fixedPhotos) are only
+     shown, without the choice bar. -->
+
+<div data-slot="general"></div>
+<div class="form">
+  <label class="k" data-slot="notifier-label">Avisar a</label>
+  <div data-slot="notifier-row"><select data-slot="notifier"><template data-slot="option"><option data-slot="option"></option></template></select></div>
+  <label class="k">Qué se pide</label>
+  <div>
+    <div data-slot="what"></div>
+    <div class="help">Quien revise no cambia tus datos: deja una propuesta que apruebas en «Propuestas».</div>
+  </div>
+  <label class="k">Nota</label>
+  <div><textarea placeholder="Instrucciones para quien revise (opcional): de qué estantería son, qué ya has comprobado…" data-slot="note"></textarea></div>
+  <label class="k" data-slot="photos-label">Fotos</label>
+  <div class="picker" data-slot="photos-row">
+    <div class="opsbar" data-slot="photos-choice"><span class="sub" data-slot="photos-count"></span><button type="button" class="link" data-slot="photos-all">Todas</button><button type="button" class="link" data-slot="photos-none">Ninguna</button></div>
+    <div class="pgrid" data-slot="photos">
+      <template data-slot="photo"><div class="pitem" data-slot="cell"><button type="button" class="thumb" data-slot="thumb"><img loading="lazy" data-slot="img"><span class="badge" data-slot="badge">✓</span></button><button type="button" class="pzoom" data-slot="zoom">⤢</button><div class="pname" data-slot="name"></div></div></template>
+    </div>
+  </div>
+</div>

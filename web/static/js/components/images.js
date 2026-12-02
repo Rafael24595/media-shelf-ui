@@ -1,0 +1,154 @@
+// The images of an item in its drawer (ADR-0015): cover, related images, uploads and the cover
+// lookup. The markup is item-images.html; addresses and texts are in core/images.js.
+//
+// The cover lookup is offered only where the configuration gives the media type sources.
+// Nothing broken is ever shown: the server only lists real images, an image that still
+// fails to load is removed, and without an images folder the section is not drawn.
+
+import { dropTarget, openLightbox, uploadButton } from './photos.js';
+import { toast } from '../core/dom.js';
+import { candidateNote, groupNote, groupTitle, imageCount, imageURL, lookupMessage, noCandidates, previewURL } from '../core/images.js';
+import { skipReason } from '../core/photos.js';
+import { Fragment, render } from '../core/template.js';
+
+const H = { 'X-Media-Shelf': '1' };
+
+async function call(method, url, body) {
+  const opts = { method, headers: { ...(method === 'GET' ? {} : H) } };
+  if (body !== undefined) { opts.body = JSON.stringify(body); opts.headers['Content-Type'] = 'application/json'; }
+  const res = await fetch(url, opts);
+  const json = await res.json().catch(() => ({}));
+  return { status: res.status, ok: res.ok, body: json };
+}
+
+// removeOnError takes an image out when it fails to load, and calls then() afterwards.
+function removeOnError(img, node, then = () => {}) {
+  img.addEventListener('error', () => { node.remove(); then(); }, { once: true });
+}
+
+// itemImages returns the section for an item, or null when there is no images folder.
+export async function itemImages(media, id) {
+  const base = `/api/items/${encodeURIComponent(media)}/${encodeURIComponent(id)}/images`;
+  const first = await call('GET', base);
+  if (!first.ok || !first.body.configured) return null;
+  let images = first.body.images;
+
+  const root = render('components/item-images').slot('section');
+  const sec = new Fragment(root);
+
+  function draw() {
+    sec.clear('list').text('title', imageCount(images));
+    const shown = images.map((im) => imageURL(media, id, im));
+    images.forEach((im, i) => sec.add('list', 'image', (f) => {
+      const fig = f.slot('fig');
+      removeOnError(f.slot('img'), fig, () => { sec.slot('list').hidden = !sec.slot('list').querySelector('figure'); });
+      f.attr('img', 'src', shown[i]).attr('img', 'alt', im.name)
+        .attr('thumb', 'title', im.name)
+        .on('thumb', 'click', () => openLightbox(images.map((x) => x.name), i, (name) => shown[images.findIndex((x) => x.name === name)]))
+        .on('cover', 'click', () => change('POST', `${base}/${encodeURIComponent(im.name)}/cover`, 'Portada cambiada'))
+        .on('remove', 'click', () => change('DELETE', `${base}/${encodeURIComponent(im.name)}`, `${im.name} quitada (se guarda en .deleted)`))
+        .show('badge', im.cover).show('cover', !im.cover);
+    }));
+    sec.slot('list').hidden = images.length === 0;
+  }
+
+  // reload follows a change to the images; the cover may have changed, so the tables' cover
+  // previews are told (ADR-0017)
+  async function reload() {
+    const r = await call('GET', base);
+    if (r.ok) images = r.body.images;
+    draw();
+    window.dispatchEvent(new Event('covers-changed'));
+  }
+
+  async function change(method, url, done) {
+    const r = await call(method, url);
+    if (!r.ok) { toast('No se pudo cambiar la imagen: ' + (r.body.message || r.body.error), 'err'); return; }
+    toast(done);
+    await reload();
+  }
+
+  async function upload(files) {
+    files = [...files];
+    if (!files.length) return;
+    const form = new FormData();
+    for (const f of files) form.append('files', f, f.name);
+    const cover = !images.some((im) => im.cover);
+    const res = await fetch(`${base}?cover=${cover}`, { method: 'POST', body: form, headers: { 'X-Media-Shelf': 'upload' } });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok && !body.images) { toast('No se pudieron subir las imágenes: ' + (body.message || body.error), 'err'); return; }
+    if (body.images.length) toast(`${body.images.length} imagen(es) añadida(s)${cover ? '; la primera es la portada' : ''}`);
+    for (const s of body.skipped || []) toast(`${s.name || 'Fichero'} no se ha subido: ${skipReason(s.reason)}`, 'err');
+    await reload();
+  }
+
+  async function find() {
+    const btn = sec.slot('find');
+    btn.disabled = true;
+    btn.textContent = 'Buscando…';
+    const r = await call('GET', `/api/items/${encodeURIComponent(media)}/${encodeURIComponent(id)}/covers`);
+    btn.disabled = false;
+    btn.textContent = 'Buscar portada…';
+    hideFound();
+    if (!r.ok) { toast(lookupMessage(r.status, r.body), 'err'); return; }
+    const groups = r.body.groups;
+    const nothing = noCandidates(groups);
+    if (nothing) { toast(nothing, groups.some((g) => g.error) || !groups.length ? 'err' : undefined); return; }
+    // the count of each group and of the whole follow the candidates whose image loads
+    const shown = () => sec.slot('groups').querySelectorAll('figure').length;
+    const total = () => {
+      const n = shown();
+      sec.slot('found').hidden = n === 0;
+      sec.text('found-title', `Encontradas (${n}). No se guarda nada hasta que elijas:`);
+    };
+    for (const g of groups) {
+      sec.add('groups', 'group', (copy) => {
+        // the copy is emptied once on the page: later changes go through its element
+        const gf = new Fragment(copy.slot('box'));
+        const count = () => {
+          const n = gf.slot('candidates').querySelectorAll('figure').length;
+          gf.text('name', groupTitle(g, n)).text('note', groupNote(g, n));
+          gf.slot('candidates').hidden = n === 0;
+          total();
+        };
+        gf.text('notice', g.notice || '');
+        gf.slot('notice').hidden = !g.notice || !g.candidates.length;
+        for (const c of g.candidates) {
+          gf.add('candidates', 'candidate', (f) => {
+            removeOnError(f.slot('img'), f.slot('fig'), count);
+            f.attr('img', 'src', previewURL(c)).attr('img', 'alt', c.title)
+              .text('title', c.title).text('note', candidateNote(c))
+              .attr('link', 'title', 'Ver en ' + c.source)
+              .on('as-cover', 'click', () => accept(c, true))
+              .on('add', 'click', () => accept(c, false));
+            if (c.page) f.href('link', c.page);
+          });
+        }
+        count();
+      });
+    }
+    total();
+  }
+
+  function hideFound() {
+    sec.clear('groups');
+    sec.slot('found').hidden = true;
+  }
+
+  async function accept(candidate, cover) {
+    const r = await call('POST', `${base}/fetch`, { url: candidate.url, cover });
+    if (!r.ok) { toast('No se pudo descargar: ' + (r.body.message || r.body.error), 'err'); return; }
+    toast(cover ? 'Portada guardada' : 'Imagen añadida');
+    hideFound();
+    await reload();
+  }
+
+  sec.replace('upload', uploadButton('Subir imágenes…', upload));
+  // the lookup is offered only when sources are configured for the media type (ADR-0016)
+  if (first.body.cover_lookup) sec.on('find', 'click', find);
+  else sec.show('find', false);
+  sec.slot('found').hidden = true;
+  dropTarget(root, upload);
+  draw();
+  return root;
+}

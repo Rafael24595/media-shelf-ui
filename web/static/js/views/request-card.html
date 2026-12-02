@@ -1,0 +1,61 @@
+<!-- One review request (proposals.js, requestCard): its head, what was asked, and its
+     proposal, either to decide on (checked against the current data when shown) or, once
+     closed, with what happened to each operation. Parts that do not apply are removed;
+     operations are drawn from operation.html, photo strips by components/photos.js. -->
+
+<div class="qcard reqcard" data-slot="card">
+  <div class="head" data-slot="head">
+    <span class="mono" data-slot="id"></span>
+    <span class="chip" data-slot="status"></span>
+    <span class="chip" data-slot="kind"></span>
+    <span class="sub" data-slot="created"></span>
+    <template data-slot="notification"><span class="chip" data-slot="chip"></span></template>
+    <span class="sub" data-slot="claimed"></span>
+    <span class="spacer" data-slot="spacer"></span>
+    <button class="link danger" title="Borra el encargo y su historial (los cambios aplicados se quedan en los datos)" data-slot="delete">Borrar</button>
+  </div>
+  <div class="notice err" data-slot="problem-row">Fichero no válido: <span data-slot="problem"></span></div>
+  <div class="meta" data-slot="note-row">Nota: <span data-slot="note"></span></div>
+  <div class="meta" data-slot="entries-row">Entradas: <span data-slot="entries"><template data-slot="entry"><a class="chip" data-slot="entry"></a></template></span></div>
+  <div data-slot="photos"></div>
+  <div class="notice err" data-slot="failure"></div>
+  <div class="meta" data-slot="superseded-row">Reintentado como <a data-slot="superseded"></a></div>
+  <div class="actions" data-slot="retry-row">
+    <button class="primary" data-slot="retry">Reintentar</button>
+    <span class="sub" data-slot="no-notifier">Configura un notificador para poder reintentarlo.</span>
+  </div>
+  <div class="summary" data-slot="summary-row"><span data-slot="summary"></span><span class="sub" data-slot="by"></span></div>
+
+  <!-- a proposal to decide on: checked against the current data, then drawn here -->
+  <div class="ops" data-slot="live">
+    <div class="sub" data-slot="checking">Comprobando contra los datos actuales…</div>
+    <template data-slot="error"><div class="notice err" data-slot="message"></div></template>
+    <template data-slot="bar">
+      <div class="opsbar"><strong data-slot="count"></strong><button type="button" class="link" data-slot="all">Marcar todas</button><button type="button" class="link" data-slot="none">Ninguna</button></div>
+    </template>
+    <template data-slot="op">
+      <label class="op" data-slot="row">
+        <input type="checkbox" data-slot="check">
+        <div class="opbody">
+          <span class="opnum" data-slot="number"></span>
+          <span data-slot="operation"></span>
+          <div class="sub" data-slot="depends"></div>
+          <div class="notice err" data-slot="check-error"></div>
+        </div>
+      </label>
+    </template>
+    <template data-slot="footer">
+      <textarea placeholder="Comentario para quien revisó (opcional)" data-slot="review-note"></textarea>
+      <div class="actions"><button class="primary" data-slot="apply"></button><button data-slot="reject">Rechazar propuesta</button></div>
+    </template>
+  </div>
+
+  <!-- the operations of a closed proposal, with what happened to each -->
+  <details class="ops" data-slot="done">
+    <summary data-slot="done-count"></summary>
+    <template data-slot="op"><div class="op"><div class="opbody"><span data-slot="operation"></span></div><span class="chip" data-slot="result"></span></div></template>
+  </details>
+
+  <div class="meta" data-slot="comment-row">Comentario: <span data-slot="comment"></span></div>
+  <div class="actions" data-slot="cancel-row"><button data-slot="cancel">Cancelar encargo</button></div>
+</div>

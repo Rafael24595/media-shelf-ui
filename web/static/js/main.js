@@ -1,0 +1,86 @@
+// Entry point: loads the schema and the data, wires the router and the global listeners
+// (links, Back/Forward, unsaved changes, Esc) and renders the first view.
+
+import { closeDrawer } from './components/drawer.js';
+import { loadReport } from './components/status.js';
+import { startSync } from './components/sync.js';
+import { loadAll, loadSchema } from './core/api.js';
+import { $, el } from './core/dom.js';
+import { UNSAVED } from './core/labels.js';
+import { dataSignature } from './core/model.js';
+import { state } from './core/state.js';
+import { loadTemplates } from './core/template.js';
+import { legacyHash, navigate, route, setRenderer } from './core/urls.js';
+import { renderRoute } from './router.js';
+
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawer(); });
+
+async function start() {
+  try {
+    await Promise.all([loadSchema(), loadTemplates(
+      'views/home',
+      'views/collection',
+      'views/queue',
+      'views/queue-entry',
+      'views/proposals',
+      'views/request-card',
+      'views/operation',
+      'views/request-form',
+      'views/photos',
+      'views/item',
+      'views/validate',
+      'components/photo-strip',
+      'components/lightbox',
+      'components/photo-picker',
+      'components/sync-bar',
+      'components/item-images',
+    )]);
+    await loadAll();
+  } catch (err) {
+    $('#view').replaceChildren(el('div', { class: 'notice err' }, 'No se pudieron cargar los datos: ' + err.message));
+    return;
+  }
+  // old #/… bookmarks
+  if (location.hash.startsWith('#/')) history.replaceState(null, '', legacyHash(location.hash));
+
+  // same-origin links are handled here so they do not reload the page; ctrl/cmd/shift/middle
+  // click keep their usual meaning (new tab or window), which works because every view has
+  // its own URL
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a[href]');
+    if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target) return;
+    const u = new URL(a.href, location.href);
+    if (u.origin !== location.origin || u.pathname.startsWith('/api/')) return;
+    e.preventDefault();
+    navigate(u.pathname + u.search + u.hash, { histState: a.dataset.drawer ? { drawer: true } : null });
+  });
+  window.addEventListener('popstate', () => {
+    if (state.drawerGuard && state.drawerGuard() && !confirm(UNSAVED)) {
+      // stay: put back the entry the user tried to leave
+      history.pushState(state.lastHistState, '', state.lastURL);
+      return;
+    }
+    state.drawerGuard = null;
+    route();
+  });
+  window.addEventListener('beforeunload', (e) => {
+    if (state.drawerGuard && state.drawerGuard()) { e.preventDefault(); e.returnValue = ''; }
+  });
+  // reload data when coming back to the tab (another tool may have changed the files); the
+  // view is drawn again only if something changed
+  document.addEventListener('visibilitychange', async () => {
+    if (document.visibilityState !== 'visible' || !$('#drawer').hidden) return;
+    try {
+      const before = dataSignature();
+      await loadAll();
+      if (dataSignature() !== before) { state.stale = true; route(); }
+      loadReport();
+    } catch { /* ignore */ }
+  });
+  route();
+  loadReport();
+  startSync();
+}
+
+setRenderer(renderRoute);
+start();

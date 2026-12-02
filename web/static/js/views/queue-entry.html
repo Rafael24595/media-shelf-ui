@@ -1,0 +1,25 @@
+<!-- The form of a review entry, in the drawer: new, or editing an open one (queue.js,
+     entryForm). The chip editors and the photo picker are built in code where their
+     placeholders are. -->
+
+<div data-slot="general"></div>
+<div class="form">
+  <label class="k">Motivo</label>
+  <div><select data-slot="reason"><template data-slot="option"><option data-slot="option"></option></template></select></div>
+  <label class="k">Tipo</label>
+  <div><select data-slot="media_type"><option value="">—</option><template data-slot="option"><option data-slot="option"></option></template></select></div>
+  <label class="k">Descripción *</label>
+  <div><textarea data-slot="description"></textarea></div>
+  <label class="k">Pregunta *</label>
+  <div><textarea data-slot="question"></textarea></div>
+  <label class="k">Candidatos</label>
+  <div><span data-slot="candidates"></span></div>
+  <label class="k">Ids relacionados</label>
+  <div><span data-slot="related_ids"></span></div>
+  <label class="k">Fotos</label>
+  <div><span data-slot="photo"></span></div>
+  <label class="k">Ubicación</label>
+  <div><input type="text" data-slot="location"></div>
+  <label class="k">Notas</label>
+  <div><textarea data-slot="notes"></textarea></div>
+</div>
