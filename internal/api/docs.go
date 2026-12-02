@@ -1,0 +1,340 @@
+// OpenAPI documentation of the routes, served by go-web at /swagger/ (ADR-0011). The payloads
+// are the types the handlers encode (types.go).
+
+package api
+
+import (
+	"encoding/json"
+	"reflect"
+	"time"
+
+	"github.com/Rafael24595/go-log/log"
+	"github.com/Rafael24595/go-web/router/docs"
+	"github.com/Rafael24595/go-web/router/docs/swagger"
+
+	"media-shelf-ui/internal/images"
+	"media-shelf-ui/internal/store"
+	"media-shelf-ui/internal/validate"
+)
+
+// Tags group the routes in the Swagger page.
+const (
+	tagInstance = "instance"
+	tagItems    = "items"
+	tagQueue    = "queue"
+	tagPhotos   = "photos"
+	tagRequests = "requests"
+	tagSync     = "sync"
+	tagImages   = "images"
+)
+
+const (
+	ifMatchNote = " Send the version read last in the If-Match header; a stale one is 409 (conflict)."
+	headerNote  = " Needs the X-Media-Shelf header (any value), which a page from another site cannot send."
+)
+
+var (
+	mediaParam   = docs.Parameter("media", "media type, as named in schema.json (movie, video_game, ...)")
+	rowParam     = docs.Parameter("id", "row id (MOV-0012, ...)")
+	entryParam   = docs.Parameter("id", "review-queue entry id (REV-0003)")
+	requestParam = docs.Parameter("id", "review request id (REQ-20261110-100000)")
+	photoParam   = docs.Parameter("name", "photo file name, looked for in every subfolder")
+	imageParam   = docs.Parameter("name", "image file name in the item's folder (cover.jpg, ...)")
+)
+
+// documentation builds the viewer that serves the API documentation at /swagger/: the
+// definition, the answers every /api route can give and the types go-web cannot describe
+// precisely on its own.
+func documentation(version string) *swagger.OpenAPI3Viewer {
+	viewer := swagger.NewViewer()
+	if err := viewer.Load(definition(version)); err != nil {
+		log.Errorf("API documentation: %v", err) // definition only sets fields: it cannot fail today
+	}
+
+	// time.Time writes itself (MarshalJSON): without this it would be documented as any value
+	viewer.DefineType(reflect.TypeFor[time.Time](), swagger.Schema{Type: "string", Format: "date-time"})
+	viewer.RegisterGroup("/api", common)
+
+	return viewer
+}
+
+// definition sets the part of the OpenAPI document that does not come from the routes.
+func definition(version string) swagger.OpenAPI3ViewerOption {
+	return func(d *swagger.OpenAPI3) error {
+		d.Info = swagger.Info{
+			Title:       "media-shelf-ui",
+			Description: "Local API of the media-shelf web interface: data files, review queue, photos and review requests. Only answers requests addressed to localhost.",
+			Version:     version,
+		}
+		d.Tags = []swagger.Tag{
+			{Name: tagInstance, Description: "the running instance and its schema"},
+			{Name: tagItems, Description: "rows of the data files (ADR-0001)"},
+			{Name: tagQueue, Description: "the review queue (ADR-0006)"},
+			{Name: tagPhotos, Description: "the photo folder (ADR-0006, ADR-0007)"},
+			{Name: tagRequests, Description: "review requests and proposals (ADR-0008)"},
+			{Name: tagImages, Description: "the images of each item, one folder per id (ADR-0015)"},
+			{Name: tagSync, Description: "publishing and downloading the data with the configured commands (ADR-0014)"},
+		}
+		return nil
+	}
+}
+
+// common are the answers any API route can give.
+var common = docs.DocGroup{
+	Responses: docs.DocResponses{
+		docs.StatusForbidden:           docs.DocJsonPayload[errorResponse]("Host is not localhost (plain text), or a required header is missing"),
+		docs.StatusInternalServerError: docs.DocJsonPayload[errorResponse]("unexpected error"),
+	},
+}
+
+// syncErrors adds the answers of a sync action that could not run or failed.
+func syncErrors(responses docs.DocResponses) docs.DocResponses {
+	responses[docs.StatusNotFound] = docs.DocJsonPayload[errorResponse]("no sync is configured")
+	responses[docs.StatusConflict] = docs.DocJsonPayload[errorResponse]("another action runs, nothing to publish, or local changes block downloading")
+	responses[docs.StatusBadGateway] = docs.DocJsonPayload[syncErrorResponse]("a configured command failed; the message has its output")
+	return responses
+}
+
+func errorsOf(responses docs.DocResponses, codes ...docs.StatusCode) docs.DocResponses {
+	descriptions := map[docs.StatusCode]string{
+		docs.StatusBadRequest:          "invalid request",
+		docs.StatusNotFound:            "not found",
+		docs.StatusConflict:            "the file changed since it was read",
+		docs.StatusPreconditionFailed:  "the data folder needs a migration (incompatible)",
+		docs.StatusUnprocessableEntity: "the data does not pass validation",
+	}
+	for _, c := range codes {
+		responses[c] = docs.DocJsonPayload[errorResponse](descriptions[c])
+	}
+	return responses
+}
+
+var writeErrors = []docs.StatusCode{
+	docs.StatusBadRequest, docs.StatusNotFound, docs.StatusConflict,
+	docs.StatusPreconditionFailed, docs.StatusUnprocessableEntity,
+}
+
+var (
+	docInfo = docs.DocRoute{
+		Description: "Version and configured paths of the running instance.",
+		Tags:        docs.DocTags(tagInstance),
+		Responses:   docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[Info]()},
+	}
+	docSchema = docs.DocRoute{
+		Description: "schema.json, as it is on disk.",
+		Tags:        docs.DocTags(tagInstance),
+		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[json.RawMessage]("the schema")}, docs.StatusPreconditionFailed),
+	}
+	docValidate = docs.DocRoute{
+		Description: "Full validation report of the data folder.",
+		Tags:        docs.DocTags(tagInstance),
+		Responses:   docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[validate.Report]()},
+	}
+
+	docList = docs.DocRoute{
+		Description: "Rows of a data file and the file version (also in the ETag header).",
+		Tags:        docs.DocTags(tagItems),
+		Parameters:  docs.DocOrderParameters{mediaParam},
+		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[store.Collection]()}, docs.StatusNotFound),
+	}
+	docCreate = docs.DocRoute{
+		Description: "Creates a row; the id is assigned by the server." + ifMatchNote,
+		Tags:        docs.DocTags(tagItems),
+		Parameters:  docs.DocOrderParameters{mediaParam},
+		Request:     docs.DocJsonPayload[fieldsBody](),
+		Responses:   errorsOf(docs.DocResponses{docs.StatusCreated: docs.DocJsonPayload[itemResponse]()}, writeErrors...),
+	}
+	docReviewed = docs.DocRoute{
+		Description: "Sets or clears the reviewed mark of several rows." + ifMatchNote,
+		Tags:        docs.DocTags(tagItems),
+		Parameters:  docs.DocOrderParameters{mediaParam},
+		Request:     docs.DocJsonPayload[reviewedBody](),
+		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[reviewedResponse]()}, writeErrors...),
+	}
+	docUpdate = docs.DocRoute{
+		Description: "Changes some fields of a row." + ifMatchNote,
+		Tags:        docs.DocTags(tagItems),
+		Parameters:  docs.DocOrderParameters{mediaParam, rowParam},
+		Request:     docs.DocJsonPayload[fieldsBody](),
+		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[itemResponse]()}, writeErrors...),
+	}
+
+	docQueue = docs.DocRoute{
+		Description: "Review-queue entries and the file version (also in the ETag header).",
+		Tags:        docs.DocTags(tagQueue),
+		Responses:   docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[store.Collection]()},
+	}
+	docCreateQueue = docs.DocRoute{
+		Description: "Creates a review-queue entry." + ifMatchNote,
+		Tags:        docs.DocTags(tagQueue),
+		Request:     docs.DocJsonPayload[fieldsBody](),
+		Responses:   errorsOf(docs.DocResponses{docs.StatusCreated: docs.DocJsonPayload[itemResponse]()}, writeErrors...),
+	}
+	docUpdateQueue = docs.DocRoute{
+		Description: "Changes an entry. Closing it moves its photos to review/processed/ once no open entry mentions them." + ifMatchNote,
+		Tags:        docs.DocTags(tagQueue),
+		Parameters:  docs.DocOrderParameters{entryParam},
+		Request:     docs.DocJsonPayload[fieldsBody](),
+		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[queueItemResponse]()}, writeErrors...),
+	}
+
+	docPhotoList = docs.DocRoute{
+		Description: "Photos under the photo folder.",
+		Tags:        docs.DocTags(tagPhotos),
+		Responses:   docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[photoListResponse]()},
+	}
+	docPhoto = docs.DocRoute{
+		Description: "One photo, as an image.",
+		Tags:        docs.DocTags(tagPhotos),
+		Parameters:  docs.DocOrderParameters{photoParam},
+		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocText("the image")}, docs.StatusNotFound),
+	}
+	docUpload = docs.DocRoute{
+		Description: "Uploads photos to pending/ or review/. With entry, the names start with the entry id. Needs the X-Media-Shelf header with the value upload. 201 when something was saved, 422 when nothing was.",
+		Tags:        docs.DocTags(tagPhotos),
+		Query: docs.DocParameters{
+			"folder": "pending or review",
+			"entry":  "optional: review-queue id the photos belong to (folder=review only)",
+		},
+		Files: docs.DocParameters{"files": "the photos (several parts with this name)"},
+		Responses: errorsOf(docs.DocResponses{
+			docs.StatusCreated:             docs.DocJsonPayload[uploadResponse]("saved and skipped files"),
+			docs.StatusUnprocessableEntity: docs.DocJsonPayload[uploadResponse]("no file was saved"),
+		}, docs.StatusBadRequest, docs.StatusNotFound),
+	}
+
+	docImageList = docs.DocRoute{
+		Description: "The images of an item: cover first. Without images_dir, configured is false and the list is empty.",
+		Tags:        docs.DocTags(tagImages),
+		Parameters:  docs.DocOrderParameters{mediaParam, rowParam},
+		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[imageListResponse]()}, docs.StatusNotFound),
+	}
+	docImage = docs.DocRoute{
+		Description: "One image of an item.",
+		Tags:        docs.DocTags(tagImages),
+		Parameters:  docs.DocOrderParameters{mediaParam, rowParam, imageParam},
+		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocText("the image")}, docs.StatusNotFound),
+	}
+	docImageUpload = docs.DocRoute{
+		Description: "Uploads images of an item; with cover=true the first one saved becomes the cover. Needs the X-Media-Shelf header with the value upload. 201 when something was saved, 422 when nothing was.",
+		Tags:        docs.DocTags(tagImages),
+		Parameters:  docs.DocOrderParameters{mediaParam, rowParam},
+		Query:       docs.DocParameters{"cover": "optional: true to make the first image saved the cover"},
+		Files:       docs.DocParameters{"files": "the images (several parts with this name)"},
+		Responses: errorsOf(docs.DocResponses{
+			docs.StatusCreated:             docs.DocJsonPayload[imageUploadResponse]("saved and skipped files"),
+			docs.StatusUnprocessableEntity: docs.DocJsonPayload[imageUploadResponse]("no file was saved"),
+		}, docs.StatusBadRequest, docs.StatusNotFound),
+	}
+	docImageCover = docs.DocRoute{
+		Description: "Makes an image the cover; the previous cover stays as a related image." + headerNote,
+		Tags:        docs.DocTags(tagImages),
+		Parameters:  docs.DocOrderParameters{mediaParam, rowParam, imageParam},
+		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[images.Image]()}, docs.StatusNotFound),
+	}
+	docImageRemove = docs.DocRoute{
+		Description: "Removes an image: it is moved to images_dir/.deleted/<id>/, not deleted." + headerNote,
+		Tags:        docs.DocTags(tagImages),
+		Parameters:  docs.DocOrderParameters{mediaParam, rowParam, imageParam},
+		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[imageListResponse]()}, docs.StatusNotFound),
+	}
+
+	docImageFetch = docs.DocRoute{
+		Description: "Downloads a cover candidate the owner accepted into the item's images; only the sources' image addresses are accepted." + headerNote,
+		Tags:        docs.DocTags(tagImages),
+		Parameters:  docs.DocOrderParameters{mediaParam, rowParam},
+		Request:     docs.DocJsonPayload[fetchBody](),
+		Responses: errorsOf(docs.DocResponses{
+			docs.StatusCreated:    docs.DocJsonPayload[images.Image](),
+			docs.StatusBadGateway: docs.DocJsonPayload[errorResponse]("the source failed or did not answer an image"),
+		}, docs.StatusBadRequest, docs.StatusNotFound),
+	}
+	docCoverCandidates = docs.DocRoute{
+		Description: "Looks up covers for an item in the sources configured for its media type, grouped by source; no groups when it has none. Nothing is saved.",
+		Tags:        docs.DocTags(tagImages),
+		Parameters:  docs.DocOrderParameters{mediaParam, rowParam},
+		Responses: errorsOf(docs.DocResponses{
+			docs.StatusOK:         docs.DocJsonPayload[coverCandidatesResponse](),
+			docs.StatusBadGateway: docs.DocJsonPayload[errorResponse]("every source failed"),
+		}, docs.StatusNotFound),
+	}
+	docThumbList = docs.DocRoute{
+		Description: "The version of every cover thumbnail, by row id (ADR-0017); empty without images_dir.",
+		Tags:        docs.DocTags(tagImages),
+		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[thumbListResponse]()}),
+	}
+	docThumb = docs.DocRoute{
+		Description: "The thumbnail of an item's cover (JPEG, made when missing or stale). Asked with ?v=<version> it may be cached for good.",
+		Tags:        docs.DocTags(tagImages),
+		Parameters:  docs.DocOrderParameters{rowParam},
+		Query:       docs.DocParameters{"v": "the version from /api/thumbs"},
+		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocText("the thumbnail")}, docs.StatusBadRequest, docs.StatusNotFound),
+	}
+	docCoverPreview = docs.DocRoute{
+		Description: "A candidate's image, passed on by the server (only the sources' image addresses).",
+		Tags:        docs.DocTags(tagImages),
+		Query:       docs.DocParameters{"url": "the candidate's url or thumb"},
+		Responses: errorsOf(docs.DocResponses{
+			docs.StatusOK:         docs.DocText("the image"),
+			docs.StatusBadGateway: docs.DocJsonPayload[errorResponse]("the source failed or did not answer an image"),
+		}, docs.StatusBadRequest, docs.StatusNotFound),
+	}
+
+	docRequestList = docs.DocRoute{
+		Description: "Review requests and the names of the configured notifiers.",
+		Tags:        docs.DocTags(tagRequests),
+		Responses:   docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[requestListResponse]()},
+	}
+	docRequestGet = docs.DocRoute{
+		Description: "One request, with a check of each operation of its proposal against the current data.",
+		Tags:        docs.DocTags(tagRequests),
+		Parameters:  docs.DocOrderParameters{requestParam},
+		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[requestCheckResponse]()}, docs.StatusNotFound),
+	}
+	docRequestCreate = docs.DocRoute{
+		Description: "Creates a request and notifies the chosen reviewer in the background." + headerNote,
+		Tags:        docs.DocTags(tagRequests),
+		Request:     docs.DocJsonPayload[requestBody](),
+		Responses:   errorsOf(docs.DocResponses{docs.StatusCreated: docs.DocJsonPayload[requestResponse]()}, docs.StatusBadRequest, docs.StatusNotFound),
+	}
+	docRequestApply = docs.DocRoute{
+		Description: "Applies the selected operations of a proposal through the store." + headerNote,
+		Tags:        docs.DocTags(tagRequests),
+		Parameters:  docs.DocOrderParameters{requestParam},
+		Request:     docs.DocJsonPayload[applyBody](),
+		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[appliedResponse]()}, docs.StatusBadRequest, docs.StatusNotFound),
+	}
+	docRequestReject = docs.DocRoute{
+		Description: "Rejects a request." + headerNote,
+		Tags:        docs.DocTags(tagRequests),
+		Parameters:  docs.DocOrderParameters{requestParam},
+		Request:     docs.DocJsonPayload[noteBody](),
+		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[requestResponse]()}, docs.StatusBadRequest, docs.StatusNotFound),
+	}
+	docRequestDelete = docs.DocRoute{
+		Description: "Deletes a closed request (applied, rejected or failed)." + headerNote,
+		Tags:        docs.DocTags(tagRequests),
+		Parameters:  docs.DocOrderParameters{requestParam},
+		Responses:   errorsOf(docs.DocResponses{docs.StatusNoContent: docs.DocText("deleted")}, docs.StatusBadRequest, docs.StatusNotFound),
+	}
+	docSyncStatus = docs.DocRoute{
+		Description: "Whether the data folder can be synced, its local changes, and the remote changes seen at the last check.",
+		Tags:        docs.DocTags(tagSync),
+		Responses:   docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[syncResponse]()},
+	}
+	docSyncCheck = docs.DocRoute{
+		Description: "Looks at the remote for changes not downloaded (may use the network)." + headerNote,
+		Tags:        docs.DocTags(tagSync),
+		Responses:   syncErrors(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[syncResponse]()}),
+	}
+	docSyncPublish = docs.DocRoute{
+		Description: "Publishes the local changes; the data must pass validation, and writes are refused meanwhile." + headerNote,
+		Tags:        docs.DocTags(tagSync),
+		Responses:   syncErrors(errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[syncResponse]()}, docs.StatusUnprocessableEntity)),
+	}
+	docSyncPull = docs.DocRoute{
+		Description: "Downloads the remote changes, only when there are no local ones; reads and writes wait meanwhile." + headerNote,
+		Tags:        docs.DocTags(tagSync),
+		Responses:   syncErrors(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[syncResponse]()}),
+	}
+)

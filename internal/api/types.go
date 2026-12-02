@@ -1,0 +1,156 @@
+// Request and response bodies. The handlers encode these types and the OpenAPI documentation
+// is generated from them (docs.go), so the documentation cannot drift from what is sent.
+
+package api
+
+import (
+	"media-shelf-ui/internal/covers"
+	"media-shelf-ui/internal/images"
+	"media-shelf-ui/internal/photos"
+	"media-shelf-ui/internal/remote"
+	"media-shelf-ui/internal/requests"
+	"media-shelf-ui/internal/store"
+	"media-shelf-ui/internal/validate"
+)
+
+// errorResponse is the body of every error answered by the API.
+type errorResponse struct {
+	Error   string           `json:"error" description:"incompatible, validation, conflict, not found, or the message itself"`
+	Message string           `json:"message,omitempty" description:"details, for incompatible and conflict"`
+	Issues  []validate.Issue `json:"issues,omitempty" description:"what failed, for incompatible and validation"`
+}
+
+// fieldsBody creates or changes a row or a review-queue entry.
+type fieldsBody struct {
+	Fields map[string]string `json:"fields" description:"column -> value; only the columns sent are changed"`
+}
+
+// reviewedBody marks rows as reviewed or not.
+type reviewedBody struct {
+	IDs   []string `json:"ids"`
+	Value bool     `json:"value"`
+}
+
+// itemResponse answers a write to a row or a review-queue entry.
+type itemResponse struct {
+	Item    store.Item `json:"item"`
+	Version string     `json:"version" description:"new file version, also in the ETag header"`
+}
+
+// queueItemResponse answers a change to a review-queue entry.
+type queueItemResponse struct {
+	Item    store.Item `json:"item"`
+	Version string     `json:"version" description:"new file version, also in the ETag header"`
+	Moved   []string   `json:"moved" description:"photos moved to review/processed/"`
+}
+
+// reviewedResponse answers a change of the reviewed mark.
+type reviewedResponse struct {
+	Changed int    `json:"changed" description:"rows whose mark changed"`
+	Version string `json:"version" description:"new file version, also in the ETag header"`
+}
+
+// photoListResponse lists the photos under the photo folder.
+type photoListResponse struct {
+	Configured bool           `json:"configured" description:"false when no photo folder is configured"`
+	Photos     []photos.Photo `json:"photos"`
+}
+
+// skippedFile is an uploaded file that was not saved.
+type skippedFile struct {
+	Name   string `json:"name"`
+	Reason string `json:"reason"`
+}
+
+// uploadResponse answers an upload: what was saved and what was not.
+type uploadResponse struct {
+	Photos  []photos.Photo `json:"photos"`
+	Skipped []skippedFile  `json:"skipped"`
+}
+
+// requestListResponse lists the review requests.
+type requestListResponse struct {
+	Configured bool                `json:"configured" description:"false when no photo folder is configured"`
+	Notifiers  []string            `json:"notifiers" description:"names of the configured notifiers"`
+	Requests   []*requests.Request `json:"requests"`
+}
+
+// requestCheckResponse is a request with a check of each proposed operation.
+type requestCheckResponse struct {
+	Request *requests.Request `json:"request"`
+	Checks  []requests.Check  `json:"checks" description:"one per operation of a proposal; empty otherwise"`
+}
+
+// requestResponse is a request after a change.
+type requestResponse struct {
+	Request *requests.Request `json:"request"`
+}
+
+// appliedResponse answers the application of a proposal.
+type appliedResponse struct {
+	Request *requests.Request `json:"request"`
+	Moved   []string          `json:"moved" description:"photos of a catalog request moved to pending/processed/"`
+}
+
+// requestBody creates a review request.
+type requestBody struct {
+	Kind     string   `json:"kind" description:"catalog or review"`
+	Photos   []string `json:"photos" description:"photo file names"`
+	Entries  []string `json:"entries" description:"review-queue ids (REV-0000)"`
+	Note     string   `json:"note"`
+	Notifier string   `json:"notifier" description:"name of a configured notifier"`
+	RetryOf  string   `json:"retry_of,omitempty" description:"id of a failed request this one retries"`
+}
+
+// applyBody selects the operations of a proposal to apply.
+type applyBody struct {
+	Operations []int  `json:"operations" description:"indexes of the operations to apply"`
+	Note       string `json:"note"`
+}
+
+// noteBody carries the owner's note.
+type noteBody struct {
+	Note string `json:"note"`
+}
+
+// syncResponse is the state of the data folder's sync (ADR-0014).
+type syncResponse struct {
+	Configured bool `json:"configured" description:"a sync is configured; false: the UI offers none"`
+	remote.Status
+}
+
+// syncErrorResponse is the answer of a sync action whose command failed.
+type syncErrorResponse struct {
+	Error   string `json:"error" description:"sync failed"`
+	Message string `json:"message" description:"the command that failed and the end of its output"`
+	Undone  bool   `json:"undone" description:"the recover action ran: the folder is as it was before"`
+}
+
+// imageListResponse is the images of an item (ADR-0015).
+type imageListResponse struct {
+	Configured  bool           `json:"configured" description:"an images folder is configured; false: the UI shows no images"`
+	Images      []images.Image `json:"images" description:"cover first, then the rest by name; only files that are real images"`
+	CoverLookup bool           `json:"cover_lookup" description:"a cover lookup is configured for the media type (ADR-0016); false: the UI does not offer it"`
+}
+
+// imageUploadResponse lists the images saved and the files rejected.
+type imageUploadResponse struct {
+	Images  []images.Image `json:"images"`
+	Skipped []skippedFile  `json:"skipped"`
+}
+
+// coverCandidatesResponse is the covers found for an item, grouped by source (ADR-0016).
+type coverCandidatesResponse struct {
+	Groups []covers.Group `json:"groups" description:"one per source configured for the media type, in the configured order; empty when it has none. A source that failed has error set"`
+}
+
+// fetchBody names a candidate to download.
+type fetchBody struct {
+	URL   string `json:"url" description:"a candidate's url"`
+	Cover bool   `json:"cover" description:"make it the cover"`
+}
+
+// thumbListResponse is the version of every cover thumbnail, by row id (ADR-0017).
+type thumbListResponse struct {
+	Thumbs map[string]string `json:"thumbs" description:"row id -> version of its cover thumbnail; only items whose cover can have one"`
+}

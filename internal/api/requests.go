@@ -1,0 +1,167 @@
+// Handlers for review requests and proposals (ADR-0008).
+
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/Rafael24595/go-log/log"
+	"github.com/Rafael24595/go-web/router"
+	"github.com/Rafael24595/go-web/router/result"
+
+	"media-shelf-ui/internal/config"
+	"media-shelf-ui/internal/notify"
+	"media-shelf-ui/internal/photos"
+	"media-shelf-ui/internal/requests"
+	"media-shelf-ui/internal/store"
+)
+
+func (s *server) requestList(_ http.ResponseWriter, r *http.Request, _ *router.Context) result.Result {
+	list, err := s.rq.List()
+	if err != nil {
+		return failure(err)
+	}
+	return result.JsonOk(requestListResponse{Configured: s.rq.Configured(), Notifiers: s.info.Notifiers, Requests: list})
+}
+
+func (s *server) requestGet(_ http.ResponseWriter, r *http.Request, _ *router.Context) result.Result {
+	req, err := s.rq.Get(r.PathValue("id"))
+	if err != nil {
+		return failure(err)
+	}
+	checks := []requests.Check{}
+	if req.Status == requests.Proposed && req.Problem == "" {
+		checks = requests.CheckAll(s.st, req.Proposal)
+	}
+	return result.JsonOk(requestCheckResponse{Request: req, Checks: checks})
+}
+
+// requestCreate creates a request and notifies the chosen reviewer. Requests are only created
+// to notify someone: without notifiers there is nothing to create (ADR-0008).
+func (s *server) requestCreate(_ http.ResponseWriter, r *http.Request, _ *router.Context) result.Result {
+	var body requestBody
+	if err := decode(r, &body); err != nil {
+		return failure(err)
+	}
+	var n *config.Notifier
+	for i := range s.notifiers {
+		if s.notifiers[i].Name == body.Notifier {
+			n = &s.notifiers[i]
+		}
+	}
+	if n == nil || !s.rq.Configured() {
+		return failure(&store.BadRequestError{Msg: "unknown notifier " + strconv.Quote(body.Notifier)})
+	}
+	for _, p := range body.Photos {
+		if !photos.ValidName(p) {
+			return failure(&store.BadRequestError{Msg: "invalid photo name " + strconv.Quote(p)})
+		}
+	}
+	for _, e := range body.Entries {
+		if !entryID.MatchString(e) {
+			return failure(&store.BadRequestError{Msg: "invalid entry id " + strconv.Quote(e)})
+		}
+	}
+	if body.RetryOf != "" {
+		old, err := s.rq.Get(body.RetryOf)
+		if err != nil {
+			return failure(err)
+		}
+		if old.Status != requests.Failed || old.SupersededBy != "" {
+			return failure(&store.BadRequestError{Msg: "only failed requests not retried yet can be retried"})
+		}
+	}
+	version := ""
+	if sch, err := s.st.Schema(); err == nil {
+		version = sch.Version
+	}
+	req, err := s.rq.Create(body.Kind, body.Photos, body.Entries, strings.TrimSpace(body.Note), "media-shelf-ui", version)
+	if err != nil {
+		return failure(&store.BadRequestError{Msg: err.Error()})
+	}
+	if body.RetryOf != "" {
+		if err := s.rq.Supersede(body.RetryOf, req.ID); err != nil {
+			log.Errorf("requests: %v", err)
+		}
+	}
+	raw, _ := json.Marshal(req)
+	path := s.rq.Path(req.ID)
+	notifier := *n
+	go func() {
+		ok, msg := notify.Send(context.Background(), notifier, path, raw)
+		if !ok {
+			log.Warningf("notifier %s: %s", notifier.Name, msg)
+		}
+		if err := s.rq.AddNotification(req.ID, requests.Notification{Notifier: notifier.Name, At: time.Now().Format(time.RFC3339), OK: ok, Message: msg}); err != nil {
+			log.Errorf("requests: %v", err)
+		}
+	}()
+	return result.JsonOks(http.StatusCreated, requestResponse{Request: req})
+}
+
+func (s *server) requestApply(_ http.ResponseWriter, r *http.Request, _ *router.Context) result.Result {
+	var body applyBody
+	if err := decode(r, &body); err != nil {
+		return failure(err)
+	}
+	req, err := s.rq.Apply(s.st, r.PathValue("id"), body.Operations, body.Note, requests.Hooks{
+		EntryUpdated: func(entry store.Item) { s.settlePhotos(entry) },
+		RowApplied:   func(op requests.Operation, id string) { s.linkPhotos(op.Photos, id) },
+	})
+	if err != nil {
+		return failure(err)
+	}
+	// the photos of a catalog request have been dealt with once the owner reviewed it
+	moved := []string{}
+	if req.Kind == "catalog" {
+		for _, p := range req.Photos {
+			if ok, err := s.ph.SettlePending(p); err != nil {
+				log.Errorf("photos: %v", err)
+			} else if ok {
+				moved = append(moved, p)
+			}
+		}
+	}
+	return result.JsonOk(appliedResponse{Request: req, Moved: moved})
+}
+
+func (s *server) requestReject(_ http.ResponseWriter, r *http.Request, _ *router.Context) result.Result {
+	var body noteBody
+	if err := decode(r, &body); err != nil {
+		return failure(err)
+	}
+	req, err := s.rq.Reject(r.PathValue("id"), body.Note)
+	if err != nil {
+		return failure(err)
+	}
+	return result.JsonOk(requestResponse{Request: req})
+}
+
+func (s *server) requestDelete(_ http.ResponseWriter, r *http.Request, _ *router.Context) result.Result {
+	if err := s.rq.Delete(r.PathValue("id")); err != nil {
+		return failure(err)
+	}
+	return result.Accept(http.StatusNoContent)
+}
+
+// linkPhotos adds the photos that show a row to its images (ADR-0015). A photo that cannot be
+// added is logged: the row itself was applied.
+func (s *server) linkPhotos(names []string, id string) {
+	if !s.img.Configured() || !s.ph.Configured() {
+		return
+	}
+	for _, name := range names {
+		p, err := s.ph.Find(name)
+		if err == nil {
+			_, err = s.img.Link(id, p)
+		}
+		if err != nil {
+			log.Warningf("images: photo %s for %s: %v", name, id, err)
+		}
+	}
+}
