@@ -1,20 +1,15 @@
-name: CI
+name: Release
 
+# run by hand from the Actions tab: the version is the one in go.package.yml
 on:
-  push:
-    branches: [main, dev]
-  pull_request:
+  workflow_dispatch:
 
 jobs:
 
-  go:
-    # one run per Go module: add new migrations here
-    strategy:
-      matrix:
-        module:
-          - tools/reviewers/claude-review
-          - scripts/migrations/adr_0013_actors
-          
-    uses: Rafael24595/github-workflows/.github/workflows/go-ci.yml@main
+  release:
+    permissions:
+      contents: write
+    uses: Rafael24595/github-workflows/.github/workflows/go-executable.yml@main
     with:
-      working-directory: ${{ matrix.module }}
+      artifact-name: media-shelf-ui
+      build-paths: ./cmd/media-shelf-ui
