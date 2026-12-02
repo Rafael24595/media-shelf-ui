@@ -1,0 +1,8 @@
+{
+  "data_dir": "E:\\path\\to\\media-shelf-data\\data",
+  "schema_file": "E:\\path\\to\\media-shelf\\schema\\schema.json",
+  "photos_dir": "E:\\path\\to\\media-shelf-data\\.source",
+  "addr": "127.0.0.1:8737",
+  "open_browser": true,
+  "log_dir": "E:\\path\\to\\media-shelf-ui\\logs"
+}

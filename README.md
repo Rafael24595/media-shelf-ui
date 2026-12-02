@@ -1,0 +1,240 @@
+# media-shelf-ui
+
+Local web interface and validator for a **media-shelf** inventory
+(movies, video games, books and series kept as CSV files).
+
+- **One executable.** Go, with only the owner's own libraries (go-assert, go-log, go-web) and
+  what they require (ADR-0010); the UI is plain HTML, CSS and JavaScript embedded in the
+  binary. No npm, no Python.
+- **Works on the real files.** It reads and writes the CSV files of a `media-shelf-data`
+  folder directly and takes the data model from `media-shelf`'s `schema.json`, so schema changes
+  (ADRs in media-shelf) are picked up without changing this code, as long as they only touch
+  vocabularies or columns.
+- **Nothing hard-coded about locations.** Where the data and the schema live is configuration
+  (ADR-0002).
+- **Safe writes.** Every change is validated before it is written, files are replaced
+  atomically, and a write is refused if the file changed on disk since it was loaded
+  (e.g. Claude added rows meanwhile) or if the data folder's manifest (`shelf.json`) declares a
+  schema version other than the schema's (ADR-0004).
+
+## Use
+
+1. Configure once where the data and the schema are (writes `config.json` next to the
+   executable):
+
+   ```text
+   media-shelf-ui init -data E:\path\to\media-shelf-data\data -schema E:\path\to\media-shelf\schema\schema.json -photos E:\path\to\media-shelf-data\.source
+   ```
+
+2. Double-click `media-shelf-ui.exe`. It starts a local server on `http://127.0.0.1:8737/` and
+   opens the browser. Close the console window (or press Ctrl+C) to stop it.
+
+```text
+media-shelf-ui [serve]  [-config FILE] [-data DIR] [-schema FILE] [-addr HOST:PORT] [-no-browser]
+media-shelf-ui validate [-config FILE] [-data DIR] [-schema FILE] [-json]
+media-shelf-ui init     -data DIR -schema FILE [-addr HOST:PORT] [-o FILE] [-force]
+media-shelf-ui config   [-config FILE]
+media-shelf-ui version
+```
+
+### Configuration (ADR-0002)
+
+```json
+{
+  "data_dir": "E:\\path\\to\\media-shelf-data\\data",
+  "schema_file": "E:\\path\\to\\media-shelf\\schema\\schema.json",
+  "photos_dir": "E:\\path\\to\\media-shelf-data\\.source",
+  "addr": "127.0.0.1:8737",
+  "open_browser": true,
+  "log_dir": "E:\\path\\to\\media-shelf-ui\\logs"
+}
+```
+
+Optionally, `notifiers` lists the reviewers that can be asked for a catalog or a review
+(ADR-0008). Each one is a command (run without a shell; `{request}` becomes the request
+file's path and the request JSON arrives on standard input) or a URL the request JSON is
+POSTed to. Nothing else is ever run, and without notifiers the interface offers no
+notification at all:
+
+```json
+"notifiers": [
+  { "name": "My reviewer", "command": ["C:\\tools\\review.cmd", "{request}"], "timeout_seconds": 900 },
+  { "name": "Review service", "url": "http://127.0.0.1:9000/review" }
+]
+```
+
+Optionally, `sync` publishes the data to its remote copy and shows the remote changes not
+downloaded yet (ADR-0014). Each action is a list of commands run in `dir` without a shell;
+the counts are the non-empty lines `changes` and `incoming` print. Without it, or while
+`ready` fails (for git: not a repository, or no upstream branch), the interface offers no
+syncing at all. The recommended configuration for git is in ADR-0014; in short:
+
+```json
+"sync": {
+  "dir": "E:\\path\\to\\media-shelf-data",
+  "ready": [["git", "rev-parse", "--abbrev-ref", "@{u}"]],
+  "changes": [["git", "status", "--porcelain", "--untracked-files=all", "--", "data"], ["git", "log", "--oneline", "@{u}..HEAD"]],
+  "incoming": [["git", "fetch", "--quiet"], ["git", "log", "--oneline", "HEAD..@{u}"]],
+  "publish": [["git", "add", "--", "data"], { "run": ["git", "commit", "--quiet", "-m", "{message}"], "may_fail": true },
+              ["git", "pull", "--rebase", "--autostash", "--quiet"], ["git", "push", "--quiet"]],
+  "pull": [["git", "pull", "--ff-only", "--autostash", "--quiet"]],
+  "recover": [{ "run": ["git", "rebase", "--abort"], "may_fail": true }]
+}
+```
+
+Optionally, `images_dir` keeps the images of each item, one folder per id with the cover
+named `cover.<ext>` (ADR-0015); for example `media-shelf-data\.images`, ignored by git. It
+is created on start if the folder that should contain it exists. Without it, the interface
+shows no images. With it, each item's drawer shows its images, lets you upload more, choose
+the cover and, when `covers` is configured, look up a cover; nothing is downloaded until you
+pick one. The tables mark the items that have a cover with a small icon after the title;
+hovering over the title shows it (ADR-0017). Its thumbnail is kept in `images_dir/.thumbs/`,
+which can be deleted at any time.
+
+Optionally, `covers` chooses where covers are looked up for each media type, in the order
+they are shown (ADR-0016). Only the media types listed with at least one source offer the
+lookup; without `covers` there is none. Sources: `wikipedia` (movies, series, video games;
+no key), `openlibrary` (books; no key) and `tmdb` (movies and series). TMDB needs a key, read
+from the environment variable named in `api_key_env`, never written in the file; without it,
+TMDB is left out with a warning. `language` puts the posters in that language first:
+
+```json
+"covers": {
+  "order":   { "movie": ["tmdb", "wikipedia"], "series": ["tmdb", "wikipedia"],
+               "video_game": ["wikipedia"], "book": ["openlibrary"] },
+  "sources": { "tmdb": { "api_key_env": "TMDB_API_KEY", "language": "es" } }
+}
+```
+
+On Windows, `setx TMDB_API_KEY <key>` stores the variable for new consoles. `media-shelf-ui
+config` shows the sources in use for each type.
+
+Only `data_dir` and `schema_file` are required. `photos_dir` (the data repository's
+`.source/` folder, ADR-0006) is optional: with it the review queue shows the photos and moves
+review photos to `review/processed/` when their entries are closed. `log_dir` is optional
+(ADR-0010): the server always logs to the console and, with it, also writes one file per run
+there (`log-media-shelf-ui-<timestamp>.log`; old files are not removed). Relative paths are resolved against the
+configuration file's folder. The file is looked for in this order (first match wins):
+
+1. `-config FILE`
+2. the file named by the `MEDIA_SHELF_UI_CONFIG` environment variable
+3. `config.json` next to the executable
+4. `<user config dir>/media-shelf-ui/config.json` (`%AppData%\media-shelf-ui\config.json` on Windows)
+
+`-data`, `-schema`, `-photos` and `-addr` override the file, so scripts can run without one.
+`media-shelf-ui config` shows the settings in use and where they come from; the UI shows them
+in the Validación screen. `config.json` holds personal paths and is not committed; see
+`config.example.json`.
+
+### Validation
+
+`validate` is the reference validator of media-shelf (ADR-0006 there). It also checks that the
+data folder's manifest (`shelf.json`) declares the schema's version (ADR-0004). It exits with
+code 1 when there are errors; `-json` prints a machine-readable report.
+
+### What the interface does
+
+| Screen | Purpose |
+|---|---|
+| Resumen | Totals per media type, consumed and reviewed percentages, formats/platforms, missing pieces, open review-queue entries by reason, top genres. Every figure opens its list with only that filter applied. |
+| Películas / Videojuegos / Libros / Series | Searchable, sortable table; «Buscar en» chooses the columns the search looks in (by default id, titles, creator, tags, genres and notes). Filters combine: format, platform, genre, tag and missing pieces accept several values each (matching *any* or *all* of them), and different filters are combined with AND; active filters are listed as removable chips. The column headers and the pager (result count, first/last, direct page number, page size) stay visible while scrolling. Click a row to open its form; select rows to mark them as reviewed in bulk. "+ Añadir" creates a row with the next id. |
+| Item form | Every column of the schema with the right control (vocabulary checkboxes, chips for free lists, condition scale…). Shows the open review-queue entries that mention the item. Validation errors appear next to the field. |
+| Cola de revisión | Open/closed entries filtered by status, reason and media type, with links to the related rows and thumbnails of their photos (full screen with zoom). Edit open entries (photos chosen from a thumbnail grid or uploaded); upload photos to an entry from its card (button or drag and drop); add rows from an entry (several in a row for box sets), linked to it automatically; mark the related rows of a `needs_check` entry as reviewed and resolve it in one step; resolve or discard with a resolution text; reopen closed ones; add new entries. Photos in `review/` named after an entry (`REV-0003_back.jpg`) appear on it; the others are listed as unassigned, to assign them to an entry (ADR-0006). |
+| Fotos | Photos waiting to be cataloged (`pending/`), with upload by button or drag and drop, and the other photo folders. Only with `photos_dir` (ADR-0007). Tick the pending photos to catalog (all by default, «Marcar todas» to tick them again); the button sends those. A review request from the queue sends the entry's photos unless you leave some out in its form. |
+| Propuestas | Review requests and the proposals reviewers wrote for them (contract `media-shelf-request/1`, media-shelf ADR-0011): each operation with its reason, evidence and a before/after diff; apply the selected ones (conflicts and invalid ones are flagged and cannot be applied) or reject the proposal; history with the result of each operation. Shown when there are requests (ADR-0008). While a request waits for its reviewer, the page checks every 5 seconds and shows the proposal when it arrives. |
+| Validación | Configuration in use and full validation report (click the status badge in the top bar). |
+
+Every view has its own address (ADR-0005), so reload, Back/Forward, bookmarks and opening in
+a new tab keep it: search, filters, order, page and page size are in the query string, and an
+open item is in the path.
+
+```text
+/movies?formats=DVD&formats=Blu-ray&consumed=false&sort=release_date&order=desc&page=2&size=50
+/movies/MOV-0012?formats=DVD          the same list with MOV-0012 open
+/video-games?platform=Nintendo%20Switch&platform_match=all
+/books?q=planeta&in=publisher            search only in the publisher
+/queue?status=all&reason=needs_check
+```
+
+Parameters left out take their default value and invalid ones are ignored. Leaving an item
+form with unsaved changes asks for confirmation.
+
+The interface text is Spanish (the owner's language); code, comments and documentation are
+English.
+
+## Build
+
+Requires Go 1.27.4 or later and network access the first time, to download the
+dependencies (ADR-0010, ADR-0011). Until go-web publishes the version this project uses,
+`go.mod` points to a checkout of go-web two levels up (`../../go-web`: the media-shelf
+repositories share a folder, which sits next to go-web). After cloning,
+or when `go.mod` changes:
+
+```sh
+go mod tidy   # resolves the dependencies and writes go.sum
+```
+
+```sh
+go test ./...
+go test -tags integration ./...    # also the sync against real git (slow, see below)
+go vet ./...
+node --test "web/test/*.test.js"   # interface logic (Node 22 or later, ADR-0013)
+# Windows executable
+GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -X main.version=0.12.0" -o dist/media-shelf-ui.exe ./cmd/media-shelf-ui
+# Linux executable (used by Claude sessions running in a Linux VM)
+GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w -X main.version=0.12.0" -o dist/media-shelf-ui-linux-amd64 ./cmd/media-shelf-ui
+```
+
+The tests tagged `integration` run the sync configuration ADR-0014 recommends against real git
+repositories. They start many git processes, which takes about a minute on Windows, so
+`go test ./...` leaves them out: run them after changing that configuration or the sync code,
+and after updating git.
+
+On Windows (PowerShell): `$env:GOOS="windows"; go build -o dist\media-shelf-ui.exe .\cmd\media-shelf-ui`.
+
+## API
+
+All endpoints are JSON and only answer requests addressed to `127.0.0.1`/`localhost`.
+Writes must send the file version they are based on in `If-Match`; the response returns the
+new version.
+
+The full reference, with every route, its parameters and the shape of each answer, is served
+by the running instance at **`/swagger/`** (OpenAPI 3.0; the definition is at
+`/swagger/doc.json`). It is generated from the routes and the types the handlers send
+(`internal/api/docs.go`, `internal/api/types.go`, ADR-0011), so it is always that of the
+running version.
+
+Endpoints by area: `/api/info`, `/api/schema`, `/api/validate`; `/api/items/{media}` (rows);
+`/api/queue` (review queue); `/api/photos` (list, serve by name, upload); `/api/requests`
+(review requests and proposals); `/api/sync` (publishing and downloading the data, ADR-0014); `/api/items/{media}/{id}/images` and
+`/api/items/{media}/{id}/covers` (item images and cover lookup, ADR-0015, ADR-0016); `/api/thumbs` (cover thumbnails, ADR-0017). Uploads and the request endpoints that change something need
+the `X-Media-Shelf` header (cross-site protection, ADR-0007, ADR-0008).
+
+`media` is a key of `media_types` in the schema (`movie`, `video_game`, `book`, `series`).
+Errors: `409` conflict (file changed on disk), `412` data not migrated to the schema version,
+`422` validation issues, `400` bad request, `404` unknown media type or id.
+
+## Layout
+
+```text
+cmd/media-shelf-ui/   entry point: serve / validate / init / config / version
+internal/config/      configuration file, flags and their precedence
+internal/schema/      loads schema.json
+internal/csvio/       CSV parsing, encoding (minimal quoting, LF) and atomic writes
+internal/validate/    validator (port of the former validate.py)
+internal/store/       read/write rules: versions, ids, validation before writing
+internal/photos/      photo folder: list, find by name, save uploads, move settled photos (ADR-0006, ADR-0007)
+internal/requests/    review requests: list, create, check and apply proposals (ADR-0008)
+internal/notify/      runs a configured notifier (command or URL) for a request (ADR-0008)
+internal/remote/      runs the configured sync actions of the data folder (ADR-0014)
+internal/imagefile/   recognises images by their content and writes them safely
+internal/images/      item images: one folder per id, cover, removal to .deleted, cover thumbnails (ADR-0015, ADR-0017)
+internal/thumbnail/   reduces an image to a small JPEG with the standard library (ADR-0017)
+internal/covers/      cover lookup in configured sources: Wikipedia, Open Library, TMDB (ADR-0015, ADR-0016)
+internal/api/         HTTP API, static files and UI routes (index.html for every view path)
+web/static/           index.html, css/, js/ (native ES modules; embedded); see docs/architecture.md
+web/test/             unit tests of the interface logic (node:test, not embedded)
+testdata/project/     small copy of a schema (schema/) and data folder (data/) used by the tests
+docs/architecture.md  map of the code: packages, modules, how a write travels, recipes
+docs/adr/             architecture decisions of this project
+```
