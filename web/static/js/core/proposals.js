@@ -12,9 +12,97 @@ export function splitRequests(requests) {
   return { open: requests.filter(isOpen), closed: requests.filter((r) => !isOpen(r)) };
 }
 
-// waitingForReviewer tells whether some request is still with its reviewer (pending or in
-// progress), so its proposal may arrive at any moment.
-export const waitingForReviewer = (requests) => requests.some((r) => ['pending', 'in_progress'].includes(r.status) && !r.problem);
+// reviewerSince is when a request reached its reviewer state: taken (claimed_at) while in
+// progress, sent (created) while pending; null when the file does not say.
+export function reviewerSince(r) {
+  const at = r.status === 'in_progress' ? r.claimed_at || r.created : r.created;
+  return dateOf(at);
+}
+
+function dateOf(at) {
+  const date = at ? new Date(at) : null;
+  return date && !Number.isNaN(date.getTime()) ? date : null;
+}
+
+// reviewerWatch mirrors the server's Watch (ADR-0016): how a request with its reviewer is
+// watched, given limits = { review: review_limit_seconds, heartbeat: heartbeat_grace_seconds }.
+// A reviewer that beats (heartbeat_at, in progress) is allowed limits.heartbeat since its last
+// beat; any other request limits.review since reviewerSince. allowed 0: never stalled. Null
+// when the request is not with its reviewer or the file does not say when.
+export function reviewerWatch(r, limits = {}) {
+  if (r.problem || !['pending', 'in_progress'].includes(r.status)) return null;
+  const beat = r.status === 'in_progress' ? dateOf(r.heartbeat_at) : null;
+  if (beat) return { since: beat, allowed: limits.heartbeat || 0, beating: true };
+  const since = reviewerSince(r);
+  return since ? { since, allowed: limits.review || 0, beating: false } : null;
+}
+
+// reviewerActivity tells what a request that is still with its reviewer shows on its card:
+// queued (pending: nobody has taken it yet), working (in progress) or stalled: past what
+// reviewerWatch allows (the reviewer stopped beating, or one that does not beat has had it for
+// longer than the notifiers' time limit, by which a reviewer they run has been stopped), so
+// nobody is working on it any more. '' for the rest.
+export function reviewerActivity(r, now = new Date(), limits = {}) {
+  if (r.problem || !['pending', 'in_progress'].includes(r.status)) return '';
+  const watch = reviewerWatch(r, limits);
+  if (watch && watch.allowed > 0 && now - watch.since > watch.allowed * 1000) return 'stalled';
+  return r.status === 'pending' ? 'queued' : 'working';
+}
+
+// clock says when date was, to follow "desde": "las 22:55", or "el 2/12/2026 a las 22:55" when
+// it is not today.
+function clock(date, now) {
+  const time = `las ${date.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`;
+  return date.toDateString() === now.toDateString() ? time : `el ${date.toLocaleDateString('es-ES')} a ${time}`;
+}
+
+// ago says how long ago in whole minutes ("hace 3 min"), or "hace menos de 1 min".
+export function ago(since, now) {
+  const minutes = Math.floor((now - since) / 60000);
+  return minutes < 1 ? 'hace menos de 1 min' : `hace ${minutes} min`;
+}
+
+const minutes = (seconds) => `${Math.round(seconds / 60)} min`;
+
+// activityNote adds under the head of the card what its status chip does not say: since when
+// (and how long ago, with the last heartbeat; the page refreshes it), and for a stalled request
+// that it will not move on its own and what to do.
+export function activityNote(r, activity, now, limits = {}) {
+  const since = reviewerSince(r);
+  const at = since ? ` desde ${clock(since, now)}` : '';
+  const watch = reviewerWatch(r, limits);
+  if (activity === 'queued' || activity === 'working') {
+    const parts = since ? [`Desde ${clock(since, now)} (${ago(since, now)})`] : [];
+    if (activity === 'queued') parts.push('ningún revisor la ha cogido aún');
+    if (watch?.beating) parts.push(`último latido ${ago(watch.since, now)}`);
+    return parts.length ? `${parts.join(' · ')}.` : '';
+  }
+  if (activity !== 'stalled') return '';
+  if (watch?.beating) {
+    return `Sin latido del revisor desde ${clock(watch.since, now)}, más de ${minutes(watch.allowed)}: probablemente se interrumpió y no va a terminarla. Márcala como fallida para reintentarla o borrarla.`;
+  }
+  const limit = minutes(watch?.allowed || 0);
+  return r.status === 'pending'
+    ? `Sin revisor${at}, más que el límite del aviso (${limit}): nadie la va a coger. Márcala como fallida para reintentarla, o cancélala.`
+    : `Sin respuesta${at}, más que el límite del aviso (${limit}): el revisor probablemente se interrumpió y no va a terminarla. Márcala como fallida para reintentarla o borrarla.`;
+}
+
+// waitingForReviewer tells whether some request is still with a working reviewer (pending or
+// in progress and not stalled), so its proposal may arrive at any moment.
+export const waitingForReviewer = (requests, now = new Date(), limits = {}) =>
+  requests.some((r) => ['queued', 'working'].includes(reviewerActivity(r, now, limits)));
+
+// pollText is the line under the title while the page checks for proposals: how many
+// requests are with a working reviewer (as of checked) and when they were last read, or that
+// it is paused (it does not ask while the drawer is open). Empty when nobody is waiting.
+export function pollText(requests, checked, paused, limits = {}) {
+  const waiting = requests.filter((r) => ['queued', 'working'].includes(reviewerActivity(r, checked, limits))).length;
+  if (!waiting || !checked) return '';
+  const time = checked.toLocaleTimeString('es-ES');
+  return paused
+    ? `En pausa mientras la ficha está abierta · última comprobación ${time}`
+    : `Esperando al revisor (${waiting}) · última comprobación ${time}`;
+}
 
 export const closedStatus = (r) => ['applied', 'rejected', 'failed'].includes(r.status) || !!r.problem;
 

@@ -119,4 +119,10 @@ describe('dataSignature', () => {
     state.requests.list[0].status = 'proposed';
     assert.notEqual(dataSignature(), moved);
   });
+  it('does not change with a reviewer\'s heartbeat alone', () => {
+    resetState({ requests: { list: [{ id: 'R1', status: 'in_progress', heartbeat_at: '2026-12-02T21:00:00Z' }] } });
+    const base = dataSignature();
+    state.requests.list[0].heartbeat_at = '2026-12-02T21:01:00Z';
+    assert.equal(dataSignature(), base);
+  });
 });

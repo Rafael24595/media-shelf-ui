@@ -6,7 +6,7 @@
 <div class="qcard reqcard" data-slot="card">
   <div class="head" data-slot="head">
     <span class="mono" data-slot="id"></span>
-    <span class="chip" data-slot="status"></span>
+    <span class="chip" data-slot="status"><span data-slot="activity"></span><span data-slot="status-text"></span></span>
     <span class="chip" data-slot="kind"></span>
     <span class="sub" data-slot="created"></span>
     <template data-slot="notification"><span class="chip" data-slot="chip"></span></template>
@@ -14,6 +14,7 @@
     <span class="spacer" data-slot="spacer"></span>
     <button class="link danger" title="Borra el encargo y su historial (los cambios aplicados se quedan en los datos)" data-slot="delete">Borrar</button>
   </div>
+  <div class="activity-note" data-slot="activity-note"></div>
   <div class="notice err" data-slot="problem-row">Fichero no válido: <span data-slot="problem"></span></div>
   <div class="meta" data-slot="note-row">Nota: <span data-slot="note"></span></div>
   <div class="meta" data-slot="entries-row">Entradas: <span data-slot="entries"><template data-slot="entry"><a class="chip" data-slot="entry"></a></template></span></div>
@@ -57,5 +58,5 @@
   </details>
 
   <div class="meta" data-slot="comment-row">Comentario: <span data-slot="comment"></span></div>
-  <div class="actions" data-slot="cancel-row"><button data-slot="cancel">Cancelar encargo</button></div>
+  <div class="actions" data-slot="cancel-row"><button data-slot="abandon">Marcar como fallido</button><button data-slot="cancel">Cancelar encargo</button></div>
 </div>

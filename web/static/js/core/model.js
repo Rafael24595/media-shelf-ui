@@ -21,7 +21,8 @@ export function dataSignature() {
     mediaKeys().map((m) => state.data[m]?.version ?? null),
     state.queue?.version ?? null,
     (state.photos?.list || []).map((p) => [p.name, p.folder]),
-    state.requests?.list ?? null,
+    // a reviewer's heartbeat changes nothing shown but the note the poll refreshes (ADR-0016)
+    state.requests?.list?.map(({ heartbeat_at: _, ...r }) => r) ?? null,
   ]);
 }
 

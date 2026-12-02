@@ -25,3 +25,24 @@ label.op { cursor: pointer; }
 .opnum { position: absolute; right: 0; top: 0; font-size: 11px; color: var(--muted); }
 .reqcard .head .spacer { flex: 1; }
 .history .opsbar { margin: 8px 0; }
+/* a request with its reviewer (proposals.js, reviewerActivity): a dot that breathes while it
+   is queued, a ring that turns while it is being reviewed. When the system asks for less
+   movement the dot stays still and the ring turns at a third of the speed: it is the only sign
+   that the review is going on */
+.chip.working { display: inline-flex; align-items: center; gap: 6px; background: var(--accent-soft); border-color: transparent; color: var(--accent); }
+/* the ring's track is the accent faded, not --accent-soft: that is the chip's own background,
+   which left only the turning arc visible */
+.spinner { display: inline-block; width: 11px; height: 11px; border: 2px solid color-mix(in srgb, var(--accent) 30%, transparent); border-top-color: var(--accent); border-radius: 50%; animation: spin .9s linear infinite; }
+.pulse { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: pulse 1.6s ease-in-out infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes pulse { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .pulse { animation: none; }
+  .spinner { animation-duration: 2.7s; }
+}
+.activity-note { font-size: 12px; color: var(--muted); }
+/* a request nobody is working on any more (reviewerActivity "stalled") */
+.activity-note.stalled { color: var(--warn); background: var(--warn-soft); padding: 4px 8px; border-radius: 6px; }
+/* the line under the title while the page checks for proposals (pollText) */
+.poll-line { margin: -8px 0 14px; font-size: 12px; color: var(--muted); }
+.poll-line:empty { display: none; }

@@ -13,8 +13,8 @@ import { REQ_KIND, REQ_STATUS, OP_STATUS } from '../core/labels.js';
 import { canNotify, dataSignature } from '../core/model.js';
 import { photoURL } from '../core/photos.js';
 import {
-  canSendRequest, closedStatus, dependencies, describeOperation, requestSummary, resolveSelection, resultText,
-  resultTone, splitRequests, statusTone, toggled, waitingForReviewer,
+  activityNote, canSendRequest, closedStatus, dependencies, describeOperation, pollText, requestSummary, resolveSelection,
+  resultText, resultTone, reviewerActivity, splitRequests, statusTone, toggled, waitingForReviewer,
 } from '../core/proposals.js';
 import { state } from '../core/state.js';
 import { Fragment, render } from '../core/template.js';
@@ -110,24 +110,45 @@ export function operation(op) {
 
 // While a request is waiting for its reviewer (pending, in progress), the view asks for the
 // requests every POLL_MS and is drawn again when they changed, keeping what is being written
-// (drafts) and the scroll. It pauses while the tab is hidden or the drawer is open.
+// (drafts) and the scroll. It pauses while the tab is hidden or the drawer is open. The line
+// under the title (pollText) says so and when it last asked.
 const POLL_MS = 5000;
 let poll = null;
 
+// limits are how long a reviewer may go on (reviewerWatch), as the server reports them.
+const limits = () => ({ review: state.requests?.review_limit_seconds || 0, heartbeat: state.requests?.heartbeat_grace_seconds || 0 });
+
+// activities is what every request with its reviewer shows now (reviewerActivity), to tell
+// when one has changed, e.g. stalled since the view was drawn.
+const activities = (now) => (state.requests?.list || []).map((r) => `${r.id}:${reviewerActivity(r, now, limits())}`).join();
+
+// showPoll refreshes what changes with time alone: the poll line and the cards' notes.
+function showPoll(paused) {
+  const now = new Date();
+  const line = $('#view [data-slot="poll-line"]');
+  if (line) line.textContent = pollText(state.requests?.list || [], state.requests?.checked, paused, limits());
+  for (const r of state.requests?.list || []) {
+    const note = document.getElementById(r.id)?.querySelector('[data-slot="activity-note"]');
+    if (note) note.textContent = activityNote(r, reviewerActivity(r, now, limits()), now, limits());
+  }
+}
+
 function schedulePoll() {
   clearTimeout(poll);
-  if (!waitingForReviewer(state.requests?.list || [])) return;
+  if (!waitingForReviewer(state.requests?.list || [], new Date(), limits())) return;
+  const drawn = activities(new Date());
   poll = setTimeout(async () => {
     if (parseRoute(location.pathname, location.search).kind !== 'proposals') return;
     if (document.visibilityState === 'visible' && $('#drawer').hidden) {
       const before = dataSignature();
       try { await loadRequests(); } catch { /* try again on the next tick */ }
-      if (dataSignature() !== before) {
+      if (dataSignature() !== before || activities(new Date()) !== drawn) {
         state.stale = true;
         route(); // draws the view, which schedules the next poll
         return;
       }
     }
+    showPoll(!$('#drawer').hidden);
     schedulePoll();
   }, POLL_MS);
 }
@@ -149,6 +170,7 @@ export function renderProposals() {
     for (const r of closed) page.append('closed', requestCard(r, false));
   }
   page.show('history', closed.length > 0);
+  page.text('poll-line', pollText(requests, state.requests?.checked, false, limits()));
   if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: 'start' });
   schedulePoll();
 }
@@ -159,8 +181,15 @@ export function requestCard(r, active) {
   const card = render('views/request-card');
   const ops = r.proposal?.operations || [];
   const live = r.status === 'proposed' && active;
+  const now = new Date();
+  const activity = reviewerActivity(r, now, limits());
+  const moving = activity === 'queued' || activity === 'working';
+  const note = activityNote(r, activity, now, limits());
   card.attr('card', 'id', r.id).text('id', r.id)
-    .text('status', REQ_STATUS[r.status] || r.status || '?').toggle('status', statusTone(r.status), true)
+    .text('status-text', REQ_STATUS[r.status] || r.status || '?').toggle('status', statusTone(r.status), true)
+    .toggle('status', 'working', moving).toggle('activity', activity === 'working' ? 'spinner' : 'pulse', moving)
+    .show('activity', moving).text('activity-note', note)
+    .toggle('activity-note', 'stalled', activity === 'stalled').show('activity-note', note !== '')
     .text('kind', REQ_KIND[r.kind] || r.kind)
     .text('created', [r.created ? new Date(r.created).toLocaleString('es-ES') : '', r.created_by].filter(Boolean).join(' · '))
     .text('claimed', `· revisa ${r.claimed_by}`)
@@ -189,7 +218,8 @@ export function requestCard(r, active) {
       kind: r.kind, photos: (r.photos || []).filter((n) => state.photos?.byName.has(n)), entries: r.entries || [],
       note: r.note || '', retryOf: r.id, title: `Reintentar ${r.id}`,
     }))
-    .on('cancel', 'click', () => reject(r, ''));
+    .on('cancel', 'click', () => reject(r, ''))
+    .on('abandon', 'click', () => abandon(r));
   for (const e of r.entries || []) card.add('entries', 'entry', (a) => a.text('entry', e).href('entry', `/queue?status=all&q=${e}`));
   if (!live && ops.length) {
     const results = new Map((r.review?.results || []).map((x) => [x.index, x]));
@@ -207,7 +237,8 @@ export function requestCard(r, active) {
     .show('by', Boolean(r.proposal?.by)).show('summary-row', Boolean(r.proposal?.summary))
     .show('done', !live && ops.length > 0)
     .show('comment-row', Boolean(r.review?.note))
-    .show('cancel-row', r.status === 'pending' && active)
+    .show('cancel', r.status === 'pending').show('abandon', activity === 'stalled') // before their row may go
+    .show('cancel-row', (r.status === 'pending' || activity === 'stalled') && active)
     .show('spacer', closedStatus(r)).show('delete', closedStatus(r));
   if (live) loadProposal(r, card.slot('card'));
   else card.show('live', false);
@@ -321,6 +352,21 @@ export async function deleteRequests(ids) {
   await loadRequests();
   state.stale = true;
   route();
+}
+
+// abandon marks failed a request nobody is working on any more (stalled), so it can be retried
+// or deleted; the server refuses it while the reviewer may still answer.
+async function abandon(r) {
+  if (!confirm(`¿Marcar ${r.id} como fallido? Podrás reintentarlo o borrarlo. Si el revisor aún siguiera en marcha, su respuesta se descartaría.`)) return;
+  try {
+    await postJSON(`/api/requests/${r.id}/abandon`, {});
+    toast(`${r.id} marcado como fallido`);
+    await loadRequests();
+    state.stale = true;
+    route();
+  } catch (err) {
+    toast('No se pudo marcar como fallido: ' + err.message, 'err');
+  }
 }
 
 export async function reject(r, note) {

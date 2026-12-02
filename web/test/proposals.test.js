@@ -3,7 +3,7 @@ import { beforeEach, describe, it } from 'node:test';
 
 import {
   canSendRequest, closedStatus, dependencies, describeOperation, requestSummary, resolveSelection, resultText, resultTone,
-  splitRequests, statusTone, toggled, waitingForReviewer,
+  activityNote, pollText, reviewerActivity, reviewerSince, reviewerWatch, splitRequests, statusTone, toggled, waitingForReviewer,
 } from '../static/js/core/proposals.js';
 import { items, resetState } from './fixture.js';
 
@@ -169,5 +169,108 @@ describe('waitingForReviewer', () => {
     assert.ok(!waitingForReviewer([{ status: 'proposed' }, { status: 'failed' }]));
     assert.ok(!waitingForReviewer([{ status: 'pending', problem: 'bad json' }]));
     assert.ok(!waitingForReviewer([]));
+  });
+  it('does not wait for a stalled request, which will not move', () => {
+    const now = new Date('2026-12-02T21:30:00');
+    assert.ok(!waitingForReviewer([{ status: 'in_progress', claimed_at: '2026-12-02T20:55:44' }], now, { review: 600 }));
+    assert.ok(waitingForReviewer([{ status: 'in_progress', claimed_at: '2026-12-02T21:25:00' }], now, { review: 600 }));
+  });
+});
+
+describe('reviewerActivity', () => {
+  const now = new Date('2026-12-02T21:30:00');
+  it('shows a request as queued or being reviewed only while it is with its reviewer', () => {
+    assert.deepEqual(['pending', 'in_progress', 'proposed', 'applied', 'failed'].map((status) => reviewerActivity({ status })),
+      ['queued', 'working', '', '', '']);
+    assert.equal(reviewerActivity({ status: 'pending', problem: 'bad json' }), '', 'a broken file is not waiting for anybody');
+  });
+  it('is stalled once with its reviewer for longer than the limit', () => {
+    const working = { status: 'in_progress', created: '2026-12-02T20:00:00', claimed_at: '2026-12-02T21:20:00' };
+    assert.equal(reviewerActivity(working, now, { review: 600 }), 'working', 'exactly at the limit: still working');
+    assert.equal(reviewerActivity(working, now, { review: 599 }), 'stalled');
+    assert.equal(reviewerActivity({ status: 'pending', created: '2026-12-02T21:00:00' }, now, { review: 600 }), 'stalled', 'pending counts from when it was sent');
+  });
+  it('is never stalled without a limit or a date to count from', () => {
+    assert.equal(reviewerActivity({ status: 'in_progress', claimed_at: '2026-01-01T00:00:00' }, now, { review: 0 }), 'working');
+    assert.equal(reviewerActivity({ status: 'in_progress', claimed_at: 'yesterday' }, now, { review: 600 }), 'working');
+    assert.equal(reviewerActivity({ status: 'in_progress' }, now, { review: 600 }), 'working');
+  });
+});
+
+describe('reviewerSince', () => {
+  it('counts a request in progress from when it was taken, otherwise from when it was sent', () => {
+    const r = { created: '2026-12-02T20:00:00', claimed_at: '2026-12-02T20:55:44' };
+    assert.deepEqual(reviewerSince({ ...r, status: 'in_progress' }), new Date(r.claimed_at));
+    assert.deepEqual(reviewerSince({ ...r, status: 'pending' }), new Date(r.created));
+    assert.deepEqual(reviewerSince({ status: 'in_progress', created: r.created }), new Date(r.created), 'no claimed_at: when it was sent');
+    assert.equal(reviewerSince({ status: 'pending' }), null);
+  });
+});
+
+describe('activityNote', () => {
+  const now = new Date('2026-12-02T21:30:00');
+  it('says since when and how long ago while the request is moving', () => {
+    assert.equal(activityNote({ status: 'pending', created: '2026-12-02T21:29:30' }, 'queued', now, { review: 600 }),
+      'Desde las 21:29 (hace menos de 1 min) · ningún revisor la ha cogido aún.');
+    assert.equal(activityNote({ status: 'in_progress', claimed_at: '2026-12-02T21:23:00' }, 'working', now, { review: 600 }),
+      'Desde las 21:23 (hace 7 min).');
+    assert.equal(activityNote({ status: 'in_progress' }, 'working', now, { review: 600 }), '', 'nothing to add without dates');
+  });
+  it('warns that a stalled request will not move, with the limit it went past', () => {
+    assert.equal(activityNote({ status: 'in_progress', claimed_at: '2026-12-02T20:55:44' }, 'stalled', now, { review: 600 }),
+      'Sin respuesta desde las 20:55, más que el límite del aviso (10 min): el revisor probablemente se interrumpió y no va a terminarla. Márcala como fallida para reintentarla o borrarla.');
+    assert.equal(activityNote({ status: 'pending', created: '2026-12-01T09:05:00' }, 'stalled', now, { review: 600 }),
+      'Sin revisor desde el 1/12/2026 a las 09:05, más que el límite del aviso (10 min): nadie la va a coger. Márcala como fallida para reintentarla, o cancélala.');
+  });
+  it('is empty for a request that is not with its reviewer', () => {
+    assert.equal(activityNote({ status: 'proposed' }, '', now, { review: 600 }), '');
+  });
+});
+
+describe('pollText', () => {
+  const at = new Date(2026, 11, 2, 19, 52, 10);
+  it('counts the requests with their reviewer and says when the page last asked', () => {
+    const reqs = [{ status: 'pending' }, { status: 'in_progress' }, { status: 'proposed' }];
+    assert.equal(pollText(reqs, at, false), 'Esperando al revisor (2) · última comprobación 19:52:10');
+  });
+  it('says it is paused while the drawer is open', () => {
+    assert.equal(pollText([{ status: 'in_progress' }], at, true), 'En pausa mientras la ficha está abierta · última comprobación 19:52:10');
+  });
+  it('is empty when nobody is waiting, so the line is not shown', () => {
+    assert.equal(pollText([{ status: 'proposed' }, { status: 'pending', problem: 'x' }], at, false), '');
+    assert.equal(pollText([], at, false), '');
+  });
+  it('does not count stalled requests', () => {
+    const at2 = new Date('2026-12-02T21:30:00');
+    const reqs = [{ status: 'in_progress', claimed_at: '2026-12-02T20:55:44' }, { status: 'pending', created: '2026-12-02T21:28:00' }];
+    assert.equal(pollText(reqs, at2, false, { review: 600 }), 'Esperando al revisor (1) · última comprobación 21:30:00');
+    assert.equal(pollText(reqs.slice(0, 1), at2, false, { review: 600 }), '');
+  });
+  it('is empty until the requests have been read', () => {
+    assert.equal(pollText([{ status: 'pending' }], undefined, false), '');
+  });
+});
+
+describe('reviewerWatch and a reviewer that beats', () => {
+  const now = new Date('2026-12-02T22:00:00');
+  const limits = { review: 3600, heartbeat: 300 };
+  const beating = (beat) => ({ status: 'in_progress', created: '2026-12-02T17:00:00', claimed_at: '2026-12-02T17:00:00', heartbeat_at: beat });
+  it('watches the heartbeat of a reviewer that beats, whatever the notifiers\' limit', () => {
+    assert.deepEqual(reviewerWatch(beating('2026-12-02T21:58:00'), limits), { since: new Date('2026-12-02T21:58:00'), allowed: 300, beating: true });
+    assert.equal(reviewerActivity(beating('2026-12-02T21:58:00'), now, limits), 'working', 'five hours in, but beating');
+    assert.equal(reviewerActivity(beating('2026-12-02T21:55:00'), now, limits), 'working', 'exactly the grace');
+    assert.equal(reviewerActivity(beating('2026-12-02T21:54:59'), now, limits), 'stalled');
+    assert.equal(reviewerActivity(beating('2026-12-02T21:00:00'), now, { heartbeat: 300 }), 'stalled', 'no notifier limit needed');
+  });
+  it('falls back to the notifiers\' limit without a valid beat, or while pending', () => {
+    assert.deepEqual(reviewerWatch(beating('soon'), limits), { since: new Date('2026-12-02T17:00:00'), allowed: 3600, beating: false });
+    assert.equal(reviewerWatch({ status: 'pending', created: '2026-12-02T21:00:00', heartbeat_at: '2026-12-02T21:59:00' }, limits).beating, false);
+    assert.equal(reviewerWatch({ status: 'proposed', heartbeat_at: '2026-12-02T21:59:00' }, limits), null);
+  });
+  it('tells the last beat while working, and that it stopped once stalled', () => {
+    assert.equal(activityNote(beating('2026-12-02T21:58:30'), 'working', now, limits),
+      'Desde las 17:00 (hace 300 min) · último latido hace 1 min.');
+    assert.equal(activityNote(beating('2026-12-02T21:50:00'), 'stalled', now, limits),
+      'Sin latido del revisor desde las 21:50, más de 5 min: probablemente se interrumpió y no va a terminarla. Márcala como fallida para reintentarla o borrarla.');
   });
 });

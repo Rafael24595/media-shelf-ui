@@ -7,7 +7,7 @@ export const state = {
   queue: null,   // {version, items}
   report: null,  // validation report (status badge, Validación)
   photos: null,  // {configured, list, byName} from /api/photos
-  requests: null, // {configured, notifiers, list} from /api/requests
+  requests: null, // {configured, notifiers, list} from /api/requests, and when they were read (checked)
   thumbs: null,  // id -> version of its cover thumbnail, from /api/thumbs (ADR-0017)
   view: {},      // media -> list state parsed from the URL: {q, consumed, reviewed, lists, sort, dir, page, size}
   selected: {},  // media -> Set of ids (not part of the URL)

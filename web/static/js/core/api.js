@@ -64,6 +64,7 @@ export async function loadAll() {
 export async function loadRequests() {
   try {
     state.requests = await api('GET', '/api/requests');
+    state.requests.checked = new Date();
   } catch {
     state.requests = { configured: false, notifiers: [], requests: [] };
   }
