@@ -1,0 +1,20 @@
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+
+jobs:
+
+  go:
+    # one run per Go module: add new migrations here
+    strategy:
+      matrix:
+        module:
+          - tools/reviewers/claude-review
+          - scripts/migrations/adr_0013_actors
+          
+    uses: Rafael24595/github-workflows/.github/workflows/go-ci.yml@main
+    with:
+      working-directory: ${{ matrix.module }}
