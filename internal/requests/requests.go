@@ -1,0 +1,361 @@
+// Package requests implements media-shelf's review request / proposal contract
+// (media-shelf-request/1, media-shelf ADR-0011; this tool's ADR-0008).
+//
+// Requests are JSON files in <photos_dir>/requests/. Reviewers create and fill them; this
+// package lists them, creates new ones, checks a proposal against the current data and
+// applies the operations the owner approved, through the store (so every change is
+// validated). Unknown fields of a request are kept when it is rewritten.
+package requests
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"media-shelf-ui/internal/store"
+)
+
+// Contract is the value of the "contract" field this package understands.
+const Contract = "media-shelf-request/1"
+
+// Folder is the subfolder of the photo folder that holds requests.
+const Folder = "requests"
+
+// Statuses of a request.
+const (
+	Pending    = "pending"
+	InProgress = "in_progress"
+	Proposed   = "proposed"
+	Applied    = "applied"
+	Rejected   = "rejected"
+	Failed     = "failed"
+)
+
+// ErrNotFound is returned for an unknown request id.
+var ErrNotFound = errors.New("request not found")
+
+// Change is the value a reviewer saw and the one it proposes.
+type Change struct {
+	From string `json:"from"`
+	To   string `json:"to"`
+}
+
+// Operation is one step of a proposal.
+type Operation struct {
+	Op       string            `json:"op"`
+	Media    string            `json:"media,omitempty"`
+	ID       string            `json:"id,omitempty"`
+	Ref      string            `json:"ref,omitempty"`
+	Fields   map[string]string `json:"fields,omitempty"`
+	Changes  map[string]Change `json:"changes,omitempty"`
+	Why      string            `json:"why,omitempty"`
+	Evidence []string          `json:"evidence,omitempty"`
+	// Photos are the photos (names under photos_dir) that show the row of an add_row or
+	// update_row; once applied, they are added to the row's images (ADR-0015).
+	Photos []string `json:"photos,omitempty"`
+}
+
+// Proposal is a reviewer's answer to a request.
+type Proposal struct {
+	By         string      `json:"by,omitempty"`
+	At         string      `json:"at,omitempty"`
+	Summary    string      `json:"summary,omitempty"`
+	Operations []Operation `json:"operations"`
+}
+
+// Notification records one attempt to notify a reviewer.
+type Notification struct {
+	Notifier string `json:"notifier"`
+	At       string `json:"at"`
+	OK       bool   `json:"ok"`
+	Message  string `json:"message,omitempty"`
+}
+
+// Result is the outcome of one operation when applying.
+type Result struct {
+	Index   int    `json:"index"`
+	Status  string `json:"status"` // applied, conflict, invalid, skipped, not_selected
+	ID      string `json:"id,omitempty"`
+	Message string `json:"message,omitempty"`
+}
+
+// Review records what the owner did with a proposal.
+type Review struct {
+	At      string   `json:"at"`
+	Note    string   `json:"note,omitempty"`
+	Results []Result `json:"results,omitempty"`
+}
+
+// Request is the typed view of a request file.
+type Request struct {
+	Contract      string         `json:"contract"`
+	ID            string         `json:"id"`
+	Kind          string         `json:"kind"`
+	Status        string         `json:"status"`
+	Created       string         `json:"created"`
+	CreatedBy     string         `json:"created_by,omitempty"`
+	SchemaVersion string         `json:"schema_version,omitempty"`
+	Photos        []string       `json:"photos"`
+	Entries       []string       `json:"entries"`
+	Note          string         `json:"note,omitempty"`
+	ClaimedBy     string         `json:"claimed_by,omitempty"`
+	ClaimedAt     string         `json:"claimed_at,omitempty"`
+	Proposal      *Proposal      `json:"proposal,omitempty"`
+	Failure       string         `json:"failure,omitempty"`
+	Notifications []Notification `json:"notifications,omitempty"`
+	Review        *Review        `json:"review,omitempty"`
+	SupersededBy  string         `json:"superseded_by,omitempty"` // a failed request retried as a new one
+	// Problem is set when the file could not be read or does not follow the contract.
+	Problem string `json:"problem,omitempty"`
+}
+
+// Check is the state of one operation against the current data, before applying.
+type Check struct {
+	Index   int    `json:"index"`
+	Status  string `json:"status"` // ok, conflict, invalid
+	Message string `json:"message,omitempty"`
+}
+
+// Hooks lets the caller react to applied operations (e.g. move photos).
+type Hooks struct {
+	EntryUpdated func(entry store.Item)
+	// RowApplied is called after an add_row or update_row is applied, with the row's id.
+	RowApplied func(op Operation, id string)
+}
+
+// Box is the requests folder.
+type Box struct {
+	dir string
+	mu  sync.Mutex
+}
+
+// New returns the box in <photosDir>/requests ("" photosDir: not configured).
+func New(photosDir string) *Box {
+	if photosDir == "" {
+		return &Box{}
+	}
+	return &Box{dir: filepath.Join(photosDir, Folder)}
+}
+
+// Configured reports whether requests can be used (a photo folder is configured).
+func (b *Box) Configured() bool { return b.dir != "" }
+
+// Path returns the file of a request id.
+func (b *Box) Path(id string) string { return filepath.Join(b.dir, id+".json") }
+
+var idPattern = regexp.MustCompile(`^REQ-\d{8}-\d{6}(-\d+)?$`)
+
+// List returns every request, newest first. Unreadable files are listed with Problem set.
+func (b *Box) List() ([]*Request, error) {
+	if !b.Configured() {
+		return []*Request{}, nil
+	}
+	entries, err := os.ReadDir(b.dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return []*Request{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	out := []*Request{}
+	for _, e := range entries {
+		id := strings.TrimSuffix(e.Name(), ".json")
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".json") || !idPattern.MatchString(id) {
+			continue
+		}
+		r, err := b.Get(id)
+		if err != nil {
+			r = &Request{ID: id, Problem: err.Error()}
+		}
+		out = append(out, r)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID > out[j].ID })
+	return out, nil
+}
+
+// Get reads one request.
+func (b *Box) Get(id string) (*Request, error) {
+	if !b.Configured() || !idPattern.MatchString(id) {
+		return nil, ErrNotFound
+	}
+	// read between the writes of update: on Windows a file cannot be opened while it is
+	// being replaced ("used by another process")
+	b.mu.Lock()
+	raw, err := os.ReadFile(b.Path(id))
+	b.mu.Unlock()
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	var r Request
+	if err := json.Unmarshal(raw, &r); err != nil {
+		return nil, fmt.Errorf("%s: invalid JSON: %w", id, err)
+	}
+	switch {
+	case r.Contract != Contract:
+		r.Problem = fmt.Sprintf("unknown contract %q (expected %s)", r.Contract, Contract)
+	case r.ID != id:
+		r.Problem = fmt.Sprintf("id %q does not match the file name", r.ID)
+	}
+	if r.Photos == nil {
+		r.Photos = []string{}
+	}
+	if r.Entries == nil {
+		r.Entries = []string{}
+	}
+	return &r, nil
+}
+
+// Create writes a new pending request and returns it.
+func (b *Box) Create(kind string, photos, entries []string, note, createdBy, schemaVersion string) (*Request, error) {
+	if !b.Configured() {
+		return nil, errors.New("requests need a photo folder (photos_dir)")
+	}
+	if kind != "catalog" && kind != "review" && kind != "other" {
+		return nil, fmt.Errorf("unknown kind %q", kind)
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if err := os.MkdirAll(b.dir, 0o755); err != nil {
+		return nil, err
+	}
+	now := time.Now()
+	base := "REQ-" + now.Format("20060102-150405")
+	id := base
+	for i := 2; ; i++ {
+		if _, err := os.Stat(b.Path(id)); errors.Is(err, os.ErrNotExist) {
+			break
+		}
+		id = fmt.Sprintf("%s-%d", base, i)
+	}
+	if photos == nil {
+		photos = []string{}
+	}
+	if entries == nil {
+		entries = []string{}
+	}
+	r := &Request{Contract: Contract, ID: id, Kind: kind, Status: Pending, Created: now.Format(time.RFC3339),
+		CreatedBy: createdBy, SchemaVersion: schemaVersion, Photos: photos, Entries: entries, Note: note}
+	raw, err := json.MarshalIndent(r, "", "  ")
+	if err != nil {
+		return nil, err
+	}
+	if err := writeAtomic(b.Path(id), append(raw, '\n')); err != nil {
+		return nil, err
+	}
+	return r, nil
+}
+
+// update rewrites some top-level fields of a request, keeping the others untouched.
+func (b *Box) update(id string, set map[string]any) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	raw, err := os.ReadFile(b.Path(id))
+	if err != nil {
+		return err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &m); err != nil {
+		return err
+	}
+	for k, v := range set {
+		enc, err := json.Marshal(v)
+		if err != nil {
+			return err
+		}
+		m[k] = enc
+	}
+	out, err := json.MarshalIndent(m, "", "  ")
+	if err != nil {
+		return err
+	}
+	return writeAtomic(b.Path(id), append(out, '\n'))
+}
+
+// Supersede records on a failed request the id of the request that retries it.
+func (b *Box) Supersede(id, newID string) error {
+	r, err := b.Get(id)
+	if err != nil {
+		return err
+	}
+	if r.Status != Failed {
+		return &store.BadRequestError{Msg: "only failed requests can be retried (status " + r.Status + ")"}
+	}
+	if r.SupersededBy != "" {
+		return &store.BadRequestError{Msg: id + " was already retried as " + r.SupersededBy}
+	}
+	return b.update(id, map[string]any{"superseded_by": newID})
+}
+
+// Delete removes a closed request (applied, rejected or failed) or an unreadable file.
+// Open requests are refused: a reviewer may still be writing one, and a proposal must be
+// applied or rejected first.
+func (b *Box) Delete(id string) error {
+	r, err := b.Get(id)
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return err
+		}
+		// unreadable file: it can be removed
+		return os.Remove(b.Path(id))
+	}
+	if r.Problem == "" && r.Status != Applied && r.Status != Rejected && r.Status != Failed {
+		return &store.BadRequestError{Msg: "only applied, rejected or failed requests can be deleted (status " + r.Status + ")"}
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return os.Remove(b.Path(id))
+}
+
+// AddNotification appends a notification record to a request.
+func (b *Box) AddNotification(id string, n Notification) error {
+	r, err := b.Get(id)
+	if err != nil {
+		return err
+	}
+	return b.update(id, map[string]any{"notifications": append(r.Notifications, n)})
+}
+
+// Reject closes a proposed (or pending) request without applying anything.
+func (b *Box) Reject(id, note string) (*Request, error) {
+	r, err := b.Get(id)
+	if err != nil {
+		return nil, err
+	}
+	if r.Problem != "" {
+		return nil, &store.BadRequestError{Msg: r.Problem}
+	}
+	if r.Status != Proposed && r.Status != Pending {
+		return nil, &store.BadRequestError{Msg: "only pending or proposed requests can be rejected (status " + r.Status + ")"}
+	}
+	review := Review{At: time.Now().Format(time.RFC3339), Note: note}
+	if err := b.update(id, map[string]any{"status": Rejected, "review": review}); err != nil {
+		return nil, err
+	}
+	return b.Get(id)
+}
+
+func writeAtomic(path string, data []byte) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".req-*")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.Remove(tmp.Name()) }() // nothing left behind when it fails; a no-op once renamed
+	if _, err := tmp.Write(data); err != nil {
+		_ = tmp.Close() // the write error is the one reported
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), path)
+}

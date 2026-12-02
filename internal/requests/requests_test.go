@@ -1,0 +1,216 @@
+package requests
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/Rafael24595/go-assert/assert"
+	"github.com/Rafael24595/go-assert/require"
+
+	"media-shelf-ui/internal/store"
+)
+
+func testStore(t *testing.T) *store.Store {
+	t.Helper()
+	root := t.TempDir()
+	src := filepath.Join("..", "..", "testdata", "project")
+	for _, f := range []string{"schema/schema.json", "data/movies.csv", "data/video_games.csv", "data/books.csv", "data/series.csv", "data/review_queue.csv", "data/shelf.json"} {
+		b, err := os.ReadFile(filepath.Join(src, f))
+		require.Nil(t, err)
+		dst := filepath.Join(root, f)
+		require.Nil(t, os.MkdirAll(filepath.Dir(dst), 0o755))
+		require.Nil(t, os.WriteFile(dst, b, 0o644))
+	}
+	st, err := store.New(filepath.Join(root, "data"), filepath.Join(root, "schema", "schema.json"))
+	require.Nil(t, err)
+	return st
+}
+
+func writeProposal(t *testing.T, b *Box, id string, extra string) {
+	t.Helper()
+	body := `{
+  "contract": "media-shelf-request/1", "id": "` + id + `", "kind": "review", "status": "proposed",
+  "created": "2026-11-10T16:00:00+01:00", "photos": [], "entries": ["REV-0003"],
+  "x_reviewer_data": {"keep": "me"},
+  "proposal": {"by": "test", "summary": "s", "operations": [
+    {"op": "add_row", "media": "movie", "ref": "t1",
+     "fields": {"original_title": "Tremors 2: Aftershocks", "edition_title": "Temblores 2", "formats": "DVD", "consumed": "false", "reviewed": "false"},
+     "why": "on the back"},
+    {"op": "update_entry", "id": "REV-0003", "changes": {
+       "status": {"from": "open", "to": "resolved"},
+       "resolution": {"from": "", "to": "Added ${t1}."},
+       "related_ids": {"from": "", "to": "${t1}"}}},
+    {"op": "update_row", "media": "movie", "id": "MOV-0001", "changes": {"notes": {"from": "something else", "to": "x"}}},
+    {"op": "add_row", "media": "spaceship", "fields": {"a": "b"}},
+    {"op": "add_row", "media": "movie", "ref": "bad", "fields": {"original_title": "No formats", "edition_title": "No formats", "consumed": "false", "reviewed": "false"}},
+    {"op": "update_row", "media": "movie", "id": "${bad}", "changes": {"notes": {"from": "", "to": "never"}}}
+    ` + extra + `
+  ]}
+}`
+	require.Nil(t, os.MkdirAll(b.dir, 0o755))
+	require.Nil(t, os.WriteFile(b.Path(id), []byte(body), 0o644))
+}
+
+func TestCheckAndApply(t *testing.T) {
+	st := testStore(t)
+	b := New(t.TempDir())
+	id := "REQ-20261110-160000"
+	writeProposal(t, b, id, "")
+
+	r, err := b.Get(id)
+	require.Nil(t, err)
+	assert.Equal(t, "", r.Problem)
+
+	checks := CheckAll(st, r.Proposal)
+	want := []string{"ok", "ok", "conflict", "invalid", "invalid", "ok"}
+	require.Size(t, len(want), checks)
+	for i, c := range checks {
+		assert.Equal(t, want[i], c.Status, "check %d (%s)", i, c.Message)
+	}
+
+	var hooked []string
+	r, err = b.Apply(st, id, []int{0, 1, 2, 3, 4, 5}, "ok", Hooks{EntryUpdated: func(e store.Item) { hooked = append(hooked, e["id"]) }})
+	require.Nil(t, err)
+	assert.Equal(t, Applied, r.Status)
+
+	got := map[int]Result{}
+	for _, res := range r.Review.Results {
+		got[res.Index] = res
+	}
+	assert.Equal(t, "applied", got[0].Status, "add_row")
+	assert.True(t, strings.HasPrefix(got[0].ID, "MOV-"), "add_row must return the new id, got %q", got[0].ID)
+	assert.Equal(t, "applied", got[1].Status, "update_entry")
+	assert.Size(t, 1, hooked, "the entry hook must run once")
+	for i, status := range map[int]string{2: "conflict", 3: "invalid", 4: "invalid", 5: "skipped"} {
+		assert.Equal(t, status, got[i].Status, "result %d", i)
+	}
+
+	q, err := st.Queue()
+	require.Nil(t, err)
+	var entry store.Item
+	for _, e := range q.Items {
+		if e["id"] == "REV-0003" {
+			entry = e
+		}
+	}
+	assert.NotNil(t, entry, "REV-0003 not found")
+	assert.Equal(t, "resolved", entry["status"])
+	assert.Equal(t, got[0].ID, entry["related_ids"], "the ref must be replaced by the new id")
+	assert.Equal(t, "Added "+got[0].ID+".", entry["resolution"])
+
+	// unknown fields are kept
+	raw, err := os.ReadFile(b.Path(id))
+	require.Nil(t, err)
+	var m map[string]json.RawMessage
+	require.Nil(t, json.Unmarshal(raw, &m))
+	assert.NotEmpty(t, m["x_reviewer_data"], "unknown field lost")
+
+	// final: cannot apply twice
+	_, err = b.Apply(st, id, []int{0}, "", Hooks{})
+	assert.NotNil(t, err, "applying twice must fail")
+}
+
+func TestNotSelectedAndReject(t *testing.T) {
+	st := testStore(t)
+	b := New(t.TempDir())
+	id := "REQ-20261110-160001"
+	writeProposal(t, b, id, "")
+
+	r, err := b.Apply(st, id, []int{1}, "", Hooks{})
+	require.Nil(t, err)
+	assert.Equal(t, "not_selected", r.Review.Results[0].Status)
+	assert.Equal(t, "skipped", r.Review.Results[1].Status, "an operation that refers to an unselected row must be skipped")
+
+	id2 := "REQ-20261110-160002"
+	writeProposal(t, b, id2, "")
+	r, err = b.Reject(id2, "wrong box")
+	require.Nil(t, err)
+	assert.Equal(t, Rejected, r.Status)
+	assert.Equal(t, "wrong box", r.Review.Note)
+}
+
+func TestCreateListAndProblems(t *testing.T) {
+	b := New(t.TempDir())
+	r1, err := b.Create("catalog", []string{"a.jpg"}, nil, "shelf", "media-shelf-ui", "ADR-0008")
+	require.Nil(t, err)
+	r2, err := b.Create("catalog", nil, nil, "", "media-shelf-ui", "ADR-0008")
+	require.Nil(t, err)
+	assert.NotEqual(t, r1.ID, r2.ID, "ids must be unique")
+	assert.Equal(t, Pending, r1.Status)
+	assert.Equal(t, Contract, r1.Contract)
+
+	_, err = b.Create("bogus", nil, nil, "", "", "")
+	assert.NotNil(t, err, "bad kind accepted")
+
+	require.Nil(t, os.WriteFile(b.Path("REQ-20200101-000000"), []byte("{not json"), 0o644))
+	require.Nil(t, os.WriteFile(b.Path("REQ-20200101-000001"), []byte(`{"contract":"other/9","id":"REQ-20200101-000001"}`), 0o644))
+	require.Nil(t, os.WriteFile(filepath.Join(b.dir, "notes.json"), []byte(`{}`), 0o644))
+
+	list, err := b.List()
+	require.Nil(t, err)
+	assert.Size(t, 4, list, "files that are not requests must be ignored")
+	problems := 0
+	for _, r := range list {
+		if r.Problem != "" {
+			problems++
+		}
+	}
+	assert.Equal(t, 2, problems, "broken and foreign files must be listed as problems")
+
+	_, err = b.Get("../../etc/passwd")
+	assert.ErrorIs(t, ErrNotFound, err, "path traversal")
+	assert.False(t, New("").Configured(), "an empty folder must be unconfigured")
+}
+
+func TestDelete(t *testing.T) {
+	b := New(t.TempDir())
+	open, err := b.Create("catalog", nil, nil, "", "t", "")
+	require.Nil(t, err)
+	assert.NotNil(t, b.Delete(open.ID), "a pending request must not be deletable")
+
+	id := "REQ-20261110-170000"
+	writeProposal(t, b, id, "")
+	assert.NotNil(t, b.Delete(id), "a proposed request must not be deletable")
+
+	_, err = b.Reject(id, "")
+	require.Nil(t, err)
+	err = b.Delete(id)
+	assert.Nil(t, err, "rejected: %v", err)
+	_, err = b.Get(id)
+	assert.ErrorIs(t, ErrNotFound, err, "file still there")
+
+	require.Nil(t, os.WriteFile(b.Path("REQ-20200101-000000"), []byte("{broken"), 0o644))
+	err = b.Delete("REQ-20200101-000000")
+	assert.Nil(t, err, "unreadable: %v", err)
+	assert.ErrorIs(t, ErrNotFound, b.Delete("../../x"), "traversal")
+}
+
+// On Windows a file cannot be opened while it is being replaced: reading a request while a
+// notification is recorded in it failed now and then ("used by another process").
+func TestARequestCanBeReadWhileItIsUpdated(t *testing.T) {
+	b := New(t.TempDir())
+	r, err := b.Create("review", nil, []string{"REV-0003"}, "n", "test", "1")
+	require.Nil(t, err)
+	const n = 100
+	done := make(chan error, 1)
+	go func() {
+		for range n {
+			if err := b.AddNotification(r.ID, Notification{Notifier: "Hook", OK: true}); err != nil {
+				done <- err
+				return
+			}
+		}
+		done <- nil
+	}()
+	for range n {
+		_, err := b.Get(r.ID)
+		require.Nil(t, err)
+	}
+	require.Nil(t, <-done)
+	got, err := b.Get(r.ID)
+	require.Nil(t, err)
+	assert.Equal(t, n, len(got.Notifications))
+}
