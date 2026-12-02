@@ -6,6 +6,8 @@ github.com/Rafael24595/go-collections v0.6.0 h1:lDCyjpA1FSDLPsL0J1ecw7LnxOPMfjYV
 github.com/Rafael24595/go-collections v0.6.0/go.mod h1:X9aAFvQP7Plo+Czy49reqNZSikoo0jggEG88dyhzAoE=
 github.com/Rafael24595/go-log v0.5.0 h1:TskpQkLcncmcvEy7tH+ijQr/G1b49g1+roEkbVAjXEc=
 github.com/Rafael24595/go-log v0.5.0/go.mod h1:2bJxOlXGuJALtM3xMNn/XNFknPEyDP1LcFG1lzU5a7E=
+github.com/Rafael24595/go-web v0.12.0 h1:YASRSndQ0rYc6cudxnlUKw3GLrqyzvLfmlc/6QneL5c=
+github.com/Rafael24595/go-web v0.12.0/go.mod h1:ySgYtQJukA2s4CVsPWrvB+hES8laz+M1Ee6EbOqmF1k=
 github.com/davecgh/go-spew v1.1.1 h1:vj9j/u1bqnvCEfJOwUhtlOARqs3+rkHYY13jYWTU97c=
 github.com/davecgh/go-spew v1.1.1/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/go-openapi/jsonpointer v0.22.4 h1:dZtK82WlNpVLDW2jlA1YCiVJFVqkED1MegOUy9kR5T4=

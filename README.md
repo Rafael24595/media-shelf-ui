@@ -165,9 +165,10 @@ English.
 ## Build
 
 Requires Go 1.27.4 or later and network access the first time, to download the
-dependencies (ADR-0010, ADR-0011). Until go-web publishes the version this project uses,
-`go.mod` points to a checkout of go-web two levels up (`../../go-web`: the media-shelf
-repositories share a folder, which sits next to go-web). After cloning,
+dependencies (ADR-0010, ADR-0011). To change one of those libraries at the same time, use a
+Go workspace, never a `replace` in `go.mod`: `go work init . <path to go-web>` writes a
+`go.work` (ignored by git) that makes the local copy win on this machine only. Before
+pushing, check what everyone else gets with `GOWORK=off go test ./...`. After cloning,
 or when `go.mod` changes:
 
 ```sh

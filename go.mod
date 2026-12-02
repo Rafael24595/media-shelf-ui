@@ -31,5 +31,3 @@ require (
 	golang.org/x/text v0.43.0 // indirect
 	golang.org/x/tools v0.51.0 // indirect
 )
-
-replace github.com/Rafael24595/go-web => ../../go-web
