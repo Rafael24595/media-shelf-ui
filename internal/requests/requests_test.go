@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Rafael24595/go-assert/assert"
 	"github.com/Rafael24595/go-assert/require"
@@ -213,4 +214,67 @@ func TestARequestCanBeReadWhileItIsUpdated(t *testing.T) {
 	got, err := b.Get(r.ID)
 	require.Nil(t, err)
 	assert.Equal(t, n, len(got.Notifications))
+}
+
+// writeStatus writes a request with its reviewer: in progress since claimed (or pending
+// since created when claimed is "").
+func writeStatus(t *testing.T, b *Box, id, status, created, claimed, beat string) {
+	t.Helper()
+	body := `{"contract": "media-shelf-request/1", "id": "` + id + `", "kind": "review", "status": "` + status +
+		`", "created": "` + created + `", "photos": [], "entries": ["REV-0003"]`
+	if claimed != "" {
+		body += `, "claimed_by": "claude-review", "claimed_at": "` + claimed + `"`
+	}
+	if beat != "" {
+		body += `, "heartbeat_at": "` + beat + `"`
+	}
+	require.Nil(t, os.MkdirAll(filepath.Dir(b.Path(id)), 0o755))
+	require.Nil(t, os.WriteFile(b.Path(id), []byte(body+"}"), 0o644))
+}
+
+func TestAStalledRequestCanBeAbandoned(t *testing.T) {
+	now, _ := time.Parse(time.RFC3339, "2026-12-02T22:00:00+01:00")
+	cases := map[string]struct {
+		status, created, claimed, beat string
+		limit                          time.Duration
+		refused                        string // "" when abandoned
+		why                            string
+	}{
+		"in progress past the limit":   {InProgress, "2026-12-02T20:00:00+01:00", "2026-12-02T20:55:44+01:00", "", time.Hour, "", "the notifiers' time limit (1h0m0s)"},
+		"pending past the limit":       {Pending, "2026-12-02T20:55:44+01:00", "", "", time.Hour, "", "the notifiers' time limit (1h0m0s)"},
+		"in progress within the limit": {InProgress, "2026-12-02T20:00:00+01:00", "2026-12-02T21:30:00+01:00", "", time.Hour, "may still answer", ""},
+		"exactly at the limit":         {InProgress, "2026-12-02T20:00:00+01:00", "2026-12-02T21:00:00+01:00", "", time.Hour, "may still answer", ""},
+		"counted from the claim":       {InProgress, "2026-12-02T09:00:00+01:00", "2026-12-02T21:30:00+01:00", "", time.Hour, "may still answer", ""},
+		"no limit":                     {InProgress, "2026-12-02T20:00:00+01:00", "2026-12-02T20:00:00+01:00", "", 0, "no notifier runs a command", ""},
+		"proposed":                     {Proposed, "2026-12-01T20:00:00+01:00", "", "", time.Hour, "only pending or in-progress", ""},
+		"no valid date":                {Pending, "yesterday", "", "", time.Hour, "only pending or in-progress", ""},
+		// a reviewer that beats is watched by its heartbeat, whatever the notifiers' limit
+		"beating, past the limit": {InProgress, "2026-12-02T17:00:00+01:00", "2026-12-02T17:00:00+01:00", "2026-12-02T21:58:00+01:00", time.Hour, "may still answer: last heartbeat at 2026-12-02T21:58:00+01:00, within 5m0s", ""},
+		"beating, no limit":       {InProgress, "2026-12-02T17:00:00+01:00", "2026-12-02T17:00:00+01:00", "2026-12-02T21:50:00+01:00", 0, "", "no heartbeat from the reviewer since 2026-12-02T21:50:00+01:00, longer than 5m0s"},
+		"silent for the grace":    {InProgress, "2026-12-02T21:40:00+01:00", "2026-12-02T21:40:00+01:00", "2026-12-02T21:55:00+01:00", time.Hour, "may still answer", ""},
+		"silent past the grace":   {InProgress, "2026-12-02T21:40:00+01:00", "2026-12-02T21:40:00+01:00", "2026-12-02T21:54:59+01:00", time.Hour, "", "no heartbeat"},
+		"a bad beat is ignored":   {InProgress, "2026-12-02T20:00:00+01:00", "2026-12-02T20:00:00+01:00", "soon", time.Hour, "", "the notifiers' time limit"},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			b := New(t.TempDir())
+			id := "REQ-20261202-205543"
+			writeStatus(t, b, id, c.status, c.created, c.claimed, c.beat)
+			r, err := b.Abandon(id, c.limit, now)
+			if c.refused != "" {
+				require.NotNil(t, err)
+				assert.Inside(t, c.refused, err.Error())
+				after, _ := b.Get(id)
+				assert.Equal(t, c.status, after.Status, "left as it was")
+				return
+			}
+			require.Nil(t, err)
+			assert.Equal(t, Failed, r.Status)
+			assert.Inside(t, "Abandoned by the owner", r.Failure)
+			assert.Inside(t, c.why, r.Failure)
+			assert.Equal(t, c.claimed, r.ClaimedAt, "who had it is kept")
+			assert.Nil(t, b.Delete(id), "a failed request can be deleted")
+		})
+	}
+	assert.ErrorIs(t, ErrNotFound, func() error { _, err := New(t.TempDir()).Abandon("REQ-20261202-000000", time.Hour, now); return err }())
 }

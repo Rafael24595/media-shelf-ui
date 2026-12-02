@@ -311,6 +311,12 @@ var (
 		Request:     docs.DocJsonPayload[noteBody](),
 		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[requestResponse]()}, docs.StatusBadRequest, docs.StatusNotFound),
 	}
+	docRequestAbandon = docs.DocRoute{
+		Description: "Marks failed a request left with its reviewer (pending or in progress) for longer than review_limit_seconds, so it can be retried or deleted; refused within the limit." + headerNote,
+		Tags:        docs.DocTags(tagRequests),
+		Parameters:  docs.DocOrderParameters{requestParam},
+		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[requestResponse]()}, docs.StatusBadRequest, docs.StatusNotFound),
+	}
 	docRequestDelete = docs.DocRoute{
 		Description: "Deletes a closed request (applied, rejected or failed)." + headerNote,
 		Tags:        docs.DocTags(tagRequests),

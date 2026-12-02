@@ -183,6 +183,7 @@ func TestOpenAPIDocumentation(t *testing.T) {
 		"/api/requests/{id}":                          {"get", "delete"},
 		"/api/requests/{id}/apply":                    {"post"},
 		"/api/requests/{id}/reject":                   {"post"},
+		"/api/requests/{id}/abandon":                  {"post"},
 		"/api/sync":                                   {"get"},
 		"/api/sync/check":                             {"post"},
 		"/api/sync/publish":                           {"post"},

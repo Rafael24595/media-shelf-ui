@@ -70,9 +70,12 @@ type uploadResponse struct {
 
 // requestListResponse lists the review requests.
 type requestListResponse struct {
-	Configured bool                `json:"configured" description:"false when no photo folder is configured"`
-	Notifiers  []string            `json:"notifiers" description:"names of the configured notifiers"`
-	Requests   []*requests.Request `json:"requests"`
+	Configured bool     `json:"configured" description:"false when no photo folder is configured"`
+	Notifiers  []string `json:"notifiers" description:"names of the configured notifiers"`
+	// ReviewLimit lets the UI tell a request nobody is working on any more from a slow review.
+	ReviewLimit    int                 `json:"review_limit_seconds,omitempty" description:"longest time limit of the command notifiers: a reviewer run by one is stopped by then; absent when no notifier runs a command"`
+	HeartbeatGrace int                 `json:"heartbeat_grace_seconds" description:"how long a reviewer that writes heartbeat_at may go without it before its request is stalled"`
+	Requests       []*requests.Request `json:"requests"`
 }
 
 // requestCheckResponse is a request with a check of each proposed operation.

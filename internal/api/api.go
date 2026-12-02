@@ -118,6 +118,7 @@ func New(st *store.Store, ph *photos.Library, static fs.FS, info Info, opts Opti
 		RouteDocument(http.MethodPost, requireHeader(s.requestCreate), "/api/requests", docRequestCreate).
 		RouteDocument(http.MethodPost, requireHeader(s.requestApply), "/api/requests/{%s}/apply", docRequestApply).
 		RouteDocument(http.MethodPost, requireHeader(s.requestReject), "/api/requests/{%s}/reject", docRequestReject).
+		RouteDocument(http.MethodPost, requireHeader(s.requestAbandon), "/api/requests/{%s}/abandon", docRequestAbandon).
 		RouteDocument(http.MethodDelete, requireHeader(s.requestDelete), "/api/requests/{%s}", docRequestDelete).
 		RouteDocument(http.MethodGet, s.syncStatus, "/api/sync", docSyncStatus).
 		RouteDocument(http.MethodPost, requireHeader(s.syncCheck), "/api/sync/check", docSyncCheck).

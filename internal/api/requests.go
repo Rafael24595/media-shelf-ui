@@ -26,7 +26,24 @@ func (s *server) requestList(_ http.ResponseWriter, r *http.Request, _ *router.C
 	if err != nil {
 		return failure(err)
 	}
-	return result.JsonOk(requestListResponse{Configured: s.rq.Configured(), Notifiers: s.info.Notifiers, Requests: list})
+	return result.JsonOk(requestListResponse{
+		Configured: s.rq.Configured(), Notifiers: s.info.Notifiers, ReviewLimit: int(reviewLimit(s.notifiers).Seconds()),
+		HeartbeatGrace: int(requests.HeartbeatGrace.Seconds()), Requests: list,
+	})
+}
+
+// reviewLimit is the longest time limit of the notifiers that run a command: such a command
+// (a reviewer adapter like claude-review) is stopped when it runs out, so a request still with
+// its reviewer after that was left behind. URL notifiers only pass the request on and say
+// nothing about how long a review takes: 0 when there is no command notifier.
+func reviewLimit(notifiers []config.Notifier) time.Duration {
+	var limit time.Duration
+	for _, n := range notifiers {
+		if len(n.Command) > 0 {
+			limit = max(limit, n.TimeoutDuration())
+		}
+	}
+	return limit
 }
 
 func (s *server) requestGet(_ http.ResponseWriter, r *http.Request, _ *router.Context) result.Result {
@@ -136,6 +153,14 @@ func (s *server) requestReject(_ http.ResponseWriter, r *http.Request, _ *router
 		return failure(err)
 	}
 	req, err := s.rq.Reject(r.PathValue("id"), body.Note)
+	if err != nil {
+		return failure(err)
+	}
+	return result.JsonOk(requestResponse{Request: req})
+}
+
+func (s *server) requestAbandon(_ http.ResponseWriter, r *http.Request, _ *router.Context) result.Result {
+	req, err := s.rq.Abandon(r.PathValue("id"), reviewLimit(s.notifiers), time.Now())
 	if err != nil {
 		return failure(err)
 	}

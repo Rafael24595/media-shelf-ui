@@ -107,6 +107,7 @@ type Request struct {
 	Note          string         `json:"note,omitempty"`
 	ClaimedBy     string         `json:"claimed_by,omitempty"`
 	ClaimedAt     string         `json:"claimed_at,omitempty"`
+	HeartbeatAt   string         `json:"heartbeat_at,omitempty"` // refreshed by a reviewer that beats (ADR-0016)
 	Proposal      *Proposal      `json:"proposal,omitempty"`
 	Failure       string         `json:"failure,omitempty"`
 	Notifications []Notification `json:"notifications,omitempty"`
@@ -339,6 +340,80 @@ func (b *Box) Reject(id, note string) (*Request, error) {
 	}
 	review := Review{At: time.Now().Format(time.RFC3339), Note: note}
 	if err := b.update(id, map[string]any{"status": Rejected, "review": review}); err != nil {
+		return nil, err
+	}
+	return b.Get(id)
+}
+
+// HeartbeatGrace is how long a reviewer that beats (heartbeat_at, at least once a minute) may
+// go without beating before its request counts as stalled (ADR-0016).
+const HeartbeatGrace = 5 * time.Minute
+
+// Watch is how a request still with its reviewer is watched: Since is the time it counts from
+// and Allowed how long it may go on from then; Beating when that is the reviewer's last
+// heartbeat (allowed HeartbeatGrace) rather than when it was taken or sent (allowed the
+// notifiers' limit; 0: no limit).
+type Watch struct {
+	Since   time.Time
+	Allowed time.Duration
+	Beating bool
+}
+
+// Watch tells how a request with its reviewer is watched, given the notifiers' time limit:
+// by its heartbeat when in progress under a reviewer that beats, otherwise from when it was
+// taken (claimed_at) while in progress or sent (created) while pending. False when it is not
+// with its reviewer or the file does not say when.
+func (r *Request) Watch(limit time.Duration) (Watch, bool) {
+	if r.Problem != "" || (r.Status != Pending && r.Status != InProgress) {
+		return Watch{}, false
+	}
+	if r.Status == InProgress {
+		if beat, err := time.Parse(time.RFC3339, r.HeartbeatAt); err == nil {
+			return Watch{Since: beat, Allowed: HeartbeatGrace, Beating: true}, true
+		}
+	}
+	at := r.Created
+	if r.Status == InProgress && r.ClaimedAt != "" {
+		at = r.ClaimedAt
+	}
+	since, err := time.Parse(time.RFC3339, at)
+	return Watch{Since: since, Allowed: limit}, err == nil
+}
+
+// Abandon marks failed a request its reviewer has left, so it can be retried or deleted: one
+// whose reviewer stopped beating for longer than HeartbeatGrace or, for a reviewer that does
+// not beat, one with its reviewer for longer than limit (the notifiers' time limit, by which a
+// reviewer they run has been stopped). Otherwise it is refused: the reviewer may still answer.
+// A reviewer that answers later finds it failed and leaves it so (claude-review checks its
+// claim, and stops at its next beat).
+func (b *Box) Abandon(id string, limit time.Duration, now time.Time) (*Request, error) {
+	r, err := b.Get(id)
+	if err != nil {
+		return nil, err
+	}
+	if r.Problem != "" {
+		return nil, &store.BadRequestError{Msg: r.Problem}
+	}
+	w, ok := r.Watch(limit)
+	if !ok {
+		return nil, &store.BadRequestError{Msg: "only pending or in-progress requests with a valid date can be abandoned (status " + r.Status + ")"}
+	}
+	if w.Allowed <= 0 {
+		return nil, &store.BadRequestError{Msg: "no notifier runs a command, so there is no time limit to tell a stalled request by"}
+	}
+	what := fmt.Sprintf("%s since %s, longer than the notifiers' time limit (%s)", r.Status, w.Since.Format(time.RFC3339), w.Allowed)
+	if w.Beating {
+		what = fmt.Sprintf("no heartbeat from the reviewer since %s, longer than %s", w.Since.Format(time.RFC3339), w.Allowed)
+	}
+	if now.Sub(w.Since) <= w.Allowed {
+		from := r.Status + " since"
+		if w.Beating {
+			from = "last heartbeat at"
+		}
+		return nil, &store.BadRequestError{Msg: fmt.Sprintf("the reviewer may still answer: %s %s, within %s", from, w.Since.Format(time.RFC3339), w.Allowed)}
+	}
+	why := "Abandoned by the owner: " + what + "; the reviewer was probably stopped."
+	if err := b.update(id, map[string]any{"status": Failed, "failure": why}); err != nil {
 		return nil, err
 	}
 	return b.Get(id)

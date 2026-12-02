@@ -91,6 +91,8 @@ func TestRequestsFlow(t *testing.T) {
 	code, info := call(t, h, "GET", "/api/requests", nil, false)
 	assert.Equal(t, http.StatusOK, code)
 	assert.Size(t, 1, array(t, info, "notifiers"))
+	assert.Equal[any](t, float64(600), info["review_limit_seconds"], "the default limit of a command notifier")
+	assert.Equal[any](t, float64(300), info["heartbeat_grace_seconds"])
 
 	body := map[string]any{"kind": "catalog", "photos": []string{"NEW1.jpg"}, "note": "living room", "notifier": "Script"}
 	code, _ = call(t, h, "POST", "/api/requests", body, false)
@@ -204,4 +206,52 @@ func TestRetryFailed(t *testing.T) {
 	assert.Inside(t, `"x_extra"`, string(raw), "unknown field lost")
 
 	waitNotified(t, h, newID)
+}
+
+func TestTheReviewLimitIsTheLongestOfTheCommandNotifiers(t *testing.T) {
+	t.Parallel()
+	cases := map[string]struct {
+		notifiers []config.Notifier
+		want      time.Duration
+	}{
+		"none":        {nil, 0},
+		"only URLs":   {[]config.Notifier{{URL: "http://x", Timeout: 900}}, 0},
+		"default":     {[]config.Notifier{{Command: []string{"r"}}}, 10 * time.Minute},
+		"the longest": {[]config.Notifier{{Command: []string{"a"}, Timeout: 60}, {Command: []string{"b"}, Timeout: 1800}, {URL: "http://x", Timeout: 3600}}, 30 * time.Minute},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, c.want, reviewLimit(c.notifiers))
+		})
+	}
+}
+
+func TestAStalledRequestIsAbandonedWithTheNotifiersLimit(t *testing.T) {
+	t.Parallel()
+	dataDir, schemaFile := copyTestProject(t)
+	photoDir := t.TempDir()
+	st, err := store.New(dataDir, schemaFile)
+	require.Nil(t, err)
+	reqDir := filepath.Join(photoDir, "requests")
+	require.Nil(t, os.MkdirAll(reqDir, 0o755))
+	write := func(id string, claimed time.Time) {
+		body := `{"contract": "media-shelf-request/1", "id": "` + id + `", "kind": "review", "status": "in_progress", "created": "` +
+			claimed.Format(time.RFC3339) + `", "claimed_at": "` + claimed.Format(time.RFC3339) + `", "photos": [], "entries": ["REV-0003"]}`
+		require.Nil(t, os.WriteFile(filepath.Join(reqDir, id+".json"), []byte(body), 0o644))
+	}
+	write("REQ-20261202-100000", time.Now().Add(-2*time.Minute))
+	write("REQ-20261202-090000", time.Now().Add(-time.Hour))
+	notifiers := []config.Notifier{{Name: "Script", Command: []string{"true"}, Timeout: 600}}
+	h := New(st, photos.New(photoDir), fstest.MapFS{"index.html": {Data: []byte("x")}}, Info{}, Options{Notifiers: notifiers}).Handler()
+
+	code, _ := call(t, h, "POST", "/api/requests/REQ-20261202-090000/abandon", nil, false)
+	assert.Equal(t, http.StatusForbidden, code, "the header is required")
+	code, out := call(t, h, "POST", "/api/requests/REQ-20261202-100000/abandon", nil, true)
+	assert.Equal(t, http.StatusBadRequest, code, "within the limit: %v", out)
+	code, out = call(t, h, "POST", "/api/requests/REQ-20261202-090000/abandon", nil, true)
+	require.Equal(t, http.StatusOK, code, "%v", out)
+	assert.Equal[any](t, "failed", out["request"].(map[string]any)["status"])
+	code, _ = call(t, h, "POST", "/api/requests/REQ-20261202-000000/abandon", nil, true)
+	assert.Equal(t, http.StatusNotFound, code)
 }
