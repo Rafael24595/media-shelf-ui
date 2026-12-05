@@ -1,0 +1,66 @@
+// Small DOM and text helpers used everywhere: $() finds an element of the page, el() builds
+// elements (null children are skipped), toast() shows a message, list()/fold()/year()/pct()/
+// countBy()/sameSet() work on CSV values and sets.
+
+// $ is the element sel names inside root, which must be there (the page's frame: #view,
+// #drawer, a slot just drawn). A missing one is a bug and throws; to ask whether something is
+// there, use root.querySelector.
+export function $<E extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document): E {
+  const found = root.querySelector<E>(sel);
+  if (!found) throw new Error(`no element matches ${sel}`);
+  return found;
+}
+
+// Child is what el() accepts as a child: a node, text or a number; null, undefined and false
+// are skipped, so parts can be left out with a condition. Children may also come in lists.
+export type Child = Node | string | number | null | undefined | false;
+
+// Attrs are el()'s attributes: class, html (constant strings only), on<event> listeners, and
+// any other attribute (true: present and empty; null, undefined, false: absent).
+export type Attrs = Record<string, unknown>;
+
+export function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Attrs = {}, ...children: (Child | Child[])[]): HTMLElementTagNameMap[K] {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k === 'class') n.className = String(v);
+    else if (k.startsWith('on')) n.addEventListener(k.slice(2), v as EventListener);
+    else if (k === 'html') n.innerHTML = String(v); // only used with constant strings
+    else n.setAttribute(k, v === true ? '' : String(v));
+  }
+  for (const c of children.flat()) {
+    if (c === undefined || c === null || c === false) continue;
+    n.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  }
+  return n;
+}
+
+// valueOf and checkedOf read the control an input or change event came from.
+export const valueOf = (e: Event): string => (e.target as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement).value;
+export const checkedOf = (e: Event): boolean => (e.target as HTMLInputElement).checked;
+
+// list splits a CSV list value ("a|b") into its values.
+export const list = (v: string | null | undefined): string[] => (v ? v.split('|') : []);
+
+// fold is a text without accents or case, to compare and search.
+export const fold = (s: string | null | undefined): string => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+export const year = (d: string | undefined): string => (d || '').slice(0, 4);
+
+export const pct = (a: number, b: number): number => (b ? Math.round((a / b) * 100) : 0);
+
+export function toast(msg: string, kind: '' | 'ok' | 'err' = ''): void {
+  const t = el('div', { class: 'toast ' + kind }, msg);
+  $('#toasts').append(t);
+  setTimeout(() => t.remove(), kind === 'err' ? 7000 : 3500);
+}
+
+// sameSet tells whether two sets hold the same values.
+export const sameSet = <T>(a: Set<T>, b: Set<T>): boolean => a.size === b.size && [...a].every((v) => b.has(v));
+
+// countBy counts the values of a list column over items, most frequent first.
+export function countBy(items: Record<string, string>[], field: string): [string, number][] {
+  const c = new Map<string, number>();
+  for (const it of items) for (const v of list(it[field])) c.set(v, (c.get(v) || 0) + 1);
+  return [...c.entries()].sort((a, b) => b[1] - a[1]);
+}

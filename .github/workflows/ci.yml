@@ -14,8 +14,12 @@ jobs:
       test-tags: integration
 
   web:
-    name: Frontend tests
+    # the interface (ADR-0018): types and tests
+    name: Frontend
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
     steps:
       - uses: actions/checkout@v6
 
@@ -23,6 +27,11 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
 
-      - name: Run tests
-        run: node --test web/test/*.test.js
+      - name: Install TypeScript
+        run: npm ci
+
+      - name: Type-check and run tests
+        run: npm test

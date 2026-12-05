@@ -1,0 +1,251 @@
+// A collection's list (/movies, /video-games…): filters, search, sort and paging kept in the
+// URL, bulk review, the sticky header and pager. The markup is in collection.html
+// (ADR-0012); the list state, filtering and paging are in core/listview.ts.
+
+import { handleWriteError } from '../components/errors.js';
+import { multiSelect } from '../components/fields.js';
+import { loadReport } from '../components/status.js';
+import { coverPreview, hidePreview } from '../components/cover-preview.js';
+import { api, loadMedia, loadThumbs } from '../core/api.js';
+import type { Item, ReviewedResponse } from '../core/api-types.js';
+import { $, checkedOf, countBy, list, sameSet, toast, valueOf, year } from '../core/dom.js';
+import { CONSUMED_LABEL, label, MEDIA_LABELS, MISSING_LABELS } from '../core/labels.js';
+import {
+  activeFilters, clearFilters, filtered, listFields, pageOf, pageSizes, paging, parseView,
+  searchedFields, searchFields, searchPlaceholder, selection, tableColumns, viewQuery, type ListFilter,
+} from '../core/listview.js';
+import { formatField, loaded, openEntriesFor } from '../core/model.js';
+import { state } from '../core/state.js';
+import { render, type Fragment } from '../core/template.js';
+import { itemHref, navigate, route, setURL } from '../core/urls.js';
+import { openItem } from './item.js';
+
+// renderCollection draws a collection. With focusId (an item URL reached from elsewhere,
+// e.g. a related id in the review queue) the list moves to the page holding that item and
+// scrolls to its row, which stays highlighted.
+export function renderCollection(media: string, focusId: string | null = null): void {
+  hidePreview();
+  const vs = parseView(media, new URLSearchParams(location.search));
+  state.view[media] = vs;
+  const sel = selection(media);
+  const items = loaded(media).items;
+  const format = formatField(media);
+  const page = render('views/collection').mount($('#view'));
+  let pages = 1;
+
+  // apply re-renders the whole view from the URL (used when the controls must reflect a change
+  // made outside them, e.g. removing a filter chip).
+  const apply = () => { vs.page = 0; setURL(location.pathname + viewQuery(media, vs), false); state.stale = true; route(); };
+
+  // filters, search, order and page size replace the current history entry; page changes add
+  // one (ADR-0005)
+  const refresh = () => { vs.page = 0; drawTable(); };
+
+  const consumedLabel = CONSUMED_LABEL[media] || 'Consumido';
+  page.text('title', MEDIA_LABELS[media] || media)
+    .prop('search', 'value', vs.q).on('search', 'input', (e) => { vs.q = valueOf(e); refresh(); })
+    .attr('consumed', 'aria-label', consumedLabel).text('consumed-label', consumedLabel)
+    .prop('incomplete', 'checked', vs.incomplete).on('incomplete', 'change', (e) => { vs.incomplete = checkedOf(e); refresh(); })
+    .prop('queued', 'checked', vs.queued).on('queued', 'change', (e) => { vs.queued = checkedOf(e); refresh(); })
+    .on('add', 'click', () => openItem(media, null));
+  for (const key of ['consumed', 'reviewed'] as const) {
+    const select = page.slot<HTMLSelectElement>(key);
+    page.prop(key, 'value', vs[key]).toggle(key, 'on', vs[key]).on(key, 'change', () => {
+      const value = select.value;
+      vs[key] = value === 'true' || value === 'false' ? value : '';
+      select.classList.toggle('on', !!value);
+      refresh();
+    });
+  }
+  // where the search looks: the list shows the fields in use, the usual ones when none was
+  // chosen; choosing exactly those keeps the URL without in=
+  const usual = new Set(searchedFields(media, { ...vs, searchIn: new Set() }));
+  const searching: ListFilter = { values: new Set(searchedFields(media, vs)), all: false };
+  const onSearchIn = () => {
+    vs.searchIn.clear();
+    if (!sameSet(searching.values, usual)) for (const f of searchFields(media)) if (searching.values.has(f)) vs.searchIn.add(f);
+    page.attr('search', 'placeholder', searchPlaceholder(media, vs));
+    refresh();
+  };
+  const searchIn = multiSelect('Buscar en', searchFields(media).map((f): [string, ''] => [f, '']), searching, onSearchIn,
+    (f) => label(media, f), { modes: false, selectAll: true, defaults: usual });
+  page.attr('search', 'placeholder', searchPlaceholder(media, vs));
+  page.replace('search-in', searchIn);
+  page.replace('multis', ...listFields(media).flatMap(([field, text]) => {
+    const filter = vs.lists[field];
+    if (!filter) return [];
+    const opts = countBy(items, field);
+    // values in the URL that no row has still get an option, so they can be unticked
+    for (const v of filter.values) if (!opts.some(([o]) => o === v)) opts.push([v, 0]);
+    if (!opts.length) return [];
+    return [multiSelect(text, opts, filter, refresh, field === 'missing_items' ? (v) => MISSING_LABELS[v] || v : undefined)];
+  }));
+
+  const goPage = (p: number) => {
+    const np = Math.min(Math.max(0, p), pages - 1);
+    if (np === vs.page) return;
+    vs.page = np;
+    drawTable(true);
+    page.slot('table-wrap').scrollIntoView({ block: 'start' });
+  };
+  const typedPage = (e: Event) => goPage(parseInt(valueOf(e), 10) - 1 || 0);
+  page.on('size', 'change', (e) => { vs.size = +valueOf(e); vs.page = 0; drawTable(); })
+    .on('first', 'click', () => goPage(0))
+    .on('previous', 'click', () => goPage(vs.page - 1))
+    .on('next', 'click', () => goPage(vs.page + 1))
+    .on('last', 'click', () => goPage(pages - 1))
+    .on('page', 'keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter') typedPage(e); })
+    .on('page', 'change', typedPage);
+
+  function drawActive(): void {
+    const chips = activeFilters(media, vs);
+    page.clear('active').prop('active', 'hidden', chips.length === 0);
+    if (!chips.length) return;
+    for (const { text, clear } of chips) {
+      page.add('active', 'chip', (chip) => chip.text('text', text)
+        .attr('remove', 'aria-label', 'Quitar filtro ' + text)
+        .on('remove', 'click', () => { clear(); apply(); }));
+    }
+    page.add('active', 'clear-all', (b) => b.on('clear', 'click', () => { clearFilters(vs); apply(); }));
+  }
+
+  function drawSelection(): void {
+    page.clear('selbar').prop('selbar', 'hidden', sel.size === 0);
+    if (!sel.size) return;
+    page.add('selbar', 'selection', (s) => s.text('count', `${sel.size} seleccionados`)
+      .on('mark', 'click', () => bulkReviewed(media, true))
+      .on('unmark', 'click', () => bulkReviewed(media, false))
+      .on('unselect', 'click', () => { sel.clear(); drawTable(); }));
+  }
+
+  function drawPager(total: number, p: ReturnType<typeof paging>): void {
+    page.text('total', total === items.length ? `${total} en total` : `${total} de ${items.length}`)
+      .text('range', total ? ` · ${p.from}–${p.to}` : '')
+      .clear('size');
+    for (const n of pageSizes(vs.size)) {
+      page.add('size', 'size-option', (o) => o.text('option', n).attr('option', 'value', String(n)).prop('option', 'selected', vs.size === n));
+    }
+    page.prop('first', 'disabled', vs.page === 0).prop('previous', 'disabled', vs.page === 0)
+      .prop('next', 'disabled', vs.page >= pages - 1).prop('last', 'disabled', vs.page >= pages - 1)
+      .attr('page', 'max', String(pages)).prop('page', 'value', vs.page + 1)
+      .text('pages', pages);
+  }
+
+  function drawRow(row: Fragment, it: Item, query: string): void {
+    const queued = openEntriesFor(it.id).length;
+    const href = itemHref(media, it.id) + query;
+    const tr = row.slot('tr');
+    row.attr('tr', 'data-id', it.id)
+      .toggle('tr', 'selected', sel.has(it.id)).toggle('tr', 'current', state.current[media] === it.id)
+      .on('tr', 'click', (e) => {
+        hidePreview();
+        if ((e.target as Element).closest('a')) return; // the link handles it (also ctrl/middle click)
+        navigate(href, { histState: { drawer: true } });
+      })
+      .on('check-cell', 'click', (e) => e.stopPropagation())
+      .prop('check', 'checked', sel.has(it.id))
+      .on('check', 'change', (e) => {
+        const on = checkedOf(e);
+        if (on) sel.add(it.id); else sel.delete(it.id);
+        tr.classList.toggle('selected', on);
+        drawSelection();
+      })
+      .text('id', it.id).href('id', href)
+      .text('title', it.edition_title).text('orig', it.original_title).show('orig', it.original_title !== it.edition_title)
+      .prop('cover-icon', 'hidden', !state.thumbs?.[it.id])
+      .text('creator', list(it.creator).join(', '))
+      .text('year', year(it.release_date))
+      .show('consumed-yes', it.consumed === 'true').show('consumed-no', it.consumed !== 'true')
+      .show('reviewed-yes', it.reviewed === 'true').show('reviewed-no', it.reviewed !== 'true')
+      .attr('incomplete', 'title', 'Le falta: ' + list(it.missing_items).map((x) => MISSING_LABELS[x] || x).join(', '))
+      .show('incomplete', Boolean(it.missing_items))
+      .text('queue', `cola ${queued}`).show('queue', queued > 0);
+    for (const f of list(it[format])) row.add('formats', 'format', (chip) => chip.text('value', f));
+    // the cover preview (ADR-0017): over the title, or on reaching the row's link by keyboard
+    coverPreview(row.slot('title-box'), it.id, it.edition_title ?? '');
+    coverPreview(row.slot('id'), it.id, it.edition_title ?? '', { hover: false, focus: true });
+  }
+
+  function drawHead(table: Fragment, pageRows: Item[]): void {
+    table.prop('all', 'checked', pageRows.length > 0 && pageRows.every((r) => sel.has(r.id)))
+      .on('all', 'change', (e) => {
+        const on = checkedOf(e);
+        for (const r of pageRows) { if (on) sel.add(r.id); else sel.delete(r.id); }
+        drawTable();
+      });
+    for (const [key, title] of tableColumns(media)) {
+      table.add('head', 'column', (th) => th.text('title', title)
+        .on('th', 'click', () => { vs.dir = vs.sort === key ? (vs.dir === 1 ? -1 : 1) : 1; vs.sort = key; drawTable(); })
+        .text('arrow', vs.dir > 0 ? ' ▲' : ' ▼').show('arrow', vs.sort === key));
+    }
+  }
+
+  // drawTable draws the rows and writes the (normalized) state to the URL; push adds a
+  // history entry.
+  function drawTable(push = false): void {
+    const rows = filtered(media);
+    const p = paging(rows.length, vs.page, vs.size);
+    pages = p.pages;
+    vs.page = p.page;
+    const query = viewQuery(media, vs);
+    state.lastQuery[media] = query;
+    setURL(location.pathname + query, push);
+    const pageRows = rows.slice(p.from - 1, p.from - 1 + vs.size);
+    page.clear('table-wrap');
+    if (rows.length) {
+      page.add('table-wrap', 'table', (table) => {
+        drawHead(table, pageRows);
+        for (const it of pageRows) table.add('rows', 'row', (row) => drawRow(row, it, query));
+      });
+    } else {
+      page.add('table-wrap', 'empty', (e) => e.text('message', items.length
+        ? 'Ningún elemento coincide con los filtros.'
+        : 'Todavía no hay elementos. Usa «+ Añadir».'));
+    }
+    drawPager(rows.length, p);
+    drawSelection();
+    drawActive();
+  }
+
+  if (focusId) {
+    const at = pageOf(filtered(media), focusId, vs.size);
+    if (at >= 0) {
+      vs.page = at;
+      state.current[media] = focusId;
+    }
+  }
+  // the cover icons and previews need the thumbnails' list, loaded once and kept up to date
+  if (state.thumbs === null) loadThumbs().then(markCovers);
+  drawTable();
+  if (focusId) page.slot('table-wrap').querySelector(`tr[data-id="${CSS.escape(focusId)}"]`)?.scrollIntoView({ block: 'center' });
+}
+
+export async function bulkReviewed(media: string, value: boolean): Promise<void> {
+  const sel = selection(media);
+  const ids = [...sel];
+  if (value && !confirm(`¿Confirmas que has comprobado los datos de ${ids.length} elementos contra tus ejemplares?`)) return;
+  try {
+    const file = loaded(media);
+    const res = await api<ReviewedResponse>('POST', `/api/items/${media}/reviewed`, { ids, value }, file.version);
+    file.version = res.version;
+    for (const it of file.items) if (sel.has(it.id)) it.reviewed = String(value);
+    sel.clear();
+    toast(`${res.changed} elementos actualizados`);
+    state.stale = true;
+    route();
+    loadReport();
+  } catch (err) {
+    await handleWriteError(err, () => loadMedia(media));
+  }
+}
+
+// markCovers shows the cover icon on the rows on the page whose item has a thumbnail.
+function markCovers(): void {
+  for (const tr of document.querySelectorAll<HTMLElement>('#view tr[data-id]')) {
+    const icon = tr.querySelector<HTMLElement>('.cover-icon');
+    if (icon) icon.hidden = !state.thumbs?.[tr.dataset.id ?? ''];
+  }
+}
+
+// a cover changed in an item's drawer: the list of thumbnails and the icons follow
+window.addEventListener('covers-changed', () => loadThumbs().then(markCovers));

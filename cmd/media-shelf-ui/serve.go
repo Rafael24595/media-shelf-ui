@@ -59,6 +59,10 @@ func runServe(args []string) int {
 		return 1
 	}
 
+	ui, err := web.FS()
+	if err != nil {
+		return fail("%v", err)
+	}
 	st, err := store.New(c.DataDir, c.SchemaFile)
 	if err != nil {
 		return fail("%v", err)
@@ -82,7 +86,7 @@ func runServe(args []string) int {
 	if c.Sync != nil {
 		syncer = remote.New(*c.Sync)
 	}
-	route := api.New(st, photos.New(c.PhotosDir), web.FS(), api.Info{Version: version, DataDir: c.DataDir, SchemaFile: c.SchemaFile, PhotosDir: c.PhotosDir, ImagesDir: c.ImagesDir, ConfigFile: c.Source}, api.Options{Notifiers: c.Notifiers, Sync: syncer, Images: images.New(c.ImagesDir), Covers: finder})
+	route := api.New(st, photos.New(c.PhotosDir), ui, api.Info{Version: version, DataDir: c.DataDir, SchemaFile: c.SchemaFile, PhotosDir: c.PhotosDir, ImagesDir: c.ImagesDir, ConfigFile: c.Source}, api.Options{Notifiers: c.Notifiers, Sync: syncer, Images: images.New(c.ImagesDir), Covers: finder})
 
 	log.Messagef("media-shelf-ui %s", version)
 	log.Messagef("data:   %s", c.DataDir)

@@ -35,7 +35,7 @@ cmd/media-shelf-ui: reads internal/config, builds the pieces above, serves or va
 | `internal/covers` | Cover candidates from the sources configured for each media type (Wikipedia, Open Library, TMDB), grouped by source; fetches only their images (ADR-0015, ADR-0016) | `config` |
 | `internal/remote` | Runs the configured sync actions (ready, changes, incoming, publish, pull, recover), one at a time, and keeps the last status (ADR-0014) | `config` |
 | `internal/api` | HTTP on a go-web router (ADR-0011): `api.go` (routes, middlewares, JSON and error helpers), `types.go` (request and response bodies), `docs.go` (OpenAPI documentation, ADR-0011), `shell.go` (static files and `index.html` for UI paths), `items.go`, `queue.go`, `photos.go`, `requests.go`, `sync.go`, `images.go`, `thumbs.go` (handlers by area) | all of the above, go-web |
-| `web` | Embeds `web/static` in the binary | — |
+| `web` | Embeds `web/static` in the binary; its `js/` is compiled from `web/src` (ADR-0018) | — |
 
 Rules that hold everywhere:
 
@@ -52,23 +52,26 @@ Rules that hold everywhere:
 ### How a write travels
 
 1. The page sends `PATCH /api/items/movie/MOV-0012` with the changed fields and
-   `If-Match: <version>` (`web/static/js/views/item.js` → `core/api.js`).
+   `If-Match: <version>` (`web/src/views/item.ts` → `core/api.ts`).
 2. `api/items.go` decodes it and calls `store.Update`.
 3. `store` reloads the file, compares versions, applies the change, runs `validate` on the row
    and writes the file atomically through `csvio`; it returns the new version.
 4. The page stores the new version and redraws; on `409` it reloads and tells the owner
-   (`components/errors.js`).
+   (`components/errors.ts`).
 
 ## Web interface (frontend)
 
-Plain HTML, CSS and JavaScript; **native ES modules**, no build step, no dependencies. The
-browser loads `index.html`, the stylesheets in `css/` and `js/main.js`, which imports the
-rest.
+HTML, CSS and TypeScript compiled to **native ES modules** by `tsc` alone, no bundler, no
+framework (ADR-0018). The sources and the HTML templates are in `web/src/`; `npm run build`
+writes them to `web/static/js/`, which is embedded and not committed. The browser loads
+`index.html`, the stylesheets in `css/` and `js/main.ts`, which imports the rest. The tree
+below is `src/`, all TypeScript; the server's shapes are in
+`core/api-types.ts`.
 
 ```text
 js/
-  main.js          start: load schema and data, global listeners, first render
-  router.js        which view to draw for the current URL
+  main.ts          start: load schema and data, global listeners, first render
+  router.ts        which view to draw for the current URL
   views/           one screen per file (home, collection, item, queue, photos, proposals,
                    validate) plus the navigation bar (nav); a view may keep its markup
                    in a sibling .html template, and parts drawn on their own have one too
@@ -97,15 +100,15 @@ css/
 router. Views may import other views (e.g. the queue opens the item form).
 
 The one place that needs the opposite direction — "draw the view again" from a component or
-a view — goes through `route()` in `core/urls.js`, which calls the renderer that `main.js`
-registered from `router.js` (`setRenderer`).
+a view — goes through `route()` in `core/urls.ts`, which calls the renderer that `main.ts`
+registered from `router.ts` (`setRenderer`).
 
 ### State and URL
 
-- `core/state.js` holds the only mutable state: data loaded from the API and a few UI facts
+- `core/state.ts` holds the only mutable state: data loaded from the API and a few UI facts
   (which item the drawer shows, whether the form has unsaved changes…).
 - **What is shown comes from the URL** (ADR-0005). A view reads its filters, order and page
-  from `location`, and writes them back with `setURL` (`core/urls.js`). To show something
+  from `location`, and writes them back with `setURL` (`core/urls.ts`). To show something
   else, change the URL with `navigate()`; do not draw a view directly.
 - `route()` redraws the current view when its URL key changed or `state.stale` is set (after
   a write); opening or closing the drawer does not redraw the list.
@@ -114,33 +117,33 @@ registered from `router.js` (`setRenderer`).
 
 - **Drawing a view again keeps the owner's work.** Data is reloaded when the tab becomes
   visible again (and by polling in Propuestas while a request waits for its reviewer); the
-  view is drawn again only if `dataSignature()` (`core/model.js`) changed, keeping the
+  view is drawn again only if `dataSignature()` (`core/model.ts`) changed, keeping the
   scroll. Text being written and boxes being ticked survive it: register the control with
-  `keep(control, "<id>/<what>")` (`core/drafts.js`) and call `forget(id)` once that thing is
+  `keep(control, "<id>/<what>")` (`core/drafts.ts`) and call `forget(id)` once that thing is
   done; choices that belong to no single control (photos left out of a catalog request)
-  live in `core/state.js`.
+  live in `core/state.ts`.
 - **Text the owner sees is Spanish**: names of fields, statuses and media types in
-  `core/labels.js`; fixed text in the templates; sentences built from data in the `core/`
+  `core/labels.ts`; fixed text in the templates; sentences built from data in the `core/`
   module of their screen (tested there) or in the view when used once. Code, comments and
   docs are English.
 - **Fixed markup goes in the view's `.html` template** (ADR-0012): mark with `data-slot` the
   places the script fills, use `<template data-slot="…">` for repeated items, register the
-  file in `loadTemplates` (`main.js`, path under `js/` without `.html`), and fill it with
-  `render('views/…')` from `core/template.js` (`text`, `href`, `attr`, `prop`, `toggle`,
+  file in `loadTemplates` (`main.ts`, path under `js/` without `.html`), and fill it with
+  `render('views/…')` from `core/template.ts` (`text`, `href`, `attr`, `prop`, `toggle`,
   `on`, `show`, `add`, `clear`, `append`, `replace`, `mount`). Values go in only as text,
   attributes or properties; never put data into `innerHTML`. Call `show(…, false)` last on
   a slot: it removes the element. In CSS, remember that `<template>`s are children of their
   list slot (`:last-child`, `:empty`).
 - Markup that depends on the schema (fields, filters, columns) is built with
-  `el(tag, attrs, ...children)` from `core/dom.js`: `null`/`false`
+  `el(tag, attrs, ...children)` from `core/dom.ts`: `null`/`false`
   children are skipped, `on…` attributes become listeners. The browser's own `append`,
   `after` and `replaceChildren` do **not** skip `null` (it would show as the text "null"):
   filter first (`.filter(Boolean)`) when calling them.
 - Everything about columns, vocabularies and media types comes from the schema
-  (`state.schema`, `core/model.js`); never hard-code them.
-- Writes go through `api()`/`postJSON()` (`core/api.js`) and their failures through
-  `handleWriteError()` (`components/errors.js`). Both call the `onWrite` listeners after a
-  success (the sync bar counts the local changes again); `onReport` (`components/status.js`)
+  (`state.schema`, `core/model.ts`); never hard-code them.
+- Writes go through `api()`/`postJSON()` (`core/api.ts`) and their failures through
+  `handleWriteError()` (`components/errors.ts`). Both call the `onWrite` listeners after a
+  success (the sync bar counts the local changes again); `onReport` (`components/status.ts`)
   is called with each new validation report.
 - Endpoints that write and are not protected by `If-Match` (uploads, requests) need the
   `X-Media-Shelf` header (ADR-0007).
@@ -148,18 +151,18 @@ registered from `router.js` (`setRenderer`).
 ## Recipes
 
 **Add a list filter** (e.g. by publisher):
-1. `core/listview.js`: add the field to `LIST_FILTERS` if it is a list column (it gets a
+1. `core/listview.ts`: add the field to `LIST_FILTERS` if it is a list column (it gets a
    multi-select and a URL parameter for free), or add a key to `parseView`/`viewQuery`, a
    condition in `matches()` and its chip in `activeFilters()` for anything else (plus its
-   control in `views/collection.html`/`.js`), with tests in `web/test/listview.test.js`.
+   control in `views/collection.html`/`.ts`), with tests in `web/test/listview.test.ts`.
 2. Document the new parameter in ADR-0005's list and the README.
 
 **Add a screen** (e.g. `/stats`):
-1. `views/stats.html` with its markup and `views/stats.js` exporting `renderStats()`;
-   add `'views/stats'` to `loadTemplates` in `main.js`; its logic in `core/stats.js` with
-   tests in `web/test/stats.test.js`.
-2. `core/urls.js` → `parseRoute`: map the path to a `kind`.
-3. `router.js`: call `renderStats()` for that kind; `views/nav.js`: add the link.
+1. `views/stats.html` with its markup and `views/stats.ts` exporting `renderStats()`;
+   add `'views/stats'` to `loadTemplates` in `main.ts`; its logic in `core/stats.ts` with
+   tests in `web/test/stats.test.ts`.
+2. `core/urls.ts` → `parseRoute`: map the path to a `kind`.
+3. `router.ts`: call `renderStats()` for that kind; `views/nav.ts`: add the link.
 4. Styles in the `css/` file of its area (or a new one linked from `index.html`).
 
 **Add an endpoint:**
@@ -182,9 +185,12 @@ behaviour (a new column type, a new cross-field rule).
   today, the sync against real git (`internal/remote/git_test.go`, `internal/api/sync_git_test.go`).
   Run them with `go test -tags integration ./...` after changing syncing. The other tests
   replace the commands with a scripted runner (`remote.NewWith`).
-- `node --test "web/test/*.test.js"` passes (ADR-0013). These tests cover the logic in
-  `core/` with Node's built-in runner; `fixture.js` has a small schema and `resetState()`,
-  to call before each test. Put the calculations of a view in a `core/` module and test
+- In `web/`, `npm run check` (types) and `npm test` pass (ADR-0013, ADR-0018). These tests
+  cover the logic in `core/` with Node's built-in runner; `fixture.ts` has a small schema,
+  `resetState()`, to call before each test, and typed builders of test data (`items`,
+  `request`, `photo`…).
+- `npm run build` comes before compiling an executable to try: Go embeds `web/static/js/`
+  (it compiles without it, but `serve` then refuses to start). Put the calculations of a view in a `core/` module and test
   them there; the view only fills its template.
 - The drawing of the views has no automated tests. After a change, open the screens it
   touches, in light and dark mode, and try Back/Forward and a reload on them; watch the

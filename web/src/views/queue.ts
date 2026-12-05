@@ -1,0 +1,250 @@
+// Cola de revisión (/queue): entries with their photos, editing, adding rows from an entry,
+// resolving, and photos in review/ not assigned yet. The markup is in queue.html and
+// queue-entry.html (ADR-0012); filters, photo matching and the form's draft are in
+// core/queue.ts.
+
+import { closeDrawer, openDrawer } from '../components/drawer.js';
+import { handleWriteError } from '../components/errors.js';
+import { chipEditor } from '../components/fields.js';
+import { dropTarget, photoPicker, photoStrip, uploadButton, uploadPhotos } from '../components/photos.js';
+import { loadReport } from '../components/status.js';
+import { api, loadMedia, loadPhotos, loadQueue } from '../core/api.js';
+import type { Fields, Item, ItemResponse, ReviewedResponse } from '../core/api-types.js';
+import { $, el, list, toast, valueOf } from '../core/dom.js';
+import { forget, keep } from '../core/drafts.js';
+import { MEDIA_LABELS, MEDIA_SINGULAR, REASON_LABELS, STATUS_LABELS } from '../core/labels.js';
+import { canNotify, loaded, mediaKeys, queueFile, schema } from '../core/model.js';
+import {
+  changedFields, entryDraft, entryOption, entryPhotos, filterEntries, focusEntry, freshPhotos, groupByMedia,
+  parseQueue, queueQuery, relatedRows, reviewAndResolveLabel, unassignedPhotos, unreviewedRelated,
+} from '../core/queue.js';
+import { state } from '../core/state.js';
+import { render, type Fragment } from '../core/template.js';
+import { itemHref, setURL } from '../core/urls.js';
+import { openItem } from './item.js';
+import { renderNav } from './nav.js';
+import { requestForm } from './proposals.js';
+
+// options fills a select from [value, text] pairs, choosing selected
+function options(fragment: Fragment, select: string, pairs: [value: string, text: string][], selected: string): void {
+  for (const [value, text] of pairs) {
+    fragment.add(select, 'option', (o) => o.attr('option', 'value', value).text('option', text).prop('option', 'selected', value === selected));
+  }
+}
+
+export function renderQueue(): void {
+  const items = queueFile().items;
+  const qstate = parseQueue(new URLSearchParams(location.search));
+  const focusId = focusEntry(qstate.q);
+  const reasons = schema().review_queue.reasons;
+  const page = render('views/queue').mount($('#view'));
+
+  page.prop('search', 'value', qstate.q).on('search', 'input', (e) => { qstate.q = valueOf(e); draw(); })
+    .on('new', 'click', () => entryForm(null));
+  options(page, 'status', Object.entries(STATUS_LABELS), qstate.status);
+  options(page, 'reason', Object.keys(reasons).map((k): [string, string] => [k, REASON_LABELS[k] || k]), qstate.reason);
+  options(page, 'media', mediaKeys().map((k): [string, string] => [k, MEDIA_LABELS[k] || k]), qstate.media);
+  for (const key of ['status', 'reason', 'media'] as const) page.on(key, 'change', (e) => { qstate[key] = valueOf(e); draw(); });
+
+  function draw(): void {
+    setURL('/queue' + queueQuery(qstate), false);
+    drawUnassigned();
+    const rows = filterEntries(items, qstate);
+    page.clear('entries');
+    if (!rows.length) page.add('entries', 'empty', () => {});
+    for (const e of rows) page.add('entries', 'entry', (card) => fillCard(card, e));
+  }
+
+  function drawUnassigned(): void {
+    const names = unassignedPhotos(items);
+    page.clear('unassigned');
+    if (!names.length) return;
+    const open = items.filter((e) => e.status === 'open');
+    page.add('unassigned', 'panel', (panel) => {
+      panel.text('title', `Fotos de revisión sin asignar (${names.length})`);
+      for (const n of names) {
+        panel.add('photos', 'photo', (photo) => {
+          const pick = photo.slot<HTMLSelectElement>('entry');
+          const strip = photoStrip([n]);
+          photo.replace('strip', ...(strip ? [strip] : [])).text('name', n).attr('entry', 'aria-label', 'Entrada para ' + n);
+          options(photo, 'entry', open.map((e): [string, string] => [e.id, entryOption(e)]), '');
+          photo.on('assign', 'click', async () => {
+            const e = items.find((x) => x.id === pick.value);
+            if (!e) { toast('Elige la entrada a la que pertenece la foto.', 'err'); return; }
+            if (await patchEntry(e, { photo: [...list(e.photo), n].join('|') })) toast(`${n} asignada a ${e.id}`);
+          });
+        });
+      }
+    });
+  }
+
+  function fillCard(card: Fragment, e: Item): void {
+    const isOpen = e.status === 'open';
+    const fresh = isOpen ? freshPhotos(e) : [];
+    const related = relatedRows(e);
+    const strip = photoStrip([...list(e.photo), ...fresh], new Set(fresh));
+    card.attr('card', 'id', e.id)
+      .text('id', e.id)
+      .text('status', (e.status && STATUS_LABELS[e.status]) || e.status).toggle('status', isOpen ? 'warn' : 'ok', true)
+      .text('reason', (e.reason && REASON_LABELS[e.reason]) || e.reason).attr('reason', 'title', (e.reason && reasons[e.reason]) ?? '')
+      .text('media', (e.media_type && MEDIA_LABELS[e.media_type]) || e.media_type).show('media', Boolean(e.media_type))
+      .text('dates', `creada ${e.created}${e.resolved ? ' · cerrada ' + e.resolved : ''}`)
+      .on('edit', 'click', () => entryForm(e)).show('edit', isOpen) // on() first: show() may remove it
+      .text('description', e.description)
+      .text('question', e.question)
+      .text('candidates', list(e.candidates).join(' · ')).show('candidates-row', Boolean(e.candidates))
+      .show('related-row', related.length > 0)
+      .text('location', e.location).show('location-row', Boolean(e.location))
+      .replace('strip', ...(strip ? [strip] : []))
+      .text('notes', e.notes).show('notes-row', Boolean(e.notes))
+      .text('resolution-text', e.resolution).show('resolution-row', !isOpen && Boolean(e.resolution));
+    for (const { id, found } of related) {
+      if (found) card.add('related', 'item', (a) => a.text('link', `${id} · ${found.item.edition_title}`).href('link', itemHref(found.media, id)).attr('link', 'title', found.item.edition_title ?? ''));
+      else card.add('related', 'missing', (s) => s.text('id', id));
+    }
+    if (!isOpen) {
+      card.on('reopen', 'click', () => updateEntry(e, { status: 'open' })).show('tools', false).show('resolution', false).show('close', false);
+      return;
+    }
+    card.show('closed', false);
+
+    const redrawAfterUpload = async (files: FileList) => { if ((await uploadPhotos(files, { folder: 'review', entry: e.id })).length) draw(); };
+    if (state.photos?.configured) dropTarget(card.slot('card'), redrawAfterUpload);
+    const resolution = card.slot<HTMLTextAreaElement>('resolution');
+    const unreviewed = unreviewedRelated(e);
+    const canAdd = Boolean(e.media_type && schema().media_types[e.media_type]);
+    card.replace('upload', ...(state.photos?.configured ? [uploadButton('Subir fotos', redrawAfterUpload)] : []))
+      .on('request', 'click', () => requestForm({
+        kind: 'review', entries: [e.id], title: `Pedir revisión de ${e.id}`,
+        photos: [...list(e.photo), ...fresh].filter((n) => state.photos?.byName.has(n)),
+      }))
+      .text('add-row', `+ Añadir ${((e.media_type && MEDIA_SINGULAR[e.media_type]) || e.media_type || '').toLowerCase()}`)
+      .on('add-row', 'click', () => addFromEntry(e))
+      .text('review-resolve', reviewAndResolveLabel(unreviewed))
+      .on('review-resolve', 'click', () => reviewAndResolve(e, unreviewed, resolution.value))
+      .prop('resolution', 'value', e.resolution || '')
+      .on('resolve', 'click', () => updateEntry(e, { status: 'resolved', resolution: resolution.value, photo: entryPhotos(e).join('|') }))
+      .on('discard', 'click', () => {
+        if (!confirm(`¿Descartar ${e.id}? Se cierra sin cambiar ningún dato (se puede reabrir).`)) return;
+        updateEntry(e, { status: 'discarded', resolution: resolution.value, photo: entryPhotos(e).join('|') });
+      })
+      // last: show() removes what is not shown
+      .show('request', canNotify())
+      .show('add-row', canAdd)
+      .show('review-resolve', e.reason === 'needs_check' && unreviewed.length > 0);
+    // what is being written survives drawing the list again
+    keep(resolution, `${e.id}/resolution`);
+  }
+
+  // patchEntry saves some fields of an entry and redraws; returns false when it failed.
+  async function patchEntry(e: Item, fields: Fields): Promise<boolean> {
+    try {
+      const queue = queueFile();
+      const res = await api<ItemResponse>('PATCH', `/api/queue/${e.id}`, { fields }, queue.version);
+      queue.version = res.version;
+      Object.assign(e, res.item);
+      if (res.moved?.length) {
+        await loadPhotos();
+        toast(`${res.moved.length} foto(s) movida(s) a review/processed`);
+      }
+      renderNav('queue');
+      draw();
+      loadReport();
+      return true;
+    } catch (err) {
+      const issues = await handleWriteError(err, loadQueue);
+      if (issues) toast(issues.map((i) => i.message).join(' · '), 'err');
+      return false;
+    }
+  }
+  async function updateEntry(e: Item, fields: Fields): Promise<void> {
+    if (fields.status && fields.status !== 'open' && !(fields.resolution ?? '').trim()) {
+      toast('Escribe la resolución antes de cerrar la entrada.', 'err');
+      return;
+    }
+    if (await patchEntry(e, fields)) {
+      if (e.status !== 'open') forget(e.id);
+      toast(`${e.id}: ${(e.status && STATUS_LABELS[e.status]) || e.status}`);
+    }
+  }
+
+  // addFromEntry opens an empty form of the entry's media type; every row created from it is
+  // added to the entry's related_ids (several in a row for box sets).
+  function addFromEntry(e: Item): void {
+    openItem(e.media_type ?? '', null, {
+      title: `(desde ${e.id})`,
+      again: true,
+      onCreated: async (item) => {
+        const ok = await patchEntry(e, { related_ids: [...list(e.related_ids), item.id].join('|') });
+        if (ok) toast(`${item.id} creado y enlazado a ${e.id}`);
+        else toast(`${item.id} creado, pero no se pudo enlazar a ${e.id}: añádelo con «Editar».`, 'err');
+      },
+    });
+  }
+
+  async function reviewAndResolve(e: Item, ids: string[], text: string): Promise<void> {
+    if (!text.trim()) { toast('Escribe la resolución (qué has comprobado) antes de resolver.', 'err'); return; }
+    if (!confirm(`¿Has comprobado ${ids.join(', ')} contra tu ejemplar? Se marcarán como revisadas y ${e.id} se resolverá.`)) return;
+    for (const [media, list_] of Object.entries(groupByMedia(ids))) {
+      try {
+        const file = loaded(media);
+        const res = await api<ReviewedResponse>('POST', `/api/items/${media}/reviewed`, { ids: list_, value: true }, file.version);
+        file.version = res.version;
+        for (const it of file.items) if (list_.includes(it.id)) it.reviewed = 'true';
+      } catch (err) {
+        await handleWriteError(err, () => loadMedia(media));
+        return;
+      }
+    }
+    await updateEntry(e, { status: 'resolved', resolution: text, photo: entryPhotos(e).join('|') });
+  }
+
+  // entryForm creates an entry (e = null) or edits an open one.
+  function entryForm(e: Item | null): void {
+    const draft = entryDraft(e);
+    const initial = { ...draft };
+    openDrawer(e ? `Editar ${e.id}` : 'Nueva entrada de revisión', [], [
+      el('button', { class: 'primary', onclick: () => save() }, e ? 'Guardar' : 'Crear'),
+      el('button', { onclick: () => closeDrawer() }, 'Cancelar')]);
+    const form = render('views/queue-entry').mount($('#drawer .body'));
+    const general = form.slot('general');
+    options(form, 'reason', Object.keys(reasons).map((r): [string, string] => [r, REASON_LABELS[r] || r]), draft.reason ?? '');
+    options(form, 'media_type', mediaKeys().map((m): [string, string] => [m, MEDIA_LABELS[m] || m]), draft.media_type ?? '');
+    for (const k of ['reason', 'media_type', 'description', 'question', 'location', 'notes']) {
+      form.prop(k, 'value', draft[k] || '').on(k, k === 'reason' || k === 'media_type' ? 'change' : 'input', (ev) => { draft[k] = valueOf(ev); });
+    }
+    for (const k of ['candidates', 'related_ids']) form.replace(k, chipEditor(list(draft[k]), [], (arr) => { draft[k] = arr.join('|'); }));
+    form.replace('photo', photoPicker(list(draft.photo), (arr) => { draft.photo = arr.join('|'); }, { entry: e?.id || '' }));
+    state.drawerGuard = () => Object.keys(draft).some((k) => draft[k] !== initial[k]);
+
+    async function save(): Promise<void> {
+      general.replaceChildren();
+      try {
+        if (e) {
+          const changed = changedFields(draft, e);
+          if (Object.keys(changed).length) {
+            const queue = queueFile();
+            const res = await api<ItemResponse>('PATCH', `/api/queue/${e.id}`, { fields: changed }, queue.version);
+            queue.version = res.version;
+            Object.assign(e, res.item);
+            toast(`${e.id} guardada`);
+          }
+        } else {
+          const queue = queueFile();
+          const res = await api<ItemResponse>('POST', '/api/queue', { fields: draft }, queue.version);
+          queue.version = res.version;
+          queue.items.push(res.item);
+          toast(`${res.item.id} creada`);
+        }
+        state.stale = true;
+        closeDrawer({ force: true });
+      } catch (err) {
+        const issues = await handleWriteError(err, loadQueue);
+        if (issues) general.append(...issues.map((i) => el('div', { class: 'notice err' }, i.message)));
+      }
+    }
+  }
+
+  draw();
+  if (focusId) document.getElementById(focusId)?.scrollIntoView({ block: 'center' });
+}

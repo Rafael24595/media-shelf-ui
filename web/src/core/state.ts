@@ -1,0 +1,69 @@
+// The single mutable state of the page. Data comes from the API; what is shown comes from
+// the URL (see router.ts); nothing here is persisted.
+
+import type { Item, Photo, Report, Request, RequestList, Schema } from './api-types.js';
+import type { ListView } from './listview.js';
+
+// Requests is GET /api/requests as the page keeps it: list is its requests (empty when they
+// could not be read) and checked when they were last read.
+export interface Requests extends RequestList {
+  list: Request[];
+  checked?: Date;
+}
+
+// Loaded is a data file as the page keeps it: its rows and the version to send back.
+export interface Loaded {
+  version: string;
+  items: Item[];
+}
+
+// Photos is GET /api/photos as the page keeps it, with the photos also by name.
+export interface Photos {
+  configured: boolean;
+  list: Photo[];
+  byName: Map<string, Photo>;
+}
+
+// The schema is loaded before anything is drawn: read it through schema() (model.ts), which
+// says so if it is not. What else is null has not been loaded yet.
+export interface State {
+  schema: Schema | null;
+  data: Record<string, Loaded>; // media -> its file, once loaded
+  queue: Loaded | null;         // the review queue
+  report: Report | null;        // validation report (status badge, Validación)
+  photos: Photos | null;
+  requests: Requests | null;
+  thumbs: Record<string, string> | null; // id -> version of its cover thumbnail, from /api/thumbs (ADR-0017)
+  view: Record<string, ListView>; // media -> list state parsed from the URL
+  selected: Record<string, Set<string>>; // media -> ids selected (not part of the URL)
+  photosLeftOut: Set<string>;   // pending photos left out of the next catalog request (Fotos)
+  lastQuery: Record<string, string>; // media -> last list query string, so the nav returns to the same view
+  renderedKey: string | null;   // parseRoute().key of what #view shows; the drawer is not part of it
+  stale: boolean;               // data changed: the next route() renders again even with the same key
+  lastURL: string;              // URL currently shown, to restore it when leaving is cancelled
+  lastHistState: unknown;
+  drawerItem: string | null;    // "media/id" of the item open in the drawer, if any
+  current: Record<string, string>; // media -> id of the item last opened (its row is highlighted)
+  drawerGuard: (() => boolean) | null; // true while the drawer has unsaved changes
+}
+
+export const state: State = {
+  schema: null,
+  data: {},
+  queue: null,
+  report: null,
+  photos: null,
+  requests: null,
+  thumbs: null,
+  view: {},
+  selected: {},
+  photosLeftOut: new Set(),
+  lastQuery: {},
+  renderedKey: null,
+  stale: false,
+  lastURL: '',
+  lastHistState: null,
+  drawerItem: null,
+  current: {},
+  drawerGuard: null,
+};

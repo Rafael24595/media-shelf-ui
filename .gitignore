@@ -1,5 +1,11 @@
 dist/
 
+# development tools of the frontend (web/package.json, ADR-0018)
+node_modules/
+web/.test-build/
+# compiled from web/src by `npm run build` (ADR-0018)
+web/static/js/
+
 # local workspace while a library is developed next to this repository (ADR-0010)
 go.work
 go.work.sum

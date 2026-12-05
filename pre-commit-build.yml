@@ -1,13 +1,13 @@
-# installer: https://github.com/Rafael24595/bash-hooks/blob/dev/bash-hooks
+# installer: https://github.com/Rafael24595/bash-hooks/blob/main/bash-hooks
 
-schema: 2
+schema: 3
 
 hooks:
   remote:
     repos:
       - id: check-large-files
         origin: https://github.com/Rafael24595/bash-hooks
-        tag: 0.27.0
+        tag: 0.28.0
         target: tools/sh
         name: check-large-files.sh
         args:
@@ -15,22 +15,49 @@ hooks:
 
       - id: check-go-context
         origin: https://github.com/Rafael24595/bash-hooks
-        tag: 0.27.0
+        tag: 0.28.0
         target: golang/sh
         name: check-go-context.sh
-        expect: false
-        return: true
+        store: true
 
       - id: run-linter
         origin: https://github.com/Rafael24595/bash-hooks
-        tag: 0.27.0
+        tag: 0.28.0
         target: golang/sh
         name: run-linter.sh
+        depends:
+          - check-go-context=0
 
       - id: run-tests
         origin: https://github.com/Rafael24595/bash-hooks
-        tag: 0.27.0
+        tag: 0.28.0
         target: golang/sh
         name: run-tests.sh
         flags:
           - c
+        depends:
+          - check-go-context=0
+
+      - id: check-node-context
+        origin: https://github.com/Rafael24595/bash-hooks
+        tag: 0.28.0
+        target: node/sh
+        name: check-node-context.sh
+        store: true
+        flags:
+          - install
+          - project
+          - ts-staged
+          - module=web
+
+      - id: run-web-tests
+        origin: https://github.com/Rafael24595/bash-hooks
+        tag: 0.28.0
+        target: node/sh
+        name: run-npm-run.sh
+        flags:
+          - module=web
+        args:
+          - test
+        depends:
+          - check-node-context=0

@@ -1,0 +1,29 @@
+{
+  // TypeScript of the frontend (ADR-0018). tsc only removes the types: no bundler, one
+  // ES module per source file, so the browser loads what was written, minus the types.
+  "compilerOptions": {
+    "target": "es2023",
+    "lib": ["es2023", "dom", "dom.iterable"],
+    // the browser's globals only: Node's types (@types/node) are for the tests
+    // (tsconfig.test.json)
+    "types": [],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "rootDir": "src",
+    "outDir": "static/js",
+
+    // only syntax that can be erased (no enum, namespace…): the output is the source minus
+    // its types. Imports name the compiled file (./x.js), as the browser loads it.
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "noEmitOnError": true,
+    "removeComments": false,
+    "newLine": "lf"
+  },
+  "include": ["src"]
+}

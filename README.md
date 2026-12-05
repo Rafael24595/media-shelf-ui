@@ -176,14 +176,15 @@ go mod tidy   # resolves the dependencies and writes go.sum
 ```
 
 ```sh
+(cd web && npm ci && npm run build)   # the interface the executable embeds (Node 22 or later, ADR-0018)
 go test ./...
 go test -tags integration ./...    # also the sync against real git (slow, see below)
 go vet ./...
-node --test "web/test/*.test.js"   # interface logic (Node 22 or later, ADR-0013)
+(cd web && npm test)               # type-checks and runs the interface's tests (ADR-0013)
 # Windows executable
-GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -X main.version=0.12.0" -o dist/media-shelf-ui.exe ./cmd/media-shelf-ui
+GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -X main.version=0.13.0" -o dist/media-shelf-ui.exe ./cmd/media-shelf-ui
 # Linux executable (used by Claude sessions running in a Linux VM)
-GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w -X main.version=0.12.0" -o dist/media-shelf-ui-linux-amd64 ./cmd/media-shelf-ui
+GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w -X main.version=0.13.0" -o dist/media-shelf-ui-linux-amd64 ./cmd/media-shelf-ui
 ```
 
 The tests tagged `integration` run the sync configuration ADR-0014 recommends against real git
@@ -192,6 +193,13 @@ repositories. They start many git processes, which takes about a minute on Windo
 and after updating git.
 
 On Windows (PowerShell): `$env:GOOS="windows"; go build -o dist\media-shelf-ui.exe .\cmd\media-shelf-ui`.
+
+The interface is TypeScript in `web/src/`, compiled into `web/static/js/`, which the
+executable embeds and git ignores (ADR-0018). Run `npm run build` in `web/` before compiling
+the executable, and again after changing the interface (or keep `npx tsc --watch` running):
+`go build` embeds what is in `static/js`. Go compiles and tests without it, but an executable
+built without it refuses to start and says so. Releases are built by `release.yml`, which
+compiles the interface first.
 
 ## API
 

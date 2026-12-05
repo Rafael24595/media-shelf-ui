@@ -1,0 +1,328 @@
+// Shapes of what the server sends, written to match the Go types they come from
+// (internal/api/types.go and the packages it uses): keep both in step. The compiler checks how
+// the frontend uses them, not what the server really sends. Times are RFC 3339 text.
+
+// --- the schema (GET /api/schema: media-shelf's schema.json as it is; internal/schema) ---
+
+// Column is one column of a CSV file (schema.Column).
+export interface Column {
+  name: string;
+  type: string; // id, text, list, enum, boolean, integer, date, isbn
+  required?: boolean;
+  description?: string;
+  values?: string;    // key of the vocabulary its values come from
+  min?: number;       // integer, or each integer of a list
+  max?: number;
+  item_type?: string; // for lists of integers
+  style?: string;     // "kebab": lowercase, hyphens instead of spaces
+  synonyms?: string;  // key of the vocabulary of synonyms
+  forbidden?: string; // key of the vocabulary of forbidden values
+  allow_year_only?: boolean;
+  references?: string; // "data_ids"
+  scale?: string;
+}
+
+// MediaType is one kind of item and its file (schema.MediaType).
+export interface MediaType {
+  label: string;
+  file: string;
+  id_prefix: string;
+  formats: string[];
+  extra_columns: Column[];
+}
+
+// Vocabulary is one of the schema's vocabularies: a list of values, a map of synonyms or
+// labels (value -> text), or which media types a value applies to (value -> media types).
+export type Vocabulary = string[] | Record<string, string> | Record<string, string[]>;
+
+// ReviewQueueSchema describes the review queue file (schema.ReviewQueue).
+export interface ReviewQueueSchema {
+  file: string;
+  id_prefix: string;
+  columns: Column[];
+  statuses: string[];
+  reasons: Record<string, string>; // reason -> description
+}
+
+export interface Schema {
+  version: string;
+  core_columns: Column[];
+  media_types: Record<string, MediaType>;
+  vocabularies: Record<string, Vocabulary>;
+  identifying_fields: string[];
+  review_queue: ReviewQueueSchema;
+  manifest?: { file: string; required: boolean };
+}
+
+// --- the data ---
+
+// Fields are column -> value, all text: what a form edits and a write sends.
+export type Fields = Record<string, string>;
+
+// Item is a CSV row as the server sends it (store.Item): it always has its id.
+export type Item = Fields & { id: string };
+
+// Collection is a data file (GET /api/items/{media}, GET /api/queue; store.Collection).
+export interface Collection {
+  file: string;
+  version: string; // to send back in If-Match
+  items: Item[];
+}
+
+// ItemResponse answers a write of a row (itemResponse, queueItemResponse).
+export interface ItemResponse {
+  item: Item;
+  version: string;
+  moved?: string[]; // photos moved to review/processed/, for a queue entry
+}
+
+export interface ReviewedResponse {
+  changed: number;
+  version: string;
+}
+
+// --- validation (GET /api/validate; internal/validate) ---
+
+export interface Issue {
+  severity: string;
+  file: string;
+  line: number;
+  id?: string;
+  field?: string;
+  message: string;
+}
+
+export interface FileSummary {
+  file: string;
+  rows: number;
+  open?: number;    // review queue only
+  is_queue?: boolean;
+  reviewed?: number;
+}
+
+export interface Report {
+  schema_version: string;
+  data_schema_version?: string; // from the data's manifest
+  files: FileSummary[];
+  errors: Issue[];
+  warnings: Issue[];
+  rows: number;
+  reviewed: number;
+}
+
+// ErrorResponse is the body of a failed request (errorResponse).
+export interface ErrorResponse {
+  error: string;    // incompatible, validation, conflict, not found, or the message itself
+  message?: string;
+  issues?: Issue[];
+}
+
+// --- the server (GET /api/info; api.Info) ---
+
+export interface Info {
+  version: string;
+  data_dir: string;
+  schema_file: string;
+  photos_dir: string;
+  images_dir: string;
+  notifiers: string[];
+  config_file: string;
+}
+
+// --- photos to catalog (GET /api/photos; internal/photos) ---
+
+export interface Photo {
+  name: string;
+  folder: string; // relative to photos_dir, with "/"; "" for the folder itself
+  size: number;
+  modified: string;
+}
+
+export interface PhotoList {
+  configured: boolean;
+  photos: Photo[];
+}
+
+export interface SkippedFile {
+  name: string;
+  reason: string;
+}
+
+export interface UploadResponse {
+  photos: Photo[];
+  skipped: SkippedFile[];
+}
+
+// --- item images and covers (internal/images, internal/covers) ---
+
+export interface Image {
+  name: string;
+  cover: boolean;
+  size: number;
+  modified: string;
+}
+
+export interface ImageList {
+  configured: boolean;
+  images: Image[];      // cover first, then the rest by name
+  cover_lookup: boolean; // a cover lookup is configured for the media type
+}
+
+export interface ImageUploadResponse {
+  images: Image[];
+  skipped: SkippedFile[];
+}
+
+export interface CoverCandidate {
+  url: string;
+  thumb?: string;
+  source: string;
+  title: string;
+  page?: string;
+  language?: string;
+  width?: number;
+  height?: number;
+}
+
+export interface CoverGroup {
+  source: string;
+  notice?: string; // attribution the source asks to show with its images
+  candidates: CoverCandidate[];
+  error?: string;  // why the source could not be asked
+}
+
+export interface CoverCandidates {
+  groups: CoverGroup[];
+}
+
+// ThumbList is GET /api/thumbs: row id -> version of its cover thumbnail.
+export interface ThumbList {
+  thumbs: Record<string, string>;
+}
+
+// --- syncing the data (GET /api/sync; internal/remote) ---
+
+export interface SyncStatus {
+  configured: boolean;
+  ready: boolean;
+  changes: number;   // local changes not published
+  incoming: number;  // remote changes not downloaded, at checked_at
+  checked_at: string | null;
+  busy: boolean;
+  error?: string;
+}
+
+export interface SyncError {
+  error: string;
+  message: string;
+  undone: boolean; // the recover action ran: the folder is as it was
+}
+
+// --- review requests ---
+
+// RequestStatus is where a review request is in its life (docs/review-requests.md in
+// media-shelf).
+export type RequestStatus = 'pending' | 'in_progress' | 'proposed' | 'applied' | 'rejected' | 'failed';
+
+export type RequestKind = 'catalog' | 'review' | 'other';
+
+// Change is one field an operation changes (requests.Change).
+export interface Change {
+  from: string;
+  to: string;
+}
+
+// Operation is one proposed change to the data (requests.Operation).
+export interface Operation {
+  op: string; // add_row, update_row, add_entry or update_entry; any other is shown as unknown
+  media?: string;
+  id?: string;
+  ref?: string;
+  fields?: Record<string, string>;
+  changes?: Record<string, Change>;
+  why?: string;
+  evidence?: string[];
+  photos?: string[];
+}
+
+// Proposal is a reviewer's answer (requests.Proposal).
+export interface Proposal {
+  by?: string;
+  at?: string;
+  summary?: string;
+  operations: Operation[];
+}
+
+// Result is the outcome of one operation once the owner decided (requests.Result).
+export interface Result {
+  index: number;
+  status: string; // applied, conflict, invalid, skipped or not_selected; any other is shown as it is
+  id?: string;
+  message?: string;
+}
+
+// Review is the owner's decision on a proposal (requests.Review).
+export interface Review {
+  at: string;
+  note?: string;
+  results?: Result[];
+}
+
+// Notification is one attempt of a notifier to pass the request on (requests.Notification).
+export interface Notification {
+  notifier: string;
+  at: string;
+  ok: boolean;
+  message?: string;
+}
+
+// Request is a review request file (requests.Request). Times are RFC 3339 text.
+export interface Request {
+  contract: string;
+  id: string;
+  kind: RequestKind;
+  status: RequestStatus;
+  created: string;
+  created_by?: string;
+  schema_version?: string;
+  photos: string[];
+  entries: string[];
+  note?: string;
+  claimed_by?: string;
+  claimed_at?: string;
+  heartbeat_at?: string; // refreshed by a reviewer that beats (media-shelf ADR-0016)
+  proposal?: Proposal;
+  failure?: string;
+  notifications?: Notification[];
+  review?: Review;
+  superseded_by?: string;
+  problem?: string; // the file could not be read or does not follow the contract
+}
+
+// Check is whether one operation of a proposal can still be applied (requests.Check).
+export interface Check {
+  index: number;
+  status: string; // ok, conflict, invalid
+  message?: string;
+}
+
+// RequestCheck is GET /api/requests/{id} (requestCheckResponse).
+export interface RequestCheck {
+  request: Request;
+  checks: Check[];
+}
+
+// AppliedResponse answers applying a proposal (appliedResponse).
+export interface AppliedResponse {
+  request: Request;
+  moved: string[];
+}
+
+// RequestList is GET /api/requests (requestListResponse).
+export interface RequestList {
+  configured: boolean;
+  notifiers: string[];
+  review_limit_seconds?: number;
+  heartbeat_grace_seconds: number;
+  requests: Request[];
+}

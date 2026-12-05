@@ -1,15 +1,119 @@
 name: Release
 
-# run by hand from the Actions tab: the version is the one in go.package.yml
+# Run by hand from the Actions tab; the version is the one in go.package.yml. Its own workflow
+# rather than the shared go-executable.yml: the executable embeds the interface, which is
+# compiled first with Node (ADR-0018). Version and branch rules are those of go-executable.yml.
 on:
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
 
   release:
-    permissions:
-      contents: write
-    uses: Rafael24595/github-workflows/.github/workflows/go-executable.yml@main
-    with:
-      artifact-name: media-shelf-ui
-      build-paths: ./cmd/media-shelf-ui
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Validate version
+        id: version
+        run: |
+          VERSION=$(grep -Po '^\s{2}version:\s*\K.*' go.package.yml | tr -d "'\"")
+          if [[ ! "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[a-z0-9\.-]+)?$ ]]; then
+            echo "Ã¢ÂÅ’ Invalid version: $VERSION"
+            echo "Ã¢Å“â€¦ Expected format: v1.2.3 or v1.2.3-beta.1"
+            exit 1
+          fi
+
+          IS_DEV=false
+          if [[ "$VERSION" =~ -dev.0$ ]]; then
+            IS_DEV=true
+            VERSION="${VERSION%-dev.0}-dev.$(date +%Y%m%d%H%M%S)"
+            echo "Ã¢Å¡Â Ã¯Â¸Â Unstamped development version detected. Updated version to: $VERSION"
+          fi
+
+          if [[ "$IS_DEV" == "true" && "${GITHUB_REF_NAME}" != "dev" ]]; then
+            echo "Ã°Å¸Å¡Â« Development versions can only be released from the 'dev' branch."
+            exit 1
+          fi
+
+          if [[ "$IS_DEV" == "false" && "${GITHUB_REF_NAME}" != "main" ]]; then
+            echo "Ã°Å¸Å¡Â« Stable releases can only be created from the 'main' branch."
+            exit 1
+          fi
+
+          echo "Ã¢Å“â€¦ Branch '${GITHUB_REF_NAME}' allowed. Continuing..."
+
+          echo "Ã¢Å“â€¦ Valid version: $VERSION"
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+
+      - name: Check tag exists
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          git fetch --tags
+
+          if git rev-parse "refs/tags/$VERSION" >/dev/null 2>&1; then
+            echo "Ã°Å¸Å¡Â« Tag already exists Ã¢â€ â€™ stopping"
+            exit 1
+          fi
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Build the interface
+        working-directory: web
+        run: |
+          npm ci
+          npm test
+          npm run build
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Test
+        run: go test ./...
+
+      - name: Compile executables
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir -p dist
+          build() { # GOOS GOARCH suffix
+            GOOS=$1 GOARCH=$2 CGO_ENABLED=0 go build -trimpath \
+              -ldflags "-s -w -X main.version=${VERSION}" \
+              -o "dist/media-shelf-ui-${VERSION}-$3" ./cmd/media-shelf-ui
+          }
+          build linux amd64 linux-amd64
+          build windows amd64 windows-amd64.exe
+          build darwin arm64 darwin-arm64
+          build darwin amd64 darwin-amd64
+          cd dist
+          sha256sum * > checksums.txt
+
+      - name: Push tag
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@github.com"
+          git tag "$VERSION"
+          git push origin "$VERSION"
+
+      - name: Create release with executables
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$VERSION" dist/* \
+            --title "Release $VERSION" \
+            --notes "Automated build release"
