@@ -2,7 +2,8 @@ name: Release
 
 # Run by hand from the Actions tab; the version is the one in go.package.yml. Its own workflow
 # rather than the shared go-executable.yml: the executable embeds the interface, which is
-# compiled first with Node (ADR-0018). Version and branch rules are those of go-executable.yml.
+# compiled first with Node (ADR-0018). Version and branch rules are those of go-executable.yml;
+# building is scripts/build.sh, the script used locally.
 on:
   workflow_dispatch:
 
@@ -67,38 +68,18 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
 
-      - name: Build the interface
-        working-directory: web
-        run: |
-          npm ci
-          npm test
-          npm run build
-
       - name: Set up Go
         uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
           cache: true
 
-      - name: Test
-        run: go test ./...
-
-      - name: Compile executables
+      # The same script as a local build: interface, tests, executables and checksums.
+      # The version is passed in because a development version is stamped above.
+      - name: Build and test
         env:
           VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          mkdir -p dist
-          build() { # GOOS GOARCH suffix
-            GOOS=$1 GOARCH=$2 CGO_ENABLED=0 go build -trimpath \
-              -ldflags "-s -w -X main.version=${VERSION}" \
-              -o "dist/media-shelf-ui-${VERSION}-$3" ./cmd/media-shelf-ui
-          }
-          build linux amd64 linux-amd64
-          build windows amd64 windows-amd64.exe
-          build darwin arm64 darwin-arm64
-          build darwin amd64 darwin-amd64
-          cd dist
-          sha256sum * > checksums.txt
+        run: bash scripts/build.sh --all --version "$VERSION"
 
       - name: Push tag
         env:
