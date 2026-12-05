@@ -22,8 +22,8 @@ jobs:
         run: |
           VERSION=$(grep -Po '^\s{2}version:\s*\K.*' go.package.yml | tr -d "'\"")
           if [[ ! "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[a-z0-9\.-]+)?$ ]]; then
-            echo "Ã¢ÂÅ’ Invalid version: $VERSION"
-            echo "Ã¢Å“â€¦ Expected format: v1.2.3 or v1.2.3-beta.1"
+            echo "❌ Invalid version: $VERSION"
+            echo "✅ Expected format: v1.2.3 or v1.2.3-beta.1"
             exit 1
           fi
 
@@ -31,22 +31,22 @@ jobs:
           if [[ "$VERSION" =~ -dev.0$ ]]; then
             IS_DEV=true
             VERSION="${VERSION%-dev.0}-dev.$(date +%Y%m%d%H%M%S)"
-            echo "Ã¢Å¡Â Ã¯Â¸Â Unstamped development version detected. Updated version to: $VERSION"
+            echo "⚠️ Unstamped development version detected. Updated version to: $VERSION"
           fi
 
           if [[ "$IS_DEV" == "true" && "${GITHUB_REF_NAME}" != "dev" ]]; then
-            echo "Ã°Å¸Å¡Â« Development versions can only be released from the 'dev' branch."
+            echo "🚫 Development versions can only be released from the 'dev' branch."
             exit 1
           fi
 
           if [[ "$IS_DEV" == "false" && "${GITHUB_REF_NAME}" != "main" ]]; then
-            echo "Ã°Å¸Å¡Â« Stable releases can only be created from the 'main' branch."
+            echo "🚫 Stable releases can only be created from the 'main' branch."
             exit 1
           fi
 
-          echo "Ã¢Å“â€¦ Branch '${GITHUB_REF_NAME}' allowed. Continuing..."
+          echo "✅ Branch '${GITHUB_REF_NAME}' allowed. Continuing..."
 
-          echo "Ã¢Å“â€¦ Valid version: $VERSION"
+          echo "✅ Valid version: $VERSION"
           echo "version=$VERSION" >> $GITHUB_OUTPUT
 
       - name: Check tag exists
@@ -56,7 +56,7 @@ jobs:
           git fetch --tags
 
           if git rev-parse "refs/tags/$VERSION" >/dev/null 2>&1; then
-            echo "Ã°Å¸Å¡Â« Tag already exists Ã¢â€ â€™ stopping"
+            echo "🚫 Tag already exists → stopping"
             exit 1
           fi
 
