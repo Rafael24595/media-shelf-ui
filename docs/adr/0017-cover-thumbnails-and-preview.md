@@ -1,6 +1,6 @@
 # ADR-0017: Cover thumbnails and the preview in the tables
 
-- **Status:** Accepted
+- **Status:** Accepted; decisions 1–3 amended by ADR-0019 (every image has a thumbnail, made ahead)
 - **Date:** 2026-11-16
 
 ## Context
