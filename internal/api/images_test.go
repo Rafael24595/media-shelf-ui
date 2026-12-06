@@ -28,10 +28,33 @@ func pngImage(t *testing.T) []byte {
 
 func imageServer(t *testing.T, dir string) http.Handler {
 	t.Helper()
+	return galleryServer(t, testGallery(t, dir))
+}
+
+// testPhotos and testGallery are the photo and image folders of a test: it waits for the
+// thumbnails they make in the background (ADR-0019) before its folders are removed.
+func testPhotos(t *testing.T, dir string) *photos.Library {
+	t.Helper()
+	l := photos.New(dir)
+	t.Cleanup(l.WaitThumbs)
+	return l
+}
+
+func testGallery(t *testing.T, dir string) *images.Gallery {
+	t.Helper()
+	g := images.New(dir)
+	t.Cleanup(g.WaitThumbs)
+	return g
+}
+
+// galleryServer serves the test project with g as its images, so a test can wait for the
+// thumbnails made in the background.
+func galleryServer(t *testing.T, g *images.Gallery) http.Handler {
+	t.Helper()
 	dataDir, schemaFile := copyTestProject(t)
 	st, err := store.New(dataDir, schemaFile)
 	require.Nil(t, err)
-	return New(st, photos.New(""), fstest.MapFS{"index.html": {Data: []byte("x")}}, Info{}, Options{Images: images.New(dir)}).Handler()
+	return New(st, photos.New(""), fstest.MapFS{"index.html": {Data: []byte("x")}}, Info{}, Options{Images: g}).Handler()
 }
 
 func uploadImages(t *testing.T, h http.Handler, path string, files map[string][]byte) (int, map[string]any) {

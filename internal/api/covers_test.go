@@ -15,7 +15,6 @@ import (
 
 	"media-shelf-ui/internal/config"
 	"media-shelf-ui/internal/covers"
-	"media-shelf-ui/internal/images"
 	"media-shelf-ui/internal/photos"
 	"media-shelf-ui/internal/store"
 )
@@ -52,7 +51,7 @@ func TestCoverCandidatesAndFetch(t *testing.T) {
 	require.Nil(t, err)
 	poster := pngImage(t)
 	finder := fakeWikipedia(t, poster)
-	h := New(st, photos.New(""), fstest.MapFS{"index.html": {Data: []byte("x")}}, Info{}, Options{Images: images.New(t.TempDir()), Covers: finder}).Handler()
+	h := New(st, photos.New(""), fstest.MapFS{"index.html": {Data: []byte("x")}}, Info{}, Options{Images: testGallery(t, t.TempDir()), Covers: finder}).Handler()
 
 	// the page offers the lookup only where it is configured
 	_, out := call(t, h, "GET", "/api/items/movie/MOV-0001/images", nil, false)
@@ -106,7 +105,7 @@ func TestCoverLookupFailing(t *testing.T) {
 	require.Nil(t, err)
 	finder, _, err := covers.NewWith("test", movieWikipedia, os.Getenv, covers.Endpoints{Wikipedia: "https://127.0.0.1:1/w/api.php"}, http.DefaultClient)
 	require.Nil(t, err)
-	h := New(st, photos.New(""), fstest.MapFS{"index.html": {Data: []byte("x")}}, Info{}, Options{Images: images.New(t.TempDir()), Covers: finder}).Handler()
+	h := New(st, photos.New(""), fstest.MapFS{"index.html": {Data: []byte("x")}}, Info{}, Options{Images: testGallery(t, t.TempDir()), Covers: finder}).Handler()
 	code, out := call(t, h, "GET", "/api/items/movie/MOV-0001/covers", nil, false)
 	assert.Equal(t, http.StatusBadGateway, code)
 	assert.Equal(t, any("cover lookup failed"), out["error"])
@@ -115,7 +114,7 @@ func TestCoverLookupFailing(t *testing.T) {
 	// nothing configured: no lookup offered, and asking anyway finds no groups
 	off, _, err := covers.NewWith("test", nil, os.Getenv, covers.Endpoints{}, http.DefaultClient)
 	require.Nil(t, err)
-	h = New(st, photos.New(""), fstest.MapFS{"index.html": {Data: []byte("x")}}, Info{}, Options{Images: images.New(t.TempDir()), Covers: off}).Handler()
+	h = New(st, photos.New(""), fstest.MapFS{"index.html": {Data: []byte("x")}}, Info{}, Options{Images: testGallery(t, t.TempDir()), Covers: off}).Handler()
 	_, out = call(t, h, "GET", "/api/items/movie/MOV-0001/images", nil, false)
 	assert.DeepEqual(t, false, out["cover_lookup"])
 	code, out = call(t, h, "GET", "/api/items/movie/MOV-0001/covers", nil, false)

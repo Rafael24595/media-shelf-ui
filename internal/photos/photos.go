@@ -8,6 +8,9 @@
 //	pending/processed/  photos already cataloged
 //	review/             photos that answer review-queue entries
 //	review/processed/   review photos whose entries are all closed
+//
+// Every photo has a reduced copy in .thumbs/ for the interface's grids (ADR-0019); hidden
+// folders are not part of the layout.
 package photos
 
 import (
@@ -24,6 +27,7 @@ import (
 	"time"
 
 	"media-shelf-ui/internal/imagefile"
+	"media-shelf-ui/internal/thumbs"
 )
 
 // Folders of the photo layout the tool acts on (media-shelf ADR-0010).
@@ -54,14 +58,24 @@ type Photo struct {
 	Modified time.Time `json:"modified"`
 }
 
+// ErrUnsupported is returned by Thumb for a photo that cannot be reduced: serve the original.
+var ErrUnsupported = thumbs.ErrUnsupported
+
 // Library is the photo folder. A zero root means photos are not configured.
 type Library struct {
-	root string
-	mu   sync.Mutex // serializes moves
+	root   string
+	mu     sync.Mutex    // serializes moves
+	thumbs *thumbs.Cache // the photos' thumbnails, in <root>/.thumbs (ADR-0019); nil when not configured
 }
 
 // New returns the library rooted at dir ("" when not configured).
-func New(dir string) *Library { return &Library{root: dir} }
+func New(dir string) *Library {
+	l := &Library{root: dir}
+	if dir != "" {
+		l.thumbs = thumbs.New(dir)
+	}
+	return l
+}
 
 // Configured reports whether a photo folder is set.
 func (l *Library) Configured() bool { return l.root != "" }
@@ -218,4 +232,54 @@ func (l *Library) Save(folder, base string, r io.Reader) (Photo, error) {
 		return Photo{}, err
 	}
 	return Photo{Name: name, Folder: folder, Size: info.Size(), Modified: info.ModTime()}, nil
+}
+
+// Thumb returns the file of a photo's thumbnail (ADR-0019), making it when it is missing or
+// stale; ErrUnsupported when the photo cannot be reduced. Photos are keyed by name, which is
+// unique under the root, so a photo moved to another folder keeps its thumbnail.
+func (l *Library) Thumb(name string) (string, error) {
+	p, err := l.Find(name)
+	if err != nil {
+		return "", err
+	}
+	s, err := thumbs.Stat(name, p)
+	if err != nil {
+		return "", err
+	}
+	return l.thumbs.Get(s)
+}
+
+// RefreshThumbs brings the thumbnails in line with list, every photo now under the root:
+// those of photos gone or changed are removed, the missing ones are made in the background.
+// It returns how many are being made.
+func (l *Library) RefreshThumbs(list []Photo) int {
+	if !l.Configured() {
+		return 0
+	}
+	sources := make([]thumbs.Source, 0, len(list))
+	for _, p := range list {
+		path := filepath.Join(l.root, filepath.FromSlash(p.Folder), p.Name)
+		sources = append(sources, thumbs.Source{Key: p.Name, Path: path, Size: p.Size, Modified: p.Modified})
+	}
+	return l.thumbs.Refresh("", sources)
+}
+
+// WarmThumbs refreshes the thumbnails of every photo (at start-up, so the photos copied in
+// by hand meanwhile are ready when shown). It returns how many are being made.
+func (l *Library) WarmThumbs() int {
+	if !l.Configured() {
+		return 0
+	}
+	list, err := l.List()
+	if err != nil {
+		return 0 // unreadable: better to remove nothing
+	}
+	return l.RefreshThumbs(list)
+}
+
+// WaitThumbs returns once the thumbnails being made in the background are done.
+func (l *Library) WaitThumbs() {
+	if l.Configured() {
+		l.thumbs.Wait()
+	}
 }

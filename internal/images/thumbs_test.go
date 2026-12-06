@@ -9,10 +9,13 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"testing"
 
 	"github.com/Rafael24595/go-assert/assert"
 	"github.com/Rafael24595/go-assert/require"
+
+	"media-shelf-ui/internal/thumbs"
 )
 
 // poster is a w×h PNG of one colour.
@@ -27,14 +30,18 @@ func poster(t *testing.T, w, h int, c color.RGBA) []byte {
 	return b.Bytes()
 }
 
-// thumbFiles lists what is in .thumbs.
+// thumbFiles lists what is under .thumbs, relative to it, with "/".
 func thumbFiles(t *testing.T, root string) []string {
 	t.Helper()
-	entries, _ := os.ReadDir(filepath.Join(root, thumbsFolder))
+	dir := filepath.Join(root, thumbs.Folder)
 	out := []string{}
-	for _, e := range entries {
-		out = append(out, e.Name())
-	}
+	_ = filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			rel, _ := filepath.Rel(dir, p)
+			out = append(out, filepath.ToSlash(rel))
+		}
+		return nil
+	})
 	sort.Strings(out)
 	return out
 }
@@ -49,13 +56,13 @@ func TestTheCoverGetsAThumbnail(t *testing.T) {
 	require.Nil(t, err)
 	path, version, err := g.Thumb("MOV-0001")
 	require.Nil(t, err)
-	assert.Equal(t, filepath.Join(root, ".thumbs", "MOV-0001-"+version+".jpg"), path)
+	assert.Equal(t, filepath.Join(root, ".thumbs", "MOV-0001", "cover.png-"+version+".jpg"), path)
 	f, err := os.Open(path)
 	require.Nil(t, err)
 	img, err := jpeg.Decode(f)
 	require.Nil(t, err)
 	require.Nil(t, f.Close())
-	assert.Equal(t, image.Rect(0, 0, ThumbWidth, ThumbHeight), img.Bounds())
+	assert.Equal(t, image.Rect(0, 0, 360, 540), img.Bounds(), "a 2:3 cover fits in the square")
 
 	thumbs, err := g.Thumbs()
 	require.Nil(t, err)
@@ -88,7 +95,7 @@ func TestAChangedCoverGetsANewThumbnail(t *testing.T) {
 	_, second, err := g.Thumb("MOV-0001")
 	require.Nil(t, err)
 	assert.NotEqual(t, first, second)
-	assert.DeepEqual(t, []string{"MOV-0001-" + second + ".jpg"}, thumbFiles(t, root), "the stale one is removed")
+	assert.DeepEqual(t, []string{"MOV-0001/cover.png-" + second + ".jpg"}, thumbFiles(t, root), "the stale one is removed")
 
 	// a cover replaced by hand, keeping the old modification time (as a copy in Explorer does)
 	cover := filepath.Join(root, "MOV-0001", "cover.png")
@@ -106,13 +113,19 @@ func TestAChangedCoverGetsANewThumbnail(t *testing.T) {
 	r, gr, _, _ := img.At(10, 10).RGBA()
 	assert.True(t, gr > r, "the new cover's thumbnail")
 
-	// the cover removed: no thumbnail, and the old one goes
+	// the cover removed: no thumbnail, and once refreshed the old one goes while the other
+	// image gets its own
 	require.Nil(t, g.Remove("MOV-0001", "cover.png"))
 	_, _, err = g.Thumb("MOV-0001")
 	assert.ErrorIs(t, ErrNoThumb, err)
-	assert.DeepEqual(t, []string{}, thumbFiles(t, root))
-	thumbs, _ := g.Thumbs()
-	assert.Equal(t, 0, len(thumbs))
+	g.RefreshThumbs("MOV-0001")
+	g.WaitThumbs()
+	list, _ := g.List("MOV-0001")
+	require.Size(t, 1, list)
+	former, _ := g.source("MOV-0001", list[0].Name)
+	assert.DeepEqual(t, []string{"MOV-0001/" + list[0].Name + "-" + former.Version() + ".jpg"}, thumbFiles(t, root))
+	covers, _ := g.Thumbs()
+	assert.Equal(t, 0, len(covers))
 }
 
 func TestCoversWithoutThumbnail(t *testing.T) {
@@ -137,4 +150,48 @@ func TestCoversWithoutThumbnail(t *testing.T) {
 	assert.DeepEqual(t, []string{}, thumbFiles(t, root))
 	_, _, err = g.Thumb("../x")
 	assert.NotNil(t, err)
+}
+
+func TestEveryImageHasAThumbnail(t *testing.T) {
+	root := t.TempDir()
+	g := New(root)
+	_, err := g.Save("MOV-0001", "back", bytes.NewReader(poster(t, 1200, 900, color.RGBA{0, 0, 200, 255})), false)
+	require.Nil(t, err)
+	p, err := g.ImageThumb("MOV-0001", "back.png")
+	require.Nil(t, err)
+	assert.True(t, strings.HasPrefix(p, filepath.Join(root, ".thumbs", "MOV-0001", "back.png-")), p)
+	f, err := os.Open(p)
+	require.Nil(t, err)
+	img, err := jpeg.Decode(f)
+	require.Nil(t, err)
+	require.Nil(t, f.Close())
+	assert.Equal(t, image.Rect(0, 0, 540, 405), img.Bounds())
+
+	_, err = g.ImageThumb("MOV-0001", "missing.png")
+	assert.ErrorIs(t, ErrNotFound, err)
+	dir := filepath.Join(root, "MOV-0001")
+	require.Nil(t, os.WriteFile(filepath.Join(dir, "front.webp"), append([]byte("RIFF\x24\x00\x00\x00WEBPVP8 "), make([]byte, 40)...), 0o644))
+	_, err = g.ImageThumb("MOV-0001", "front.webp")
+	assert.ErrorIs(t, ErrUnsupported, err, "the original is served instead")
+}
+
+func TestWarmingMakesWhatIsMissingAndRemovesTheRest(t *testing.T) {
+	root := t.TempDir()
+	g := New(root)
+	// images copied in by hand, and a thumbnail of the old layout (ADR-0017)
+	for _, id := range []string{"MOV-0001", "BOO-0002"} {
+		dir := filepath.Join(root, id)
+		require.Nil(t, os.MkdirAll(dir, 0o755))
+		require.Nil(t, os.WriteFile(filepath.Join(dir, "cover.png"), poster(t, 30, 45, color.RGBA{200, 0, 0, 255}), 0o644))
+	}
+	require.Nil(t, os.MkdirAll(filepath.Join(root, ".thumbs"), 0o755))
+	require.Nil(t, os.WriteFile(filepath.Join(root, ".thumbs", "MOV-0001-1a-2b.jpg"), []byte("x"), 0o644))
+
+	assert.Equal(t, 2, g.WarmThumbs())
+	g.WaitThumbs()
+	files := thumbFiles(t, root)
+	require.Size(t, 2, files)
+	assert.True(t, strings.HasPrefix(files[0], "BOO-0002/cover.png-") && strings.HasPrefix(files[1], "MOV-0001/cover.png-"), "%v", files)
+	assert.Equal(t, 0, g.WarmThumbs(), "nothing left to make")
+	assert.Equal(t, 0, New("").WarmThumbs(), "no images folder")
 }

@@ -67,7 +67,7 @@ func TestPhotosAndSettle(t *testing.T) {
 	touch(t, filepath.Join(photoDir, "review", "SHARED.jpg"))
 	st, err := store.New(dataDir, schemaFile)
 	require.Nil(t, err)
-	h := New(st, photos.New(photoDir), fstest.MapFS{"index.html": {Data: []byte("x")}}, Info{}, Options{}).Handler()
+	h := New(st, testPhotos(t, photoDir), fstest.MapFS{"index.html": {Data: []byte("x")}}, Info{}, Options{}).Handler()
 
 	rec := do(t, h, "GET", "/api/photos/PXL_20261109_200958707.jpg", "", nil)
 	assert.Equal(t, http.StatusOK, rec.Code, "photo")
@@ -149,7 +149,7 @@ func TestUpload(t *testing.T) {
 	photoDir := t.TempDir()
 	st, err := store.New(dataDir, schemaFile)
 	require.Nil(t, err)
-	h := New(st, photos.New(photoDir), fstest.MapFS{"index.html": {Data: []byte("x")}}, Info{}, Options{}).Handler()
+	h := New(st, testPhotos(t, photoDir), fstest.MapFS{"index.html": {Data: []byte("x")}}, Info{}, Options{}).Handler()
 	jpeg := []byte("\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00")
 	post := func(query string, files map[string][]byte, header bool) *httptest.ResponseRecorder {
 		t.Helper()

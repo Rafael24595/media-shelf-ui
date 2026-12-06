@@ -2,6 +2,8 @@ package photos
 
 import (
 	"bytes"
+	"image"
+	"image/png"
 	"io"
 	"os"
 	"path/filepath"
@@ -10,6 +12,8 @@ import (
 
 	"github.com/Rafael24595/go-assert/assert"
 	"github.com/Rafael24595/go-assert/require"
+
+	"media-shelf-ui/internal/thumbs"
 )
 
 func write(t *testing.T, path string) {
@@ -97,4 +101,54 @@ func (zeros) Read(p []byte) (int, error) {
 		p[i] = 0
 	}
 	return len(p), nil
+}
+
+// photo writes a w×h PNG at path.
+func photo(t *testing.T, path string, w, h int) {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	for i := range img.Pix {
+		img.Pix[i] = 200
+	}
+	var b bytes.Buffer
+	require.Nil(t, png.Encode(&b, img))
+	require.Nil(t, os.MkdirAll(filepath.Dir(path), 0o755))
+	require.Nil(t, os.WriteFile(path, b.Bytes(), 0o644))
+}
+
+func TestPhotoThumbnails(t *testing.T) {
+	root := t.TempDir()
+	photo(t, filepath.Join(root, "review", "REV-0001_a.png"), 1200, 900)
+	photo(t, filepath.Join(root, "pending", "b.png"), 900, 1200)
+	l := New(root)
+
+	assert.Equal(t, 2, l.WarmThumbs(), "both copied in by hand")
+	l.WaitThumbs()
+	assert.Equal(t, 0, l.WarmThumbs(), "nothing left to make")
+	list, _ := l.List()
+	assert.Size(t, 2, list, "thumbnails are not photos")
+
+	p, err := l.Thumb("REV-0001_a.png")
+	require.Nil(t, err)
+	assert.Equal(t, filepath.Join(root, thumbs.Folder), filepath.Dir(p))
+
+	// moved when its entry closes: same name, same file, same thumbnail
+	moved, err := l.Settle("REV-0001_a.png")
+	require.Nil(t, err)
+	require.True(t, moved)
+	again, err := l.Thumb("REV-0001_a.png")
+	require.Nil(t, err)
+	assert.Equal(t, p, again)
+
+	// a photo removed by hand loses its thumbnail at the next refresh
+	require.Nil(t, os.Remove(filepath.Join(root, "pending", "b.png")))
+	list, _ = l.List()
+	assert.Equal(t, 0, l.RefreshThumbs(list))
+	entries, _ := os.ReadDir(filepath.Join(root, thumbs.Folder))
+	assert.Size(t, 1, entries)
+
+	_, err = l.Thumb("missing.png")
+	assert.ErrorIs(t, ErrNotFound, err)
+	assert.Equal(t, 0, New("").WarmThumbs())
+	assert.Equal(t, 0, New("").RefreshThumbs(nil))
 }

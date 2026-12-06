@@ -1,62 +1,152 @@
 package api
 
 import (
+	"bytes"
 	"image"
 	"image/jpeg"
+	"image/png"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
+	"testing/fstest"
 
 	"github.com/Rafael24595/go-assert/assert"
 	"github.com/Rafael24595/go-assert/require"
+
+	"media-shelf-ui/internal/store"
 )
+
+// bigPNG is a w×h PNG, large enough to be reduced.
+func bigPNG(t *testing.T, w, h int) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	require.Nil(t, png.Encode(&b, image.NewRGBA(image.Rect(0, 0, w, h))))
+	return b.Bytes()
+}
+
+func get(t *testing.T, h http.Handler, path string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest("GET", path, nil)
+	req.Host = "127.0.0.1:8737"
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	return rec
+}
+
+func decodedSize(t *testing.T, rec *httptest.ResponseRecorder) image.Rectangle {
+	t.Helper()
+	img, _, err := image.Decode(bytes.NewReader(rec.Body.Bytes()))
+	require.Nil(t, err)
+	return img.Bounds()
+}
 
 func TestCoverThumbnails(t *testing.T) {
 	dir := t.TempDir()
-	h := imageServer(t, dir)
+	g := testGallery(t, dir)
+	h := galleryServer(t, g)
 
 	code, out := call(t, h, "GET", "/api/thumbs", nil, false)
 	require.Equal(t, http.StatusOK, code)
 	assert.Equal(t, 0, len(out["thumbs"].(map[string]any)))
 
-	// uploading a cover makes its thumbnail at once
+	// uploading a cover makes its thumbnail in the background, before any preview
 	code, _ = uploadImages(t, h, "/api/items/movie/MOV-0001/images?cover=true", map[string][]byte{"front.png": pngImage(t)})
 	require.Equal(t, http.StatusCreated, code)
-	made, _ := filepath.Glob(filepath.Join(dir, ".thumbs", "MOV-0001-*.jpg"))
-	assert.Size(t, 1, made, "made when the cover changed, before any preview")
+	g.WaitThumbs()
+	made, _ := filepath.Glob(filepath.Join(dir, ".thumbs", "MOV-0001", "cover.png-*.jpg"))
+	assert.Size(t, 1, made, "made when the cover changed")
 
 	_, out = call(t, h, "GET", "/api/thumbs", nil, false)
 	version := out["thumbs"].(map[string]any)["MOV-0001"].(string)
 	assert.True(t, version != "")
 
-	get := func(path string) *httptest.ResponseRecorder {
-		req := httptest.NewRequest("GET", path, nil)
-		req.Host = "127.0.0.1:8737"
-		rec := httptest.NewRecorder()
-		h.ServeHTTP(rec, req)
-		return rec
-	}
-	rec := get("/api/thumbs/MOV-0001?v=" + version)
+	rec := get(t, h, "/api/thumbs/MOV-0001?v="+version)
 	require.Equal(t, http.StatusOK, rec.Code)
 	assert.Equal(t, "image/jpeg", rec.Header().Get("Content-Type"))
 	assert.Equal(t, "private, max-age=31536000, immutable", rec.Header().Get("Cache-Control"), "a version never changes content")
 	img, err := jpeg.Decode(rec.Body)
 	require.Nil(t, err)
 	assert.Equal(t, image.Rect(0, 0, 3, 2), img.Bounds(), "small covers are not enlarged")
-	assert.Equal(t, "no-cache", get("/api/thumbs/MOV-0001?v=old").Header().Get("Cache-Control"))
+	assert.Equal(t, "no-cache", get(t, h, "/api/thumbs/MOV-0001?v=old").Header().Get("Cache-Control"))
 
-	assert.Equal(t, http.StatusNotFound, get("/api/thumbs/MOV-0002").Code, "no cover")
-	assert.Equal(t, http.StatusBadRequest, get("/api/thumbs/..%2Fx").Code)
+	assert.Equal(t, http.StatusNotFound, get(t, h, "/api/thumbs/MOV-0002").Code, "no cover")
+	assert.Equal(t, http.StatusBadRequest, get(t, h, "/api/thumbs/..%2Fx").Code)
 
 	// removing the cover removes its thumbnail
 	code, _ = call(t, h, "DELETE", "/api/items/movie/MOV-0001/images/cover.png", nil, true)
 	require.Equal(t, http.StatusOK, code)
-	made, _ = filepath.Glob(filepath.Join(dir, ".thumbs", "MOV-0001-*.jpg"))
+	made, _ = filepath.Glob(filepath.Join(dir, ".thumbs", "MOV-0001", "cover.png-*.jpg"))
 	assert.Size(t, 0, made)
 	_, out = call(t, h, "GET", "/api/thumbs", nil, false)
 	assert.Equal(t, 0, len(out["thumbs"].(map[string]any)))
 	_, err = os.Stat(filepath.Join(dir, ".deleted", "MOV-0001", "cover.png"))
 	assert.Nil(t, err, "the cover itself is kept in .deleted, as always")
+}
+
+func TestImageThumbnails(t *testing.T) {
+	dir := t.TempDir()
+	g := testGallery(t, dir)
+	h := galleryServer(t, g)
+
+	code, _ := uploadImages(t, h, "/api/items/movie/MOV-0001/images", map[string][]byte{"back.png": bigPNG(t, 1200, 900)})
+	require.Equal(t, http.StatusCreated, code)
+	rec := get(t, h, "/api/items/movie/MOV-0001/images/back.png/thumb?v=1")
+	require.Equal(t, http.StatusOK, rec.Code)
+	assert.Equal(t, "image/jpeg", rec.Header().Get("Content-Type"))
+	assert.Equal(t, "private, max-age=3600", rec.Header().Get("Cache-Control"))
+	assert.Equal(t, image.Rect(0, 0, 540, 405), decodedSize(t, rec))
+
+	// copied in by hand: listing the item's images makes its thumbnail
+	byHand := filepath.Join(dir, "MOV-0001", "front.png")
+	require.Nil(t, os.WriteFile(byHand, bigPNG(t, 900, 1200), 0o644))
+	code, _ = call(t, h, "GET", "/api/items/movie/MOV-0001/images", nil, false)
+	require.Equal(t, http.StatusOK, code)
+	g.WaitThumbs()
+	made, _ := filepath.Glob(filepath.Join(dir, ".thumbs", "MOV-0001", "front.png-*.jpg"))
+	assert.Size(t, 1, made)
+
+	// what cannot be reduced is served as it is
+	webp := append([]byte("RIFF\x24\x00\x00\x00WEBPVP8 "), make([]byte, 40)...)
+	require.Nil(t, os.WriteFile(filepath.Join(dir, "MOV-0001", "side.webp"), webp, 0o644))
+	rec = get(t, h, "/api/items/movie/MOV-0001/images/side.webp/thumb")
+	require.Equal(t, http.StatusOK, rec.Code)
+	assert.Equal(t, string(webp), rec.Body.String(), "the original")
+
+	assert.Equal(t, http.StatusNotFound, get(t, h, "/api/items/movie/MOV-0001/images/missing.png/thumb").Code)
+	assert.Equal(t, http.StatusNotFound, get(t, h, "/api/items/movie/MOV-9999/images/back.png/thumb").Code, "no such item")
+}
+
+func TestPhotoThumbnails(t *testing.T) {
+	dataDir, schemaFile := copyTestProject(t)
+	photoDir := t.TempDir()
+	st, err := store.New(dataDir, schemaFile)
+	require.Nil(t, err)
+	library := testPhotos(t, photoDir)
+	h := New(st, library, fstest.MapFS{"index.html": {Data: []byte("x")}}, Info{}, Options{}).Handler()
+
+	// copied in by hand: listing the photos makes their thumbnails
+	p := filepath.Join(photoDir, "pending", "IMG_1.png")
+	require.Nil(t, os.MkdirAll(filepath.Dir(p), 0o755))
+	require.Nil(t, os.WriteFile(p, bigPNG(t, 1200, 900), 0o644))
+	code, out := call(t, h, "GET", "/api/photos", nil, false)
+	require.Equal(t, http.StatusOK, code)
+	assert.Size(t, 1, out["photos"].([]any), "thumbnails are not photos")
+	library.WaitThumbs()
+	made, _ := filepath.Glob(filepath.Join(photoDir, ".thumbs", "IMG_1.png-*.jpg"))
+	assert.Size(t, 1, made)
+
+	rec := get(t, h, "/api/photos/IMG_1.png/thumb?v=1")
+	require.Equal(t, http.StatusOK, rec.Code)
+	assert.Equal(t, image.Rect(0, 0, 540, 405), decodedSize(t, rec))
+
+	// one that cannot be decoded is served as it is, with its own type
+	touch(t, filepath.Join(photoDir, "review", "broken.jpg"))
+	rec = get(t, h, "/api/photos/broken.jpg/thumb")
+	require.Equal(t, http.StatusOK, rec.Code)
+	assert.Equal(t, "\xff\xd8\xff", rec.Body.String())
+
+	assert.Equal(t, http.StatusNotFound, get(t, h, "/api/photos/missing.jpg/thumb").Code)
+	assert.Equal(t, http.StatusNotFound, get(t, h, "/api/photos/..%2Fx.jpg/thumb").Code)
 }

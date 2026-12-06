@@ -17,7 +17,6 @@ import (
 	"github.com/Rafael24595/go-assert/require"
 
 	"media-shelf-ui/internal/config"
-	"media-shelf-ui/internal/images"
 	"media-shelf-ui/internal/photos"
 	"media-shelf-ui/internal/requests"
 	"media-shelf-ui/internal/store"
@@ -86,7 +85,7 @@ func TestRequestsFlow(t *testing.T) {
 	marker := filepath.Join(t.TempDir(), "notified")
 	notifiers := []config.Notifier{{Name: "Script", Command: []string{"sh", "-c", `cat > "$0"`, marker}}}
 	imageDir := t.TempDir()
-	h := New(st, photos.New(photoDir), fstest.MapFS{"index.html": {Data: []byte("x")}}, Info{}, Options{Notifiers: notifiers, Images: images.New(imageDir)}).Handler()
+	h := New(st, testPhotos(t, photoDir), fstest.MapFS{"index.html": {Data: []byte("x")}}, Info{}, Options{Notifiers: notifiers, Images: testGallery(t, imageDir)}).Handler()
 
 	code, info := call(t, h, "GET", "/api/requests", nil, false)
 	assert.Equal(t, http.StatusOK, code)
@@ -184,7 +183,7 @@ func TestRetryFailed(t *testing.T) {
 	photoDir := t.TempDir()
 	st, err := store.New(dataDir, schemaFile)
 	require.Nil(t, err)
-	h := New(st, photos.New(photoDir), fstest.MapFS{"index.html": {Data: []byte("x")}}, Info{},
+	h := New(st, testPhotos(t, photoDir), fstest.MapFS{"index.html": {Data: []byte("x")}}, Info{},
 		Options{Notifiers: []config.Notifier{{Name: "Hook", URL: "http://127.0.0.1:1/x", Timeout: 1}}}).Handler()
 	oldPath := filepath.Join(photoDir, "requests", "REQ-20261110-100000.json")
 	require.Nil(t, os.MkdirAll(filepath.Dir(oldPath), 0o755))
@@ -243,7 +242,7 @@ func TestAStalledRequestIsAbandonedWithTheNotifiersLimit(t *testing.T) {
 	write("REQ-20261202-100000", time.Now().Add(-2*time.Minute))
 	write("REQ-20261202-090000", time.Now().Add(-time.Hour))
 	notifiers := []config.Notifier{{Name: "Script", Command: []string{"true"}, Timeout: 600}}
-	h := New(st, photos.New(photoDir), fstest.MapFS{"index.html": {Data: []byte("x")}}, Info{}, Options{Notifiers: notifiers}).Handler()
+	h := New(st, testPhotos(t, photoDir), fstest.MapFS{"index.html": {Data: []byte("x")}}, Info{}, Options{Notifiers: notifiers}).Handler()
 
 	code, _ := call(t, h, "POST", "/api/requests/REQ-20261202-090000/abandon", nil, false)
 	assert.Equal(t, http.StatusForbidden, code, "the header is required")

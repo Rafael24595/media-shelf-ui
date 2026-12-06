@@ -1,7 +1,7 @@
 // Package images keeps the images of each item in a folder named after its id (ADR-0015):
 // <root>/<id>/. The cover is the file named cover.<ext>; the rest are related images in
-// name order. Removed images are moved to <root>/.deleted/<id>/, never deleted. Covers have
-// a thumbnail in <root>/.thumbs/ (thumbs.go, ADR-0017).
+// name order. Removed images are moved to <root>/.deleted/<id>/, never deleted. Every
+// image has a thumbnail in <root>/.thumbs/ (thumbs.go, ADR-0017, ADR-0019).
 //
 // Only files whose content is a supported image are listed or served, so the interface
 // never gets a name that would show as a broken image.
@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"media-shelf-ui/internal/imagefile"
+	"media-shelf-ui/internal/thumbs"
 )
 
 // CoverBase is the name, without extension, of an item's cover.
@@ -51,13 +52,19 @@ type Image struct {
 
 // Gallery is the images folder.
 type Gallery struct {
-	root    string
-	mu      sync.Mutex // serializes changes
-	thumbMu sync.Mutex // serializes making thumbnails (ADR-0017)
+	root   string
+	mu     sync.Mutex    // serializes changes
+	thumbs *thumbs.Cache // nil when not configured
 }
 
 // New returns the gallery rooted at dir ("" for none).
-func New(dir string) *Gallery { return &Gallery{root: dir} }
+func New(dir string) *Gallery {
+	g := &Gallery{root: dir}
+	if dir != "" {
+		g.thumbs = thumbs.New(dir)
+	}
+	return g
+}
 
 // Configured tells whether there is an images folder.
 func (g *Gallery) Configured() bool { return g.root != "" }

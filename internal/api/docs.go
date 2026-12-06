@@ -189,6 +189,13 @@ var (
 		Parameters:  docs.DocOrderParameters{photoParam},
 		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocText("the image")}, docs.StatusNotFound),
 	}
+	docPhotoThumb = docs.DocRoute{
+		Description: "A photo's thumbnail: a JPEG fitting in 540×540, made when missing or stale (ADR-0019). For a photo that cannot be reduced (WebP, damaged), the photo itself.",
+		Tags:        docs.DocTags(tagPhotos),
+		Parameters:  docs.DocOrderParameters{photoParam},
+		Query:       docs.DocParameters{"v": "optional: the photo's modification time, so a changed photo gets a new address"},
+		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocText("the thumbnail")}, docs.StatusNotFound),
+	}
 	docUpload = docs.DocRoute{
 		Description: "Uploads photos to pending/ or review/. With entry, the names start with the entry id. Needs the X-Media-Shelf header with the value upload. 201 when something was saved, 422 when nothing was.",
 		Tags:        docs.DocTags(tagPhotos),
@@ -214,6 +221,13 @@ var (
 		Tags:        docs.DocTags(tagImages),
 		Parameters:  docs.DocOrderParameters{mediaParam, rowParam, imageParam},
 		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocText("the image")}, docs.StatusNotFound),
+	}
+	docImageThumb = docs.DocRoute{
+		Description: "The thumbnail of an item's image: a JPEG fitting in 540×540, made when missing or stale (ADR-0019). For an image that cannot be reduced (WebP, damaged), the image itself.",
+		Tags:        docs.DocTags(tagImages),
+		Parameters:  docs.DocOrderParameters{mediaParam, rowParam, imageParam},
+		Query:       docs.DocParameters{"v": "optional: the image's modification time, so a changed image gets a new address"},
+		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocText("the thumbnail")}, docs.StatusNotFound),
 	}
 	docImageUpload = docs.DocRoute{
 		Description: "Uploads images of an item; with cover=true the first one saved becomes the cover. Needs the X-Media-Shelf header with the value upload. 201 when something was saved, 422 when nothing was.",

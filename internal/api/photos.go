@@ -22,6 +22,7 @@ func (s *server) photoList(_ http.ResponseWriter, _ *http.Request, _ *router.Con
 	if list == nil {
 		list = []photos.Photo{}
 	}
+	s.ph.RefreshThumbs(list) // photos copied in by hand get theirs before they are shown (ADR-0019)
 	return result.JsonOk(photoListResponse{Configured: s.ph.Configured(), Photos: list})
 }
 
@@ -87,6 +88,9 @@ func (s *server) upload(w http.ResponseWriter, r *http.Request, _ *router.Contex
 			continue
 		}
 		saved = append(saved, p)
+	}
+	if len(saved) > 0 {
+		s.ph.WarmThumbs()
 	}
 	status := http.StatusCreated
 	if len(saved) == 0 {

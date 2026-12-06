@@ -99,6 +99,7 @@ func New(st *store.Store, ph *photos.Library, static fs.FS, info Info, opts Opti
 		RouteDocument(http.MethodPatch, s.update, "/api/items/{%s}/{%s}", docUpdate).
 		RouteDocument(http.MethodGet, s.imageList, "/api/items/{%s}/{%s}/images", docImageList).
 		RouteDocument(http.MethodGet, s.image, "/api/items/{%s}/{%s}/images/{%s}", docImage).
+		RouteDocument(http.MethodGet, s.imageThumb, "/api/items/{%s}/{%s}/images/{%s}/thumb", docImageThumb).
 		RouteDocument(http.MethodPost, s.imageUpload, "/api/items/{%s}/{%s}/images", docImageUpload).
 		RouteDocument(http.MethodPost, requireHeader(s.imageCover), "/api/items/{%s}/{%s}/images/{%s}/cover", docImageCover).
 		RouteDocument(http.MethodDelete, requireHeader(s.imageRemove), "/api/items/{%s}/{%s}/images/{%s}", docImageRemove).
@@ -112,6 +113,7 @@ func New(st *store.Store, ph *photos.Library, static fs.FS, info Info, opts Opti
 		RouteDocument(http.MethodPatch, s.updateQueue, "/api/queue/{%s}", docUpdateQueue).
 		RouteDocument(http.MethodGet, s.photoList, "/api/photos", docPhotoList).
 		RouteDocument(http.MethodGet, s.photo, "/api/photos/{%s}", docPhoto).
+		RouteDocument(http.MethodGet, s.photoThumb, "/api/photos/{%s}/thumb", docPhotoThumb).
 		RouteDocument(http.MethodPost, s.upload, "/api/photos", docUpload).
 		RouteDocument(http.MethodGet, s.requestList, "/api/requests", docRequestList).
 		RouteDocument(http.MethodGet, s.requestGet, "/api/requests/{%s}", docRequestGet).

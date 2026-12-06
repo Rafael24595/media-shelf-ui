@@ -3,31 +3,29 @@ package images
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
 
-	"media-shelf-ui/internal/thumbnail"
+	"media-shelf-ui/internal/thumbs"
 )
 
-// Thumbnails of the covers (ADR-0017): derived files in <root>/.thumbs/, named
-// <id>-<version>.jpg, where the version comes from the cover's size and modification time.
-// A thumbnail whose name does not match the current cover is stale: it is made again on
-// request and the old one is removed, so changes made outside the application (a cover
-// copied in by hand) are noticed too. The folder can be deleted at any time.
-
-// thumbsFolder holds the thumbnails, by item.
-const thumbsFolder = ".thumbs"
-
-// The size thumbnails fit in: twice what the preview shows, for high-density screens.
-const (
-	ThumbWidth  = 360
-	ThumbHeight = 540
-)
+// Thumbnails of the images (ADR-0017, ADR-0019): derived files kept by internal/thumbs in
+// <root>/.thumbs/<id>/<name>-<version>.jpg. Every image has one, the cover's is also the
+// preview of the collection tables, and a thumbnail whose image changed (even by hand) is
+// made again. The folder can be deleted at any time.
 
 // ErrNoThumb is returned for an item without a cover, or whose cover cannot be reduced
 // (WebP, damaged).
 var ErrNoThumb = errors.New("no cover thumbnail")
+
+// ErrUnsupported is returned for an image that cannot be reduced: serve the original.
+var ErrUnsupported = thumbs.ErrUnsupported
+
+// source is the image name of item id as a thumbnail source.
+func (g *Gallery) source(id, name string) (thumbs.Source, error) {
+	return thumbs.Stat(id+"/"+name, filepath.Join(g.root, id, name))
+}
 
 // Thumbs returns the version of the cover thumbnail of every item that can have one, by
 // id. The page asks for each thumbnail with its version, so it can keep it in its cache.
@@ -38,93 +36,97 @@ func (g *Gallery) Thumbs() (map[string]string, error) {
 	}
 	out := map[string]string{}
 	for id, name := range covers {
-		if v, ok := g.thumbVersion(id, name); ok {
-			out[id] = v
+		if !thumbs.Reducible(name) {
+			continue
+		}
+		if s, err := g.source(id, name); err == nil {
+			out[id] = s.Version()
 		}
 	}
 	return out, nil
 }
 
-// thumbVersion is the version of the thumbnail of an item's cover file; false when the
-// cover cannot have one.
-func (g *Gallery) thumbVersion(id, cover string) (string, bool) {
-	if strings.EqualFold(filepath.Ext(cover), ".webp") {
-		return "", false
-	}
-	info, err := os.Stat(filepath.Join(g.root, id, cover))
-	if err != nil {
-		return "", false
-	}
-	return fmt.Sprintf("%x-%x", info.Size(), info.ModTime().UnixNano()), true
-}
-
 // Thumb returns the file of the thumbnail of an item's cover and its version, making it
-// when it is missing or stale. Without a cover (removed, or never set) it removes the
-// item's old thumbnails and returns ErrNoThumb.
+// when it is missing or stale. Without a cover, or with one that cannot be reduced, it
+// returns ErrNoThumb.
 func (g *Gallery) Thumb(id string) (string, string, error) {
 	if _, err := g.dir(id); err != nil {
 		return "", "", err
 	}
-	g.thumbMu.Lock()
-	defer g.thumbMu.Unlock()
-	folder := filepath.Join(g.root, thumbsFolder)
-	cover := ""
-	if list, err := g.List(id); err == nil && len(list) > 0 && list[0].Cover {
-		cover = list[0].Name
+	list, err := g.List(id)
+	if err != nil {
+		return "", "", err
 	}
-	version, ok := g.thumbVersion(id, cover)
-	if cover == "" || !ok {
-		g.removeThumbs(folder, id, "")
+	if len(list) == 0 || !list[0].Cover || !thumbs.Reducible(list[0].Name) {
 		return "", "", ErrNoThumb
 	}
-	name := id + "-" + version + ".jpg"
-	path := filepath.Join(folder, name)
-	if _, err := os.Stat(path); err == nil {
-		return path, version, nil
-	}
-	if err := os.MkdirAll(folder, 0o755); err != nil {
+	s, err := g.source(id, list[0].Name)
+	if err != nil {
 		return "", "", err
 	}
-	if err := g.makeThumb(filepath.Join(g.root, id, cover), folder, path); err != nil {
-		if errors.Is(err, thumbnail.ErrUnsupported) {
-			return "", "", fmt.Errorf("%w: %v", ErrNoThumb, err)
-		}
-		return "", "", err
+	p, err := g.thumbs.Get(s)
+	if errors.Is(err, thumbs.ErrUnsupported) {
+		return "", "", fmt.Errorf("%w: %v", ErrNoThumb, err)
 	}
-	g.removeThumbs(folder, id, name)
-	return path, version, nil
+	return p, s.Version(), err
 }
 
-// makeThumb writes the thumbnail of src to a temporary file, then renames it into place, so
-// a thumbnail is never seen half written.
-func (g *Gallery) makeThumb(src, folder, path string) error {
-	in, err := os.Open(src)
+// ImageThumb returns the file of the thumbnail of one of an item's images, making it when
+// it is missing or stale; ErrUnsupported when the image cannot be reduced.
+func (g *Gallery) ImageThumb(id, name string) (string, error) {
+	p, err := g.Path(id, name)
 	if err != nil {
-		return err
+		return "", err
 	}
-	defer func() { _ = in.Close() }() // read only: closing cannot lose anything
-	tmp, err := os.CreateTemp(folder, ".making-*.jpg")
+	s, err := thumbs.Stat(id+"/"+name, p)
 	if err != nil {
-		return err
+		return "", err
 	}
-	defer func() { _ = os.Remove(tmp.Name()) }() // nothing left behind when it fails; a no-op once renamed
-	if err := thumbnail.Make(in, tmp, ThumbWidth, ThumbHeight); err != nil {
-		_ = tmp.Close() // the error of Make is the one reported
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), path)
+	return g.thumbs.Get(s)
 }
 
-// removeThumbs removes the thumbnails of an item but keep. They are derived files, so they
-// are deleted, not moved to .deleted.
-func (g *Gallery) removeThumbs(folder, id, keep string) {
-	old, _ := filepath.Glob(filepath.Join(folder, id+"-*.jpg"))
-	for _, p := range old {
-		if filepath.Base(p) != keep {
-			_ = os.Remove(p) // derived: one left behind is only a stale file
+// RefreshThumbs brings an item's thumbnails in line with its images after a change: the
+// stale ones go at once, the missing ones are made in the background.
+func (g *Gallery) RefreshThumbs(id string) {
+	if _, err := g.dir(id); err != nil {
+		return
+	}
+	g.thumbs.Refresh(id, g.sources(id))
+}
+
+// WarmThumbs brings every thumbnail in line with the images (at start-up, so the images
+// copied in by hand meanwhile are ready when shown), and removes those of items that are
+// gone. It returns how many are being made in the background.
+func (g *Gallery) WarmThumbs() int {
+	if !g.Configured() {
+		return 0
+	}
+	entries, err := os.ReadDir(g.root)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return 0 // unreadable: better to remove nothing
+	}
+	all := []thumbs.Source{}
+	for _, e := range entries {
+		if e.IsDir() && idPattern.MatchString(e.Name()) {
+			all = append(all, g.sources(e.Name())...)
 		}
 	}
+	return g.thumbs.Refresh("", all)
+}
+
+// WaitThumbs returns once the thumbnails being made in the background are done.
+func (g *Gallery) WaitThumbs() {
+	if g.Configured() {
+		g.thumbs.Wait()
+	}
+}
+
+// sources are the images of an item as thumbnail sources.
+func (g *Gallery) sources(id string) []thumbs.Source {
+	list, _ := g.List(id)
+	out := make([]thumbs.Source, 0, len(list))
+	for _, img := range list {
+		out = append(out, thumbs.Source{Key: id + "/" + img.Name, Path: filepath.Join(g.root, id, img.Name), Size: img.Size, Modified: img.Modified})
+	}
+	return out
 }

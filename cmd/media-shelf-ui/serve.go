@@ -86,7 +86,8 @@ func runServe(args []string) int {
 	if c.Sync != nil {
 		syncer = remote.New(*c.Sync)
 	}
-	route := api.New(st, photos.New(c.PhotosDir), ui, api.Info{Version: version, DataDir: c.DataDir, SchemaFile: c.SchemaFile, PhotosDir: c.PhotosDir, ImagesDir: c.ImagesDir, ConfigFile: c.Source}, api.Options{Notifiers: c.Notifiers, Sync: syncer, Images: images.New(c.ImagesDir), Covers: finder})
+	library, gallery := photos.New(c.PhotosDir), images.New(c.ImagesDir)
+	route := api.New(st, library, ui, api.Info{Version: version, DataDir: c.DataDir, SchemaFile: c.SchemaFile, PhotosDir: c.PhotosDir, ImagesDir: c.ImagesDir, ConfigFile: c.Source}, api.Options{Notifiers: c.Notifiers, Sync: syncer, Images: gallery, Covers: finder})
 
 	log.Messagef("media-shelf-ui %s", version)
 	log.Messagef("data:   %s", c.DataDir)
@@ -104,6 +105,10 @@ func runServe(args []string) int {
 		}
 		log.Messagef("notifiers: %s", strings.Join(names, ", "))
 	}
+
+	// thumbnails of the photos and images added or changed by hand while it was stopped, made
+	// in the background so the grids find them ready (ADR-0019)
+	go warmThumbs(library, gallery)
 
 	// Ctrl+C, and on Windows closing the console window (delivered as SIGTERM), stop the
 	// server cleanly so the logger can write what it still holds.
@@ -128,6 +133,14 @@ func runServe(args []string) int {
 	log.Message("stopped")
 	logging.Stop()
 	return 0
+}
+
+// warmThumbs brings the thumbnails in line with the photos and images, saying how many are
+// being made.
+func warmThumbs(library *photos.Library, gallery *images.Gallery) {
+	if n := library.WarmThumbs() + gallery.WarmThumbs(); n > 0 {
+		log.Messagef("thumbnails: making %d in the background", n)
+	}
 }
 
 func openBrowser(url string) {

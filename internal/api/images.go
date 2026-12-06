@@ -58,6 +58,7 @@ func (s *server) imageList(_ http.ResponseWriter, r *http.Request, _ *router.Con
 	if err != nil {
 		return failure(err)
 	}
+	s.refreshThumbs(id) // images copied in by hand get theirs before they are shown
 	return result.JsonOk(s.listOf(r, list))
 }
 
@@ -117,8 +118,8 @@ func (s *server) imageUpload(w http.ResponseWriter, r *http.Request, _ *router.C
 		}
 		saved = append(saved, img)
 	}
-	if len(saved) > 0 && cover {
-		s.refreshThumb(id)
+	if len(saved) > 0 {
+		s.refreshThumbs(id)
 	}
 	status := http.StatusCreated
 	if len(saved) == 0 {
@@ -136,7 +137,7 @@ func (s *server) imageCover(_ http.ResponseWriter, r *http.Request, _ *router.Co
 	if err != nil {
 		return failure(err)
 	}
-	s.refreshThumb(id)
+	s.refreshThumbs(id) // renamed: the cover and the former one have new keys
 	return result.JsonOk(img)
 }
 
@@ -148,7 +149,7 @@ func (s *server) imageRemove(_ http.ResponseWriter, r *http.Request, _ *router.C
 	if err := s.img.Remove(id, r.PathValue("name")); err != nil {
 		return failure(err)
 	}
-	s.refreshThumb(id) // removing the cover removes its thumbnail
+	s.refreshThumbs(id) // removing an image removes its thumbnail
 	return result.JsonOk(s.listOf(r, mustImages(s.img, id)))
 }
 
@@ -246,9 +247,7 @@ func (s *server) imageFetch(_ http.ResponseWriter, r *http.Request, _ *router.Co
 	if err != nil {
 		return failure(err)
 	}
-	if body.Cover {
-		s.refreshThumb(id)
-	}
+	s.refreshThumbs(id)
 	return result.JsonOks(http.StatusCreated, img)
 }
 

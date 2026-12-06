@@ -10,7 +10,9 @@ import (
 	"github.com/Rafael24595/go-web/router/result"
 
 	"media-shelf-ui/internal/images"
+	"media-shelf-ui/internal/photos"
 	"media-shelf-ui/internal/store"
+	"media-shelf-ui/internal/thumbs"
 )
 
 // idOnly checks a row id given alone (the thumbnails are by id, ids are unique across files).
@@ -48,10 +50,51 @@ func (s *server) thumb(w http.ResponseWriter, r *http.Request, _ *router.Context
 	return result.FileOk(path)
 }
 
-// refreshThumb brings an item's cover thumbnail up to date after a change to its images, so
-// the first preview is immediate; a failure only means it is made on request.
-func (s *server) refreshThumb(id string) {
-	if _, _, err := s.img.Thumb(id); err != nil && !errors.Is(err, images.ErrNoThumb) {
-		log.Warningf("thumbnail of %s: %v", id, err)
+// refreshThumbs brings an item's thumbnails in line with its images after a change: the
+// stale ones go at once and the missing ones are made in the background, so they are
+// usually ready by the time the page asks for them (ADR-0019).
+func (s *server) refreshThumbs(id string) {
+	if s.img.Configured() {
+		s.img.RefreshThumbs(id)
 	}
+}
+
+// imageThumb serves the thumbnail of an item's image (ADR-0019), made when missing or stale;
+// for an image that cannot be reduced it serves the image itself, so the page needs no
+// special case.
+func (s *server) imageThumb(w http.ResponseWriter, r *http.Request, c *router.Context) result.Result {
+	id, err := s.item(r)
+	if err != nil {
+		return failure(err)
+	}
+	name := r.PathValue("name")
+	p, err := s.img.ImageThumb(id, name)
+	if errors.Is(err, images.ErrNotFound) {
+		return failure(err)
+	}
+	return serveThumb(w, p, err, id+"/"+name, func() result.Result { return s.image(w, r, c) })
+}
+
+// photoThumb serves the thumbnail of a photo (ADR-0019), as imageThumb does.
+func (s *server) photoThumb(w http.ResponseWriter, r *http.Request, c *router.Context) result.Result {
+	name := r.PathValue("name")
+	p, err := s.ph.Thumb(name)
+	if errors.Is(err, photos.ErrNotFound) {
+		return failure(err)
+	}
+	return serveThumb(w, p, err, name, func() result.Result { return s.photo(w, r, c) })
+}
+
+// serveThumb serves the thumbnail at file, or the original when it could not be made (an
+// unexpected failure is logged: the page still shows the image). The page asks with
+// ?v=<modified>, so a changed image gets a new address and the browser may keep this one.
+func serveThumb(w http.ResponseWriter, file string, err error, what string, original func() result.Result) result.Result {
+	if err != nil {
+		if !errors.Is(err, thumbs.ErrUnsupported) {
+			log.Warningf("thumbnail of %s: %v", what, err)
+		}
+		return original()
+	}
+	w.Header().Set("Cache-Control", "private, max-age=3600")
+	return result.FileOk(file)
 }
