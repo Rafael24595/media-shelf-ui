@@ -88,8 +88,13 @@ is created on start if the folder that should contain it exists. Without it, the
 shows no images. With it, each item's drawer shows its images, lets you upload more, choose
 the cover and, when `covers` is configured, look up a cover; nothing is downloaded until you
 pick one. The tables mark the items that have a cover with a small icon after the title;
-hovering over the title shows it (ADR-0017). Its thumbnail is kept in `images_dir/.thumbs/`,
-which can be deleted at any time.
+hovering over the title shows it (ADR-0017).
+
+Every photo and item image has a small copy for the grids, kept in `.thumbs/` inside
+`photos_dir` and `images_dir` and made in the background: at start-up, after an upload and
+whenever a list shows a file copied or changed by hand (ADR-0019). The full-screen viewer
+shows it at once and the original as soon as it has loaded. `.thumbs/` can be deleted at
+any time.
 
 Optionally, `covers` chooses where covers are looked up for each media type, in the order
 they are shown (ADR-0016). Only the media types listed with at least one source offer the
@@ -215,7 +220,7 @@ running version.
 Endpoints by area: `/api/info`, `/api/schema`, `/api/validate`; `/api/items/{media}` (rows);
 `/api/queue` (review queue); `/api/photos` (list, serve by name, upload); `/api/requests`
 (review requests and proposals); `/api/sync` (publishing and downloading the data, ADR-0014); `/api/items/{media}/{id}/images` and
-`/api/items/{media}/{id}/covers` (item images and cover lookup, ADR-0015, ADR-0016); `/api/thumbs` (cover thumbnails, ADR-0017). Uploads and the request endpoints that change something need
+`/api/items/{media}/{id}/covers` (item images and cover lookup, ADR-0015, ADR-0016); `/api/thumbs` (cover thumbnails, ADR-0017); `…/thumb` after a photo or an item image (its thumbnail, ADR-0019). Uploads and the request endpoints that change something need
 the `X-Media-Shelf` header (cross-site protection, ADR-0007, ADR-0008).
 
 `media` is a key of `media_types` in the schema (`movie`, `video_game`, `book`, `series`).
@@ -236,8 +241,9 @@ internal/requests/    review requests: list, create, check and apply proposals (
 internal/notify/      runs a configured notifier (command or URL) for a request (ADR-0008)
 internal/remote/      runs the configured sync actions of the data folder (ADR-0014)
 internal/imagefile/   recognises images by their content and writes them safely
-internal/images/      item images: one folder per id, cover, removal to .deleted, cover thumbnails (ADR-0015, ADR-0017)
-internal/thumbnail/   reduces an image to a small JPEG with the standard library (ADR-0017)
+internal/images/      item images: one folder per id, cover, removal to .deleted, their thumbnails (ADR-0015, ADR-0017, ADR-0019)
+internal/thumbs/      thumbnail cache of a folder: made ahead in the background, kept matching the files (ADR-0019)
+internal/thumbnail/   reduces an image to a small upright JPEG with the standard library (ADR-0017, ADR-0019)
 internal/covers/      cover lookup in configured sources: Wikipedia, Open Library, TMDB (ADR-0015, ADR-0016)
 internal/api/         HTTP API, static files and UI routes (index.html for every view path)
 web/static/           index.html, css/, js/ (native ES modules; embedded); see docs/architecture.md

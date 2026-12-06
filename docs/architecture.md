@@ -6,7 +6,7 @@ A map of the code for whoever has to change it. Decisions and their reasons are 
 ```text
 browser ──HTTP──► internal/api ──► internal/store ──► internal/csvio ──► data/*.csv
  (web/static)          │                 └──► internal/validate ◄── internal/schema ◄── schema.json
-                       ├──► internal/photos    ──► photos_dir (.source/)
+                       ├──► internal/photos    ──► photos_dir (.source/), photos_dir/.thumbs/
                        ├──► internal/requests  ──► photos_dir/requests/*.json
                        ├──► internal/notify    ──► configured command / URL
                        ├──► internal/remote    ──► configured sync commands (in the data repository)
@@ -26,12 +26,13 @@ cmd/media-shelf-ui: reads internal/config, builds the pieces above, serves or va
 | `internal/csvio` | CSV parsing and writing (minimal quoting, LF), atomic replace | — |
 | `internal/validate` | The reference validator: rows, queue entries, manifest | `schema` |
 | `internal/store` | The only way data files change: file versions (optimistic concurrency), ids, validation before writing | `schema`, `csvio`, `validate` |
-| `internal/photos` | The photo folder: list, find by name, save uploads, move settled photos | `imagefile` |
+| `internal/photos` | The photo folder: list, find by name, save uploads, move settled photos; their thumbnails (ADR-0019) | `imagefile`, `thumbs` |
 | `internal/requests` | Review requests (`requests.go`: files, lifecycle) and proposals (`proposal.go`: check and apply operations through the store) | `store`, `validate` |
 | `internal/notify` | Runs one configured notifier for a request | `config` |
 | `internal/imagefile` | Recognises an image by its content; writes one safely (temporary file, rename, never overwrite) | — |
-| `internal/images` | The images of each item: one folder per id, cover, links to photos, removal to `.deleted` (ADR-0015); cover thumbnails in `.thumbs`, kept matching the cover (`thumbs.go`, ADR-0017) | `imagefile`, `thumbnail` |
-| `internal/thumbnail` | Reduces an image to a small JPEG by area averaging, standard library only (ADR-0017) | — |
+| `internal/images` | The images of each item: one folder per id, cover, links to photos, removal to `.deleted` (ADR-0015); the thumbnails of every image, the cover's also for the tables' preview (`thumbs.go`, ADR-0017, ADR-0019) | `imagefile`, `thumbs` |
+| `internal/thumbs` | The thumbnail cache of a folder: `.thumbs/<key>-<version>.jpg`, made ahead one at a time in the background and on request (at most two at once), pruned as files go or change (ADR-0019) | `thumbnail` |
+| `internal/thumbnail` | Reduces an image to a small JPEG by area averaging and turns it upright as its EXIF orientation says, standard library only (ADR-0017, ADR-0019) | — |
 | `internal/covers` | Cover candidates from the sources configured for each media type (Wikipedia, Open Library, TMDB), grouped by source; fetches only their images (ADR-0015, ADR-0016) | `config` |
 | `internal/remote` | Runs the configured sync actions (ready, changes, incoming, publish, pull, recover), one at a time, and keeps the last status (ADR-0014) | `config` |
 | `internal/api` | HTTP on a go-web router (ADR-0011): `api.go` (routes, middlewares, JSON and error helpers), `types.go` (request and response bodies), `docs.go` (OpenAPI documentation, ADR-0011), `shell.go` (static files and `index.html` for UI paths), `items.go`, `queue.go`, `photos.go`, `requests.go`, `sync.go`, `images.go`, `thumbs.go` (handlers by area) | all of the above, go-web |
