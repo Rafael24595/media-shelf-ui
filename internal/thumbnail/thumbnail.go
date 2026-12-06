@@ -1,8 +1,9 @@
-// Package thumbnail makes the small JPEG version of a cover (ADR-0017) with the standard
-// library only. The standard library decodes JPEG, PNG and GIF but cannot resize, so the
-// image is reduced by averaging the source pixels that fall in each pixel of the result
-// (area averaging), which is what reducing needs. It never enlarges. WebP cannot be decoded
-// without another library: such covers get no thumbnail.
+// Package thumbnail makes the small JPEG version of an image (ADR-0017, ADR-0019) with the
+// standard library only. The standard library decodes JPEG, PNG and GIF but cannot resize,
+// so the image is reduced by averaging the source pixels that fall in each pixel of the
+// result (area averaging), which is what reducing needs. It never enlarges, and turns the
+// result as the JPEG's EXIF orientation says (orientation.go). WebP cannot be decoded
+// without another library: such images get no thumbnail.
 package thumbnail
 
 import (
@@ -28,8 +29,8 @@ const MaxPixels = 60_000_000
 // ErrUnsupported is returned for an image that cannot be decoded (WebP, damaged or too big).
 var ErrUnsupported = errors.New("no thumbnail for this image")
 
-// Make writes to w a JPEG of the image read from r, reduced to fit in maxW×maxH while
-// keeping its proportions. Transparent parts become white.
+// Make writes to w a JPEG of the image read from r, upright, reduced to fit in maxW×maxH
+// while keeping its proportions. Transparent parts become white.
 func Make(r io.Reader, w io.Writer, maxW, maxH int) error {
 	raw, err := io.ReadAll(r)
 	if err != nil {
@@ -51,8 +52,17 @@ func Make(r io.Reader, w io.Writer, maxW, maxH int) error {
 	flat := image.NewRGBA(image.Rect(0, 0, b.Dx(), b.Dy()))
 	draw.Draw(flat, flat.Bounds(), image.NewUniform(color.White), image.Point{}, draw.Src)
 	draw.Draw(flat, flat.Bounds(), src, b.Min, draw.Over)
-	tw, th := Fit(b.Dx(), b.Dy(), maxW, maxH)
-	return jpeg.Encode(w, Shrink(flat, tw, th), &jpeg.Options{Quality: Quality})
+	// fit the image as shown, but reduce it as stored: turning the small one is cheaper
+	o := ReadOrientation(raw)
+	sw, sh := b.Dx(), b.Dy()
+	if o.Swaps() {
+		sw, sh = sh, sw
+	}
+	tw, th := Fit(sw, sh, maxW, maxH)
+	if o.Swaps() {
+		tw, th = th, tw
+	}
+	return jpeg.Encode(w, Orient(Shrink(flat, tw, th), o), &jpeg.Options{Quality: Quality})
 }
 
 // Fit returns the size of a w×h image reduced to fit in maxW×maxH with the same
