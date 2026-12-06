@@ -68,6 +68,44 @@ func TestCheckRowRules(t *testing.T) {
 	}
 }
 
+func TestCountries(t *testing.T) {
+	s := loadSchema(t)
+	issues := func(media, countries string) []string {
+		row := map[string]string{"id": "MOV-0001", "original_title": "X", "edition_title": "X", "formats": "DVD",
+			"consumed": "false", "reviewed": "false", "countries": countries}
+		if media == "book" {
+			row["id"], row["formats"] = "BOK-0001", "Paperback"
+		}
+		var out []string
+		for _, i := range CheckRow(s, media, row, "x.csv", 2) {
+			if i.Field == "countries" {
+				out = append(out, i.Severity+" "+i.Message)
+			}
+		}
+		return out
+	}
+	assert.Empty(t, issues("movie", ""), "empty is unknown, not an error")
+	assert.Empty(t, issues("movie", "MX|ES|HK"))
+	assert.Empty(t, issues("book", "GB"), "every media type has it")
+	assert.DeepEqual(t, []string{
+		"error countries: 'es' is not an ISO 3166-1 alpha-2 code of the countries vocabulary (see docs/csv-schema.md)",
+		"error countries: 'SU' is not an ISO 3166-1 alpha-2 code of the countries vocabulary (see docs/csv-schema.md)",
+		"error countries: 'Spain' is not an ISO 3166-1 alpha-2 code of the countries vocabulary (see docs/csv-schema.md)",
+	}, issues("movie", "es|SU|Spain"), "capitals only; no withdrawn codes; no names")
+	assert.DeepEqual(t, []string{"warning countries: duplicated items in 'US|US'"}, issues("movie", "US|US"))
+}
+
+func TestNationalitiesAreNoLongerTags(t *testing.T) {
+	s := loadSchema(t)
+	row := map[string]string{"id": "MOV-0001", "original_title": "X", "edition_title": "X", "formats": "DVD",
+		"consumed": "false", "reviewed": "false", "tags": "spanish-cinema|french|hollywood"}
+	var got []string
+	for _, i := range CheckRow(s, "movie", row, "movies.csv", 2) {
+		got = append(got, i.Message)
+	}
+	assert.DeepEqual(t, []string{"tags: 'spanish-cinema' is not allowed", "tags: 'french' is not allowed"}, got, "hollywood stays: films about it")
+}
+
 func writeManifest(t *testing.T, dir, version string) {
 	t.Helper()
 	body := []byte(`{"schema_version":"` + version + `"}`)

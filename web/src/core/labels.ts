@@ -5,7 +5,7 @@ export const FIELD_LABELS: Record<string, string> = {
   genre: 'Géneros', creator: 'Creador', formats: 'Formatos', release_date: 'Fecha de estreno',
   consumed: 'Consumido', condition: 'Estado', missing_items: 'Le falta', rating: 'Nota', tags: 'Etiquetas',
   notes: 'Notas', reviewed: 'Revisado', platform: 'Plataforma', isbn: 'ISBN', publisher: 'Editorial',
-  pages: 'Páginas', series_type: 'Tipo', seasons: 'Temporadas', actors: 'Actores',
+  pages: 'Páginas', series_type: 'Tipo', seasons: 'Temporadas', actors: 'Actores', countries: 'Países',
 };
 
 export const CREATOR_LABEL: Record<string, string> = { movie: 'Director/a', video_game: 'Estudio', book: 'Autor/a', series: 'Creador/a' };

@@ -270,6 +270,13 @@ func CheckRow(s *schema.Schema, media string, r map[string]string, file string, 
 		}
 	}
 
+	// countries (ADR-0017 in media-shelf); duplicates are reported with every list
+	for _, c := range splitList(r["countries"]) {
+		if !contains(s.Vocabularies.Countries, c) {
+			add(Error, "countries", fmt.Sprintf("countries: '%s' is not an ISO 3166-1 alpha-2 code of the countries vocabulary (see docs/csv-schema.md)", c))
+		}
+	}
+
 	// type-specific
 	switch media {
 	case "video_game":

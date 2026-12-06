@@ -43,6 +43,7 @@ type Vocabularies struct {
 	MissingItems   map[string][]string `json:"missing_items"` // value -> media types it applies to
 	ConditionScale map[string]string   `json:"condition_scale"`
 	Platforms      []string            `json:"platforms"`
+	Countries      []string            `json:"countries"` // ISO 3166-1 alpha-2 (ADR-0017 in media-shelf)
 	SeriesTypes    []string            `json:"series_types"`
 	GenreSynonyms  map[string]string   `json:"genre_synonyms"`
 	TagSynonyms    map[string]string   `json:"tag_synonyms"`
