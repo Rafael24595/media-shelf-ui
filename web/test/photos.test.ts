@@ -1,13 +1,24 @@
 import { strict as assert } from 'node:assert';
 import { beforeEach, describe, it } from 'node:test';
 
-import { chosenPhotos, openCatalogRequests, photoExists, photosIn, photoURL, skipReason, wrapIndex, zoomPoint } from '../src/core/photos.js';
+import {
+  chosenPhotos, openCatalogRequests, photoExists, photoShown, photosIn, photoThumbURL, photoURL, skipReason, wrapIndex, zoomPoint,
+} from '../src/core/photos.js';
 import { photo, photos, request, requests, resetState } from './fixture.js';
 
 beforeEach(() => resetState());
 
 describe('photoURL', () => {
   it('escapes the name', () => assert.equal(photoURL('a b/c#.jpg'), '/api/photos/a%20b%2Fc%23.jpg'));
+});
+
+describe('photoThumbURL and photoShown', () => {
+  it('ask for the reduced photo, with its modification time', () => {
+    resetState({ photos: photos([{ ...photo('a b.jpg', 'pending'), modified: '2026-11-16T10:00:00Z' }]) });
+    assert.equal(photoThumbURL('a b.jpg'), '/api/photos/a%20b.jpg/thumb?v=1794823200000');
+    assert.deepEqual(photoShown('a b.jpg'), { thumb: '/api/photos/a%20b.jpg/thumb?v=1794823200000', full: '/api/photos/a%20b.jpg' });
+  });
+  it('still give an address for a photo not in the list', () => assert.equal(photoThumbURL('z.jpg'), '/api/photos/z.jpg/thumb'));
 });
 
 describe('photosIn and photoExists', () => {

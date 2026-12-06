@@ -6,9 +6,22 @@ import type { CoverCandidate, CoverGroup, ErrorResponse, Image } from './api-typ
 // imageURL is where an image of an item is served; the modification time makes a changed
 // cover (same name, new file) a new address, so the browser does not show the old one.
 export function imageURL(media: string, id: string, image: Pick<Image, 'name'> & Partial<Image>): string {
-  const v = image.modified ? `?v=${Date.parse(image.modified) || 0}` : '';
-  return `/api/items/${encodeURIComponent(media)}/${encodeURIComponent(id)}/images/${encodeURIComponent(image.name)}${v}`;
+  return imageAddress(media, id, image, '');
 }
+
+// imageThumbURL is where the reduced version of an item's image is served (ADR-0019): the
+// grids show it, and the full-screen viewer until the image itself has loaded.
+export function imageThumbURL(media: string, id: string, image: Pick<Image, 'name'> & Partial<Image>): string {
+  return imageAddress(media, id, image, '/thumb');
+}
+
+function imageAddress(media: string, id: string, image: Pick<Image, 'name'> & Partial<Image>, suffix: string): string {
+  return `/api/items/${encodeURIComponent(media)}/${encodeURIComponent(id)}/images/${encodeURIComponent(image.name)}${suffix}${versionQuery(image.modified)}`;
+}
+
+// versionQuery is ?v=<modification time>, so a changed file gets a new address ('' when
+// unknown).
+export const versionQuery = (modified: string | undefined): string => (modified ? `?v=${Date.parse(modified) || 0}` : '');
 
 // previewURL is a candidate's image as passed on by the server (the small one when there is).
 export const previewURL = (candidate: CoverCandidate): string => `/api/covers/preview?url=${encodeURIComponent(candidate.thumb || candidate.url)}`;

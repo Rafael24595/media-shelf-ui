@@ -1,4 +1,4 @@
-// Photos (ADR-0006, ADR-0007): thumbnails, the full-screen viewer, uploads (button and drag
+// Photos (ADR-0006, ADR-0007, ADR-0019): thumbnails, the full-screen viewer, uploads (button and drag
 // and drop) and the photo picker of the review-entry form. The markup is in photo-strip.html,
 // lightbox.html and photo-picker.html (ADR-0012); folders and the rest in core/photos.ts.
 
@@ -6,7 +6,8 @@ import { chipEditor } from './fields.js';
 import { loadPhotos } from '../core/api.js';
 import type { ErrorResponse, Photo, UploadResponse } from '../core/api-types.js';
 import { el, toast } from '../core/dom.js';
-import { PHOTO_FOLDERS, photoExists, photosIn, photoURL, skipReason, wrapIndex, zoomPoint } from '../core/photos.js';
+import { PHOTO_FOLDERS, photoExists, photoShown, photosIn, photoThumbURL, skipReason, wrapIndex, zoomPoint } from '../core/photos.js';
+import type { Shown } from '../core/photos.js';
 import { state } from '../core/state.js';
 import { Fragment, render } from '../core/template.js';
 
@@ -26,30 +27,64 @@ export function photoStrip(names: string[], fresh: Set<string> = new Set()): HTM
       .toggle('thumb', 'fresh', fresh.has(n))
       .attr('thumb', 'title', n + (fresh.has(n) ? ' · nueva: se añadirá a la entrada' : ''))
       .on('thumb', 'click', () => openLightbox(found, found.indexOf(n)))
-      .attr('img', 'src', photoURL(n)).attr('img', 'alt', n)
+      .attr('img', 'src', photoThumbURL(n)).attr('img', 'alt', n)
       .show('badge', fresh.has(n)));
   }
   return strip.slot('photos');
 }
 
 // openLightbox shows photos full screen: ←/→ to move, click to zoom at that point, Esc to
-// close. urlOf gives each name's address (the photo folder's by default; item images use
-// their own).
-export function openLightbox(names: string[], index = 0, urlOf: (name: string) => string = photoURL): void {
+// close. shownOf gives each name's addresses (the photo folder's by default; item images use
+// their own): the reduced version shows at once and the picture itself replaces it once
+// loaded, so moving through large photos never waits on a blank screen (ADR-0019).
+export function openLightbox(names: string[], index = 0, shownOf: (name: string) => Shown = photoShown): void {
   let i = index;
+  let loading = ''; // the full picture being loaded for the one shown; '' once it shows
+  let pre: HTMLImageElement | null = null; // where it loads
   const many = names.length > 1;
   const box = render('components/lightbox').slot('box');
   // the lightbox is filled again on every move, once it is in the page
   const lb = new Fragment(box);
   const img = lb.slot<HTMLImageElement>('img');
   const stage = lb.slot('stage');
-  const setHint = () => lb.text('hint', box.classList.contains('zoom') ? 'Clic para ajustar a la pantalla' : 'Clic en la foto para ampliar');
+  const setHint = () => lb.text('hint', loading ? 'Cargando a tamaño completo…'
+    : box.classList.contains('zoom') ? 'Clic para ajustar a la pantalla' : 'Clic en la foto para ampliar');
   function show(n: number): void {
     i = wrapIndex(n, names.length);
     box.classList.remove('zoom');
-    setHint();
     const name = names[i] ?? '';
-    lb.attr('img', 'src', urlOf(name)).text('caption', name).text('counter', many ? `${i + 1} de ${names.length}` : '');
+    const { thumb, full } = shownOf(name);
+    loading = full;
+    setHint();
+    lb.attr('img', 'src', thumb).text('caption', name).text('counter', many ? `${i + 1} de ${names.length}` : '');
+    // loaded and decoded aside, so the swap does not stall on a large picture; the one of
+    // the picture left behind stops loading
+    stopLoading();
+    const mine = new Image();
+    pre = mine;
+    mine.src = full;
+    mine.decode().then(
+      () => { if (pre === mine) swap(full); },
+      () => { if (pre === mine) { pre = null; loading = ''; setHint(); } }, // the reduced one stays
+    );
+  }
+  function stopLoading(): void {
+    if (pre) pre.src = '';
+    pre = null;
+  }
+  // swap puts the loaded picture in place of its reduced version, keeping the point a zoom
+  // was looking at
+  function swap(full: string): void {
+    pre = null;
+    loading = '';
+    setHint();
+    if (!box.classList.contains('zoom') || !img.naturalWidth) { img.src = full; return; }
+    const at = { x: (stage.scrollLeft + stage.clientWidth / 2) / img.naturalWidth, y: (stage.scrollTop + stage.clientHeight / 2) / img.naturalHeight };
+    img.addEventListener('load', () => {
+      stage.scrollLeft = at.x * img.naturalWidth - stage.clientWidth / 2;
+      stage.scrollTop = at.y * img.naturalHeight - stage.clientHeight / 2;
+    }, { once: true });
+    img.src = full;
   }
   lb.on('close', 'click', close)
     .on('prev', 'click', () => show(i - 1)).on('next', 'click', () => show(i + 1))
@@ -73,6 +108,8 @@ export function openLightbox(names: string[], index = 0, urlOf: (name: string) =
     e.stopImmediatePropagation();
   }
   function close(): void {
+    loading = '';
+    stopLoading();
     window.removeEventListener('keydown', onKey, true);
     box.remove();
   }
@@ -156,7 +193,7 @@ export function photoPicker(initial: string[], onChange: (names: string[]) => vo
         p.attr('remove', 'aria-label', 'Quitar ' + n).on('remove', 'click', () => set(chosen.filter((x) => x !== n)));
         if (photoExists(n)) {
           p.attr('thumb', 'title', n).on('thumb', 'click', () => openLightbox(found, found.indexOf(n)))
-            .attr('img', 'src', photoURL(n)).attr('img', 'alt', n).show('missing', false);
+            .attr('img', 'src', photoThumbURL(n)).attr('img', 'alt', n).show('missing', false);
         } else {
           p.text('missing', `${n} (no encontrada)`).show('thumb', false);
         }
@@ -178,7 +215,7 @@ export function photoPicker(initial: string[], onChange: (names: string[]) => vo
       p.toggle('cell', 'on', on)
         .attr('thumb', 'title', (on ? 'Quitar ' : 'Añadir ') + name)
         .on('thumb', 'click', () => set(on ? chosen.filter((x) => x !== name) : [...chosen, name]))
-        .attr('img', 'src', photoURL(name)).attr('img', 'alt', name)
+        .attr('img', 'src', photoThumbURL(name)).attr('img', 'alt', name)
         .attr('zoom', 'title', 'Ver ' + name).attr('zoom', 'aria-label', 'Ver ' + name)
         .on('zoom', 'click', () => openLightbox(inFolder, i))
         .text('name', name)

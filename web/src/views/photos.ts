@@ -5,7 +5,7 @@ import { dropTarget, openLightbox, uploadButton, uploadPhotos } from '../compone
 import { $, checkedOf } from '../core/dom.js';
 import { REQ_STATUS } from '../core/labels.js';
 import { canNotify } from '../core/model.js';
-import { chosenPhotos, openCatalogRequests, photosIn, photoURL } from '../core/photos.js';
+import { chosenPhotos, openCatalogRequests, photosIn, photoThumbURL } from '../core/photos.js';
 import { state } from '../core/state.js';
 import { render, type Fragment } from '../core/template.js';
 import { renderNav } from './nav.js';
@@ -51,7 +51,7 @@ export function renderPhotos(): void {
         if (!names.length) s.add('grid', 'none', () => {});
         names.forEach((n, i) => s.add('grid', 'photo', (p) => {
           p.attr('thumb', 'title', n).on('thumb', 'click', () => openLightbox(names, i))
-            .attr('img', 'src', photoURL(n)).attr('img', 'alt', n)
+            .attr('img', 'src', photoThumbURL(n)).attr('img', 'alt', n)
             .text('name', n);
           if (!choosing) { p.show('check', false); return; }
           const cell = p.slot('cell');

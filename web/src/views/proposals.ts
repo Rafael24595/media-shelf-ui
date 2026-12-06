@@ -12,7 +12,7 @@ import { $, el, toast, valueOf } from '../core/dom.js';
 import { forget, keep } from '../core/drafts.js';
 import { REQ_KIND, REQ_STATUS, OP_STATUS } from '../core/labels.js';
 import { canNotify, dataSignature } from '../core/model.js';
-import { photoURL } from '../core/photos.js';
+import { photoThumbURL } from '../core/photos.js';
 import {
   activityNote, canSendRequest, closedStatus, dependencies, describeOperation, pollText, requestSummary, resolveSelection,
   resultText, resultTone, reviewerActivity, splitRequests, statusTone, toggled, waitingForReviewer, type Limits,
@@ -63,7 +63,7 @@ export function requestForm({ kind, photos = [], entries = [], title, note: init
     form.clear('photos');
     photos.forEach((name, i) => form.add('photos', 'photo', (p) => {
       const on = chosen.includes(name);
-      p.attr('img', 'src', photoURL(name)).attr('img', 'alt', name)
+      p.attr('img', 'src', photoThumbURL(name)).attr('img', 'alt', name)
         .attr('zoom', 'title', 'Ver ' + name).attr('zoom', 'aria-label', 'Ver ' + name)
         .on('zoom', 'click', () => openLightbox(photos, i))
         .text('name', name);

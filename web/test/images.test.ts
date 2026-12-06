@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  candidateNote, groupNote, groupTitle, imageCount, imageURL, lookupMessage, noCandidates, PREVIEW_GAP, previewPlace, previewURL, thumbURL,
+  candidateNote, groupNote, groupTitle, imageCount, imageThumbURL, imageURL, lookupMessage, noCandidates, PREVIEW_GAP, previewPlace, previewURL, thumbURL,
+  versionQuery,
 } from '../src/core/images.js';
 import type { CoverCandidate, CoverGroup } from '../src/core/api-types.js';
 
@@ -15,6 +16,20 @@ test('image addresses change when the file does', () => {
   assert.equal(a, '/api/items/movie/MOV-0001/images/cover.jpg?v=1794823200000');
   assert.notEqual(a, b);
   assert.equal(imageURL('movie', 'MOV-0001', { name: 'a b.jpg' }), '/api/items/movie/MOV-0001/images/a%20b.jpg');
+});
+
+test('image thumbnails have the address of the image plus /thumb, and change with it', () => {
+  const image = { name: 'a b.jpg', modified: '2026-11-16T10:00:00Z' };
+  assert.equal(imageThumbURL('movie', 'MOV-0001', image), '/api/items/movie/MOV-0001/images/a%20b.jpg/thumb?v=1794823200000');
+  assert.notEqual(imageThumbURL('movie', 'MOV-0001', image), imageThumbURL('movie', 'MOV-0001', { ...image, modified: '2026-11-16T10:05:00Z' }));
+  assert.equal(imageThumbURL('movie', 'MOV-0001', { name: 'x.png' }), '/api/items/movie/MOV-0001/images/x.png/thumb');
+});
+
+test('versionQuery: the modification time, or nothing when unknown', () => {
+  assert.equal(versionQuery('2026-11-16T10:00:00Z'), '?v=1794823200000');
+  assert.equal(versionQuery(''), '');
+  assert.equal(versionQuery(undefined), '');
+  assert.equal(versionQuery('not a date'), '?v=0');
 });
 
 test('previews go through the server, the small image when there is one', () => {

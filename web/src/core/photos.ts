@@ -3,9 +3,25 @@
 // falls when zooming. components/photos.ts and views/photos.ts draw them.
 
 import type { Request } from './api-types.js';
+import { versionQuery } from './images.js';
 import { state } from './state.js';
 
 export const photoURL = (name: string): string => `/api/photos/${encodeURIComponent(name)}`;
+
+// photoThumbURL is where the reduced version of a photo is served (ADR-0019), with its
+// modification time so a changed photo gets a new address.
+export const photoThumbURL = (name: string): string =>
+  `/api/photos/${encodeURIComponent(name)}/thumb${versionQuery(state.photos?.byName.get(name)?.modified)}`;
+
+// Shown is how the full-screen viewer shows a picture: its reduced version at once, then the
+// picture itself once loaded (ADR-0019).
+export interface Shown {
+  thumb: string;
+  full: string;
+}
+
+// photoShown is how the viewer shows a photo.
+export const photoShown = (name: string): Shown => ({ thumb: photoThumbURL(name), full: photoURL(name) });
 
 export const PHOTO_FOLDERS: [folder: string, title: string][] = [
   ['review', 'Revisión'], ['pending', 'Pendientes'], ['pending/processed', 'Catalogadas'], ['review/processed', 'Revisión cerrada'],

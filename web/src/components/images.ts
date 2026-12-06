@@ -8,7 +8,7 @@
 import { dropTarget, openLightbox, uploadButton } from './photos.js';
 import type { CoverCandidate, CoverCandidates, ErrorResponse, Image, ImageList, ImageUploadResponse } from '../core/api-types.js';
 import { toast } from '../core/dom.js';
-import { candidateNote, groupNote, groupTitle, imageCount, imageURL, lookupMessage, noCandidates, previewURL } from '../core/images.js';
+import { candidateNote, groupNote, groupTitle, imageCount, imageThumbURL, imageURL, lookupMessage, noCandidates, previewURL } from '../core/images.js';
 import { skipReason } from '../core/photos.js';
 import { Fragment, render } from '../core/template.js';
 
@@ -43,13 +43,17 @@ export async function itemImages(media: string, id: string): Promise<HTMLElement
 
   function draw(): void {
     sec.clear('list').text('title', imageCount(images));
-    const shown = images.map((im) => imageURL(media, id, im));
+    const byName = new Map(images.map((im) => [im.name, im]));
+    const shownOf = (name: string) => {
+      const im = byName.get(name) ?? { name };
+      return { thumb: imageThumbURL(media, id, im), full: imageURL(media, id, im) };
+    };
     images.forEach((im, i) => sec.add('list', 'image', (f) => {
       const fig = f.slot('fig');
       removeOnError(f.slot('img'), fig, () => { sec.slot('list').hidden = !sec.slot('list').querySelector('figure'); });
-      f.attr('img', 'src', shown[i] ?? '').attr('img', 'alt', im.name)
+      f.attr('img', 'src', imageThumbURL(media, id, im)).attr('img', 'alt', im.name)
         .attr('thumb', 'title', im.name)
-        .on('thumb', 'click', () => openLightbox(images.map((x) => x.name), i, (name) => shown[images.findIndex((x) => x.name === name)] ?? ''))
+        .on('thumb', 'click', () => openLightbox(images.map((x) => x.name), i, shownOf))
         .on('cover', 'click', () => change('POST', `${base}/${encodeURIComponent(im.name)}/cover`, 'Portada cambiada'))
         .on('remove', 'click', () => change('DELETE', `${base}/${encodeURIComponent(im.name)}`, `${im.name} quitada (se guarda en .deleted)`))
         .show('badge', im.cover).show('cover', !im.cover);
