@@ -1,5 +1,7 @@
 // Every text shown to the owner (Spanish). Code, comments and docs are English.
 
+import { countryName } from './countries.js';
+
 export const FIELD_LABELS: Record<string, string> = {
   id: 'Id', original_title: 'Título original', edition_title: 'Título de la edición', synopsis: 'Sinopsis',
   genre: 'Géneros', creator: 'Creador', formats: 'Formatos', release_date: 'Fecha de estreno',
@@ -27,6 +29,13 @@ export const MISSING_LABELS: Record<string, string> = {
   box: 'caja', manual: 'manual', cover_art: 'carátula', disc: 'disco', extra_disc: 'disco extra',
   slipcover: 'funda', inserts: 'insertos', code: 'código', dust_jacket: 'sobrecubierta', pages: 'páginas', other: 'otro',
 };
+
+// valueLabel is how a value of a list column is shown: missing items and countries by their
+// Spanish names, anything else as it is.
+export const valueLabel = (field: string, value: string): string =>
+  field === 'missing_items' ? MISSING_LABELS[value] || value
+    : field === 'countries' ? countryName(value)
+      : value;
 
 // label is how a column is called: creator and consumed depend on the media type.
 export const label = (media: string | undefined, field: string): string =>

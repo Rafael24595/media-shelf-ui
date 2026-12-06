@@ -4,7 +4,8 @@
 
 import type { Item } from './api-types.js';
 import { fold, list } from './dom.js';
-import { CONSUMED_LABEL, label, MISSING_LABELS } from './labels.js';
+import { countriesText } from './countries.js';
+import { CONSUMED_LABEL, label, valueLabel } from './labels.js';
 import { columns, formatField, openEntriesFor } from './model.js';
 import { state } from './state.js';
 
@@ -36,11 +37,11 @@ export interface Chip {
   clear: () => void;
 }
 
-// List filters (formats, platforms, genres, tags) accept several values. Within one filter the
+// List filters (formats, platforms, genres, tags, countries…) accept several values. Within one filter the
 // values are combined with OR ("any") or AND ("all"); different filters are combined with AND.
 export const LIST_FILTERS: [field: string, title: string][] = [
   ['formats', 'Formato'], ['platform', 'Plataforma'], ['genre', 'Género'], ['tags', 'Etiqueta'],
-  ['missing_items', 'Le falta'],
+  ['missing_items', 'Le falta'], ['countries', 'País'],
 ];
 
 export const PAGE_SIZES = [50, 100, 250, 500];
@@ -48,7 +49,10 @@ export const PAGE_SIZES = [50, 100, 250, 500];
 export const DEFAULT_SIZE = 100;
 
 // fields the search box looks in when none is chosen
-const DEFAULT_SEARCH = ['id', 'original_title', 'edition_title', 'creator', 'actors', 'tags', 'genre', 'notes'];
+const DEFAULT_SEARCH = ['id', 'original_title', 'edition_title', 'creator', 'actors', 'countries', 'tags', 'genre', 'notes'];
+
+// searchText is a field as the search box sees it: countries also by their names (ADR-0020).
+const searchText = (item: Item, field: string): string => (field === 'countries' ? countriesText(item[field]) : item[field] ?? '');
 
 // column types that hold text worth searching (not booleans, numbers or dates)
 const SEARCHABLE_TYPES = new Set(['id', 'text', 'list', 'isbn', 'enum']);
@@ -59,7 +63,7 @@ export const searchFields = (media: string): string[] => columns(media).filter((
 // searchPlaceholder says where the search box looks: the usual fields, every one, or the
 // chosen ones.
 export function searchPlaceholder(media: string, vs: ListView): string {
-  if (!vs.searchIn.size) return searchFields(media).includes('actors') ? 'Buscar título, creador, actor, etiqueta…' : 'Buscar título, creador, etiqueta…';
+  if (!vs.searchIn.size) return searchFields(media).includes('actors') ? 'Buscar título, creador, actor, país, etiqueta…' : 'Buscar título, creador, país, etiqueta…';
   if (vs.searchIn.size === searchFields(media).length) return 'Buscar en todos los campos…';
   return `Buscar en ${[...vs.searchIn].map((f) => label(media, f)).join(', ')}…`;
 }
@@ -93,7 +97,7 @@ export function listFields(media: string): [field: string, title: string][] {
 //   q, in=<column> (repeatable: where q looks), consumed=true|false, reviewed=true|false,
 //   incomplete=1, queued=1,
 //   <field>=value (repeatable) and <field>_match=all for formats, platform, genre, tags,
-//   missing_items; sort=<column>, order=desc, page=N (1-based), size=N
+//   missing_items, countries (codes); sort=<column>, order=desc, page=N (1-based), size=N
 export function parseView(media: string, params: URLSearchParams): ListView {
   const bool = (k: string): ListView['consumed'] => { const v = params.get(k); return v === 'true' || v === 'false' ? v : ''; };
   const posInt = (k: string): number => { const n = Number(params.get(k)); return Number.isInteger(n) && n > 0 ? n : 0; };
@@ -149,7 +153,7 @@ export function selection(media: string): Set<string> {
 // the search looks in (searchedFields), inQueue(id) tells whether it has open review entries.
 export function matches(item: Item, vs: ListView, searched: string[], inQueue: (id: string) => boolean): boolean {
   const q = fold(vs.q.trim());
-  if (q && !fold(searched.map((f) => item[f]).join(' ')).includes(q)) return false;
+  if (q && !fold(searched.map((f) => searchText(item, f)).join(' ')).includes(q)) return false;
   if (vs.consumed && item.consumed !== vs.consumed) return false;
   if (vs.reviewed && item.reviewed !== vs.reviewed) return false;
   if (vs.incomplete && !item.missing_items) return false;
@@ -212,8 +216,7 @@ export function activeFilters(media: string, vs: ListView): Chip[] {
   for (const [field, title] of listFields(media)) {
     const f = vs.lists[field];
     if (!f?.values.size) continue;
-    const valueLabel = field === 'missing_items' ? (v: string) => MISSING_LABELS[v] || v : (v: string) => v;
-    const values = [...f.values].map(valueLabel).join(f.all ? ' y ' : ' o ');
+    const values = [...f.values].map((v) => valueLabel(field, v)).join(f.all ? ' y ' : ' o ');
     chips.push({ text: `${title}: ${values}`, clear: () => { f.values.clear(); f.all = false; } });
   }
   if (vs.incomplete) chips.push({ text: 'Incompletos', clear: () => (vs.incomplete = false) });

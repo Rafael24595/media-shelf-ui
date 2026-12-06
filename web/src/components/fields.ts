@@ -1,9 +1,11 @@
 // Form controls built from the schema: a control per column type, the chip editor for free
-// lists and the multi-select used by the list filters.
+// lists (and for countries, by name or code: ADR-0020) and the multi-select used by the list
+// filters.
 
 import type { Column } from '../core/api-types.js';
 import { checkedOf, el, fold, list, sameSet, valueOf } from '../core/dom.js';
-import { MISSING_LABELS } from '../core/labels.js';
+import { countryName, countryOptions, parseCountry } from '../core/countries.js';
+import { valueLabel } from '../core/labels.js';
 import type { ListFilter } from '../core/listview.js';
 import { schema, vocab } from '../core/model.js';
 import { state } from '../core/state.js';
@@ -98,33 +100,56 @@ export function multiSelect(
   return wrap;
 }
 
-export function chipEditor(values: string[], suggestions: string[], onChange: (values: string[]) => void): HTMLElement {
-  let current = [...values];
+// ChipOptions say how a chip editor offers, shows and reads its values; by default as typed.
+export interface ChipOptions {
+  suggestions: string[];                   // offered while typing
+  show?: (value: string) => string;        // a chip's text (its value goes in its tooltip)
+  read?: (typed: string) => string | null; // the value of what was typed; null when not valid
+  invalid?: string;                        // said when read gives null
+}
+
+const asTyped = (typed: string): string | null => typed.replace(/\|/g, '/') || null;
+
+// chipEditor edits a free list as chips: Enter or a comma adds what was typed, Backspace on
+// an empty box removes the last one. What cannot be read stays in the box, marked.
+export function chipEditor(values: string[], opts: ChipOptions, onChange: (values: string[]) => void): HTMLElement {
+  const { suggestions, show = (v: string) => v, read = asTyped, invalid = '' } = opts;
+  const current = [...values];
   const wrap = el('div', { class: 'chipedit' });
   const dlId = 'dl' + Math.random().toString(36).slice(2);
   const input = el('input', { type: 'text', list: dlId, placeholder: 'Añadir…' });
   const dl = el('datalist', { id: dlId }, suggestions.map((s) => el('option', { value: s })));
   function draw() {
     wrap.replaceChildren(
-      ...current.map((v, i) => el('span', { class: 'chip' }, v, el('button', {
-        type: 'button', 'aria-label': 'Quitar ' + v,
+      ...current.map((v, i) => el('span', { class: 'chip', title: show(v) === v ? null : v }, show(v), el('button', {
+        type: 'button', 'aria-label': 'Quitar ' + show(v),
         onclick: () => { current.splice(i, 1); onChange(current); draw(); input.focus(); },
       }, '×'))),
       input, dl);
   }
-  function commit() {
-    const v = input.value.trim().replace(/\|/g, '/');
-    if (v && !current.includes(v)) { current.push(v); onChange(current); }
+  // commit adds what was typed; report: say why when it cannot be read (not on blur, where
+  // the message would pull the focus back)
+  function commit(report: boolean) {
+    const typed = input.value.trim();
+    if (!typed) return;
+    const v = read(typed);
+    if (v === null) {
+      input.setCustomValidity(invalid || 'Valor no válido');
+      if (report) input.reportValidity();
+      return;
+    }
+    if (!current.includes(v)) { current.push(v); onChange(current); }
     input.value = '';
     draw();
     input.focus();
   }
+  input.addEventListener('input', () => input.setCustomValidity(''));
   input.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); commit(); }
+    if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); commit(true); }
     else if (e.key === 'Backspace' && !input.value && current.length) { current.pop(); onChange(current); draw(); input.focus(); }
   });
-  input.addEventListener('change', () => { if (suggestions.includes(input.value.trim())) commit(); });
-  input.addEventListener('blur', () => { if (input.value.trim()) commit(); });
+  input.addEventListener('change', () => { if (suggestions.includes(input.value.trim())) commit(true); });
+  input.addEventListener('blur', () => commit(false));
   draw();
   return wrap;
 }
@@ -153,12 +178,18 @@ export function fieldControl(media: string, col: Column, value: string | undefin
     const cur = new Set(list(value));
     return el('div', { class: 'checks' }, v.map((k) => el('label', {},
       el('input', { type: 'checkbox', checked: cur.has(k), onchange: (e: Event) => { if (checkedOf(e)) cur.add(k); else cur.delete(k); set(v.filter((x) => cur.has(x)).join('|')); } }),
-      col.name === 'missing_items' ? MISSING_LABELS[k] || k : k)));
+      valueLabel(col.name, k))));
+  }
+  if (col.name === 'countries') {
+    return chipEditor(list(value), {
+      suggestions: countryOptions(), show: countryName, read: parseCountry,
+      invalid: 'No es un país reconocido: escribe su nombre o su código ISO (ES, MX, US…)',
+    }, (arr) => set(arr.join('|')));
   }
   if (col.type === 'list') {
     const all = new Set<string>();
     for (const it of state.data[media]?.items ?? []) for (const x of list(it[col.name])) all.add(x);
-    return chipEditor(list(value), [...all].sort(), (arr) => set(arr.join('|')));
+    return chipEditor(list(value), { suggestions: [...all].sort() }, (arr) => set(arr.join('|')));
   }
   if (col.name === 'synopsis' || col.name === 'notes') {
     return el('textarea', { oninput: (e: Event) => set(valueOf(e)) }, value || '');

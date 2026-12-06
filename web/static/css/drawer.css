@@ -23,4 +23,5 @@
 .chipedit { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; border: 1px solid var(--line); border-radius: 6px; padding: 3px 5px; min-height: 32px; background: var(--panel); }
 .chipedit input { border: none; min-width: 120px; flex: 1; padding: 3px; min-height: 24px; background: transparent; }
 .chipedit input:focus { outline: none; }
+.chipedit input:invalid { color: var(--err); text-decoration: underline wavy var(--err); }
 .chipedit .chip button { border: none; background: none; padding: 0 0 0 4px; min-height: 0; cursor: pointer; color: var(--muted); }

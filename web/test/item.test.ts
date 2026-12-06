@@ -26,7 +26,7 @@ describe('changedItemFields', () => {
     assert.equal(fields.id, undefined);
     assert.equal(fields.original_title, 'Alien');
     assert.equal(fields.genre, '');
-    assert.equal(Object.keys(fields).length, 11); // the 12 columns of a movie, without the id
+    assert.equal(Object.keys(fields).length, 12); // the 13 columns of a movie, without the id
   });
   it('sends only what changed in an existing item', () => {
     const original = { id: 'MOV-0001', original_title: 'Alien', genre: 'Horror', consumed: 'true' };

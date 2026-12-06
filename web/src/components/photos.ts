@@ -172,7 +172,7 @@ export function dropTarget<N extends HTMLElement>(node: N, onFiles: (files: File
 // × to remove), a grid per folder to tick more, and an upload button (files are uploaded to
 // review/, bound to entry when given, and chosen at once).
 export function photoPicker(initial: string[], onChange: (names: string[]) => void, { entry = '' }: { entry?: string } = {}): HTMLElement {
-  if (!state.photos?.configured) return chipEditor(initial, [], onChange);
+  if (!state.photos?.configured) return chipEditor(initial, { suggestions: [] }, onChange);
   let chosen = [...initial];
   let folder = 'review';
   const root = render('components/photo-picker').slot('picker');

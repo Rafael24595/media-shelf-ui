@@ -9,7 +9,8 @@ import { coverPreview, hidePreview } from '../components/cover-preview.js';
 import { api, loadMedia, loadThumbs } from '../core/api.js';
 import type { Item, ReviewedResponse } from '../core/api-types.js';
 import { $, checkedOf, countBy, list, sameSet, toast, valueOf, year } from '../core/dom.js';
-import { CONSUMED_LABEL, label, MEDIA_LABELS, MISSING_LABELS } from '../core/labels.js';
+import { countryOption } from '../core/countries.js';
+import { CONSUMED_LABEL, label, MEDIA_LABELS, valueLabel } from '../core/labels.js';
 import {
   activeFilters, clearFilters, filtered, listFields, pageOf, pageSizes, paging, parseView,
   searchedFields, searchFields, searchPlaceholder, selection, tableColumns, viewQuery, type ListFilter,
@@ -78,7 +79,8 @@ export function renderCollection(media: string, focusId: string | null = null): 
     // values in the URL that no row has still get an option, so they can be unticked
     for (const v of filter.values) if (!opts.some(([o]) => o === v)) opts.push([v, 0]);
     if (!opts.length) return [];
-    return [multiSelect(text, opts, filter, refresh, field === 'missing_items' ? (v) => MISSING_LABELS[v] || v : undefined)];
+    // countries are listed with their code too, so either can be typed to find one (ADR-0020)
+    return [multiSelect(text, opts, filter, refresh, field === 'countries' ? countryOption : (v) => valueLabel(field, v))];
   }));
 
   const goPage = (p: number) => {
@@ -157,7 +159,7 @@ export function renderCollection(media: string, focusId: string | null = null): 
       .text('year', year(it.release_date))
       .show('consumed-yes', it.consumed === 'true').show('consumed-no', it.consumed !== 'true')
       .show('reviewed-yes', it.reviewed === 'true').show('reviewed-no', it.reviewed !== 'true')
-      .attr('incomplete', 'title', 'Le falta: ' + list(it.missing_items).map((x) => MISSING_LABELS[x] || x).join(', '))
+      .attr('incomplete', 'title', 'Le falta: ' + list(it.missing_items).map((x) => valueLabel('missing_items', x)).join(', '))
       .show('incomplete', Boolean(it.missing_items))
       .text('queue', `cola ${queued}`).show('queue', queued > 0);
     for (const f of list(it[format])) row.add('formats', 'format', (chip) => chip.text('value', f));

@@ -22,6 +22,7 @@ export function testSchema(): Schema {
       { name: 'tags', type: 'list' },
       { name: 'notes', type: 'text' },
       { name: 'reviewed', type: 'boolean' },
+      { name: 'countries', type: 'list', values: 'countries' },
     ],
     media_types: {
       movie: { label: 'Movies', id_prefix: 'MOV', file: 'movies.csv', extra_columns: [{ name: 'actors', type: 'list' }], formats: ['DVD', 'Blu-ray'] },
@@ -31,6 +32,7 @@ export function testSchema(): Schema {
     review_queue: { file: 'review_queue.csv', id_prefix: 'REV', columns: [], statuses: ['open', 'resolved', 'discarded'], reasons: { needs_check: 'Check the data against the copy', ambiguous: 'Several candidates' } },
     vocabularies: {
       platforms: ['PS2', 'Switch'],
+      countries: ['ES', 'FR', 'GB', 'HK', 'JP', 'MX', 'US'],
       series_types: ['Anime'],
       missing_items: { box: ['movie', 'video_game'], manual: ['video_game'], dust_jacket: ['book'] },
     },

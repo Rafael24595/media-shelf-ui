@@ -32,33 +32,33 @@ describe('tableColumns', () => {
 
 describe('listFields', () => {
   it('only gives the filters whose column the media type has', () => {
-    assert.deepEqual(listFields('movie').map(([f]) => f), ['formats', 'genre', 'tags', 'missing_items']);
-    assert.deepEqual(listFields('video_game').map(([f]) => f), ['formats', 'platform', 'genre', 'tags', 'missing_items']);
+    assert.deepEqual(listFields('movie').map(([f]) => f), ['formats', 'genre', 'tags', 'missing_items', 'countries']);
+    assert.deepEqual(listFields('video_game').map(([f]) => f), ['formats', 'platform', 'genre', 'tags', 'missing_items', 'countries']);
   });
 });
 
 describe('searchFields and searchedFields', () => {
   it('offer the text columns of the media type, in schema order', () => {
-    assert.deepEqual(searchFields('movie'), ['id', 'original_title', 'edition_title', 'genre', 'creator', 'formats', 'missing_items', 'tags', 'notes', 'actors']);
+    assert.deepEqual(searchFields('movie'), ['id', 'original_title', 'edition_title', 'genre', 'creator', 'formats', 'missing_items', 'tags', 'notes', 'countries', 'actors']);
     assert.ok(searchFields('video_game').includes('platform'));
   });
   it('search the usual fields the media type has, or the chosen ones', () => {
-    assert.deepEqual(searchedFields('movie', view('movie')), ['id', 'original_title', 'edition_title', 'creator', 'actors', 'tags', 'genre', 'notes']);
+    assert.deepEqual(searchedFields('movie', view('movie')), ['id', 'original_title', 'edition_title', 'creator', 'actors', 'countries', 'tags', 'genre', 'notes']);
     assert.ok(!searchedFields('book', view('book')).includes('actors'), 'books have no cast');
   });
   it('leave out usual fields the media type does not have', () => {
     const schema = testSchema();
     schema.core_columns = schema.core_columns.filter((c) => c.name !== 'creator' && c.name !== 'notes');
     resetState({ schema });
-    assert.deepEqual(searchedFields('movie', view('movie')), ['id', 'original_title', 'edition_title', 'actors', 'tags', 'genre']);
+    assert.deepEqual(searchedFields('movie', view('movie')), ['id', 'original_title', 'edition_title', 'actors', 'countries', 'tags', 'genre']);
     assert.deepEqual(searchedFields('movie', view('movie', 'in=tags&in=id')), ['tags', 'id']);
   });
 });
 
 describe('searchPlaceholder', () => {
   it('says where the search looks', () => {
-    assert.equal(searchPlaceholder('movie', view('movie')), 'Buscar título, creador, actor, etiqueta…');
-    assert.equal(searchPlaceholder('book', view('book')), 'Buscar título, creador, etiqueta…', 'books have no cast');
+    assert.equal(searchPlaceholder('movie', view('movie')), 'Buscar título, creador, actor, país, etiqueta…');
+    assert.equal(searchPlaceholder('book', view('book')), 'Buscar título, creador, país, etiqueta…', 'books have no cast');
     assert.equal(searchPlaceholder('movie', view('movie', 'in=tags&in=original_title')), 'Buscar en Etiquetas, Título original…');
     const every = searchFields('movie').map((f) => 'in=' + f).join('&');
     assert.equal(searchPlaceholder('movie', view('movie', every)), 'Buscar en todos los campos…');
@@ -72,7 +72,7 @@ describe('parseView', () => {
       { q: vs.q, consumed: vs.consumed, reviewed: vs.reviewed, incomplete: vs.incomplete, queued: vs.queued, sort: vs.sort, dir: vs.dir, page: vs.page, size: vs.size },
       { q: '', consumed: '', reviewed: '', incomplete: false, queued: false, sort: 'id', dir: 1, page: 0, size: DEFAULT_SIZE },
     );
-    assert.deepEqual(Object.keys(vs.lists), ['formats', 'genre', 'tags', 'missing_items']);
+    assert.deepEqual(Object.keys(vs.lists), ['formats', 'genre', 'tags', 'missing_items', 'countries']);
   });
   it('reads every parameter', () => {
     const vs = view('movie', 'q=alien&consumed=true&reviewed=false&incomplete=1&queued=1&genre=Drama&genre=Horror&genre_match=all&sort=release_date&order=desc&page=3&size=50');
@@ -271,5 +271,29 @@ describe('clearFilters', () => {
     const vs = view('movie', 'q=x&in=tags&consumed=true&reviewed=true&incomplete=1&queued=1&genre=Drama&genre_match=all&sort=release_date&order=desc&size=50');
     clearFilters(vs);
     assert.equal(viewQuery('movie', vs), '?sort=release_date&order=desc&size=50');
+  });
+});
+
+describe('countries (ADR-0020)', () => {
+  const rows = () => items(
+    { id: 'MOV-0001', edition_title: 'El día de la bestia', countries: 'ES' },
+    { id: 'MOV-0002', edition_title: 'El laberinto del fauno', countries: 'MX|ES' },
+    { id: 'MOV-0003', edition_title: 'Alien', countries: 'US|GB' },
+  );
+  it('are found by code or by name in the search box', () => {
+    resetState({ data: { movie: rows() } });
+    const found = (q: string) => state.data.movie!.items
+      .filter((it) => matches(it, view('movie', 'q=' + encodeURIComponent(q)), searchedFields('movie', view('movie')), () => false)).map((it) => it.id);
+    assert.deepEqual(found('méxico'), ['MOV-0002']);
+    assert.deepEqual(found('Reino Unido'), ['MOV-0003']);
+    assert.deepEqual(found('espana'), ['MOV-0001', 'MOV-0002']);
+  });
+  it('filter by code, any or all of them, and say so by name', () => {
+    resetState({ data: { movie: rows() } });
+    const ids = (q: string) => state.data.movie!.items.filter((it) => matches(it, view('movie', q), [], () => false)).map((it) => it.id);
+    assert.deepEqual(ids('countries=ES'), ['MOV-0001', 'MOV-0002']);
+    assert.deepEqual(ids('countries=ES&countries=MX&countries_match=all'), ['MOV-0002']);
+    assert.deepEqual(activeFilters('movie', view('movie', 'countries=MX&countries=ES')).map((c) => c.text), ['País: México o España']);
+    assert.equal(viewQuery('movie', view('movie', 'countries=GB')), '?countries=GB', 'the URL keeps codes');
   });
 });

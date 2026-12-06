@@ -124,7 +124,8 @@ registered from `router.ts` (`setRenderer`).
   done; choices that belong to no single control (photos left out of a catalog request)
   live in `core/state.ts`.
 - **Text the owner sees is Spanish**: names of fields, statuses and media types in
-  `core/labels.ts`; fixed text in the templates; sentences built from data in the `core/`
+  `core/labels.ts`, and how a list value is shown in `valueLabel` there (missing pieces,
+  and countries by the browser's names, `core/countries.ts`, ADR-0020); fixed text in the templates; sentences built from data in the `core/`
   module of their screen (tested there) or in the view when used once. Code, comments and
   docs are English.
 - **Fixed markup goes in the view's `.html` template** (ADR-0012): mark with `data-slot` the

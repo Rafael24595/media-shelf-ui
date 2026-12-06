@@ -213,7 +213,7 @@ export function renderQueue(): void {
     for (const k of ['reason', 'media_type', 'description', 'question', 'location', 'notes']) {
       form.prop(k, 'value', draft[k] || '').on(k, k === 'reason' || k === 'media_type' ? 'change' : 'input', (ev) => { draft[k] = valueOf(ev); });
     }
-    for (const k of ['candidates', 'related_ids']) form.replace(k, chipEditor(list(draft[k]), [], (arr) => { draft[k] = arr.join('|'); }));
+    for (const k of ['candidates', 'related_ids']) form.replace(k, chipEditor(list(draft[k]), { suggestions: [] }, (arr) => { draft[k] = arr.join('|'); }));
     form.replace('photo', photoPicker(list(draft.photo), (arr) => { draft.photo = arr.join('|'); }, { entry: e?.id || '' }));
     state.drawerGuard = () => Object.keys(draft).some((k) => draft[k] !== initial[k]);
 

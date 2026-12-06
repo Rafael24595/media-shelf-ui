@@ -23,7 +23,7 @@ describe('columns', () => {
     const names = columns('video_game').map((c) => c.name);
     assert.equal(names[0], 'id');
     assert.equal(names.at(-1), 'platform');
-    assert.equal(names.length, 12);
+    assert.equal(names.length, 13);
   });
 });
 
