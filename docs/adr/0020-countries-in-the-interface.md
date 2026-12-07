@@ -1,6 +1,6 @@
 # ADR-0020: Countries in the interface
 
-- **Status:** Accepted
+- **Status:** Accepted; the names shown are English since ADR-0021 (Spanish ones are still accepted when typed)
 - **Date:** 2026-12-06
 
 ## Context

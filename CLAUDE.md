@@ -10,7 +10,7 @@ Read `README.md` for usage, build and API, and `docs/adr/` for the architecture 
 ## Rules
 
 1. **English only for documentation and code.** README, ADRs, comments, commit messages and
-   identifiers are in English. The interface text is Spanish (the owner's language).
+   identifiers are in English, and so is the interface text (ADR-0021).
 2. **Dependencies: the owner's libraries only** (ADR-0010, ADR-0011). Go code may use the standard
    library and `github.com/Rafael24595/*` (go-assert, go-log, go-web) with what they require;
    any other module needs an ADR. No frameworks, no CDN, no Python. The frontend is
@@ -49,7 +49,7 @@ Read `README.md` for usage, build and API, and `docs/adr/` for the architecture 
     `views` ← `router.ts` ← `main.ts`); one concern per file, with a comment at the top
     saying what it holds; fixed view markup in the view's `.html`
     template filled through `data-slot` (ADR-0012), its logic in `core/` with tests
-    (ADR-0013); Spanish UI labels in `core/labels.ts`; Go
+    (ADR-0013); UI labels in `core/labels.ts`; Go
     handlers in the `internal/api` file of their area, logic in its package. Update
     `docs/architecture.md` when you add a package, module, screen or endpoint.
 11. **Architecture decisions** go to `docs/adr/` (same format as media-shelf).
