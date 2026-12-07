@@ -103,7 +103,7 @@ func (s *Schema) MediaTypeKeys() []string {
 	for k := range s.MediaTypes {
 		keys = append(keys, k)
 	}
-	order := map[string]int{"movie": 0, "video_game": 1, "book": 2, "series": 3}
+	order := map[string]int{"movie": 0, "video_game": 1, "book": 2, "technical_book": 3, "series": 4}
 	sort.Slice(keys, func(i, j int) bool {
 		oi, iok := order[keys[i]]
 		oj, jok := order[keys[j]]

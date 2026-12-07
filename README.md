@@ -1,7 +1,7 @@
 # media-shelf-ui
 
 Local web interface and validator for a **media-shelf** inventory
-(movies, video games, books and series kept as CSV files).
+(movies, video games, books, technical books and series kept as CSV files).
 
 - **One executable.** Go, with only the owner's own libraries (go-assert, go-log, go-web) and
   what they require (ADR-0010); the UI is plain HTML, CSS and JavaScript embedded in the
@@ -99,14 +99,16 @@ any time.
 Optionally, `covers` chooses where covers are looked up for each media type, in the order
 they are shown (ADR-0016). Only the media types listed with at least one source offer the
 lookup; without `covers` there is none. Sources: `wikipedia` (movies, series, video games;
-no key), `openlibrary` (books; no key) and `tmdb` (movies and series). TMDB needs a key, read
-from the environment variable named in `api_key_env`, never written in the file; without it,
-TMDB is left out with a warning. `language` puts the posters in that language first:
+no key), `openlibrary` (books and technical books; no key) and `tmdb` (movies and series).
+TMDB needs a key, read from the environment variable named in `api_key_env`, never written in
+the file; without it, TMDB is left out with a warning. `language` puts the posters in that
+language first:
 
 ```json
 "covers": {
   "order":   { "movie": ["tmdb", "wikipedia"], "series": ["tmdb", "wikipedia"],
-               "video_game": ["wikipedia"], "book": ["openlibrary"] },
+               "video_game": ["wikipedia"], "book": ["openlibrary"],
+               "technical_book": ["openlibrary"] },
   "sources": { "tmdb": { "api_key_env": "TMDB_API_KEY", "language": "es" } }
 }
 ```
@@ -223,7 +225,8 @@ Endpoints by area: `/api/info`, `/api/schema`, `/api/validate`; `/api/items/{med
 `/api/items/{media}/{id}/covers` (item images and cover lookup, ADR-0015, ADR-0016); `/api/thumbs` (cover thumbnails, ADR-0017); `…/thumb` after a photo or an item image (its thumbnail, ADR-0019). Uploads and the request endpoints that change something need
 the `X-Media-Shelf` header (cross-site protection, ADR-0007, ADR-0008).
 
-`media` is a key of `media_types` in the schema (`movie`, `video_game`, `book`, `series`).
+`media` is a key of `media_types` in the schema (`movie`, `video_game`, `book`,
+`technical_book`, `series`).
 Errors: `409` conflict (file changed on disk), `412` data not migrated to the schema version,
 `422` validation issues, `400` bad request, `404` unknown media type or id.
 

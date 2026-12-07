@@ -126,14 +126,14 @@ func finder(t *testing.T, conf string, vars map[string]string) (*Finder, []strin
 }
 
 // keyless asks the sources that need no key for every media type.
-const keyless = `{"order":{"movie":["wikipedia"],"series":["wikipedia"],"video_game":["wikipedia"],"book":["openlibrary"]}}`
+const keyless = `{"order":{"movie":["wikipedia"],"series":["wikipedia"],"video_game":["wikipedia"],"book":["openlibrary"],"technical_book":["openlibrary"]}}`
 
 func TestNothingConfiguredMeansNoLookup(t *testing.T) {
 	for _, conf := range []string{"", `{}`, `{"order":{"movie":[]}}`} {
 		f, warnings, _ := finder(t, conf, nil)
 		assert.Size(t, 0, warnings)
 		assert.False(t, f.Configured(), conf)
-		for _, media := range []string{"movie", "series", "video_game", "book"} {
+		for _, media := range []string{"movie", "series", "video_game", "book", "technical_book"} {
 			assert.Size(t, 0, f.Sources(media), conf+" "+media)
 		}
 		groups, err := f.Find(context.Background(), "movie", map[string]string{"original_title": "X"})
@@ -146,6 +146,7 @@ func TestNothingConfiguredMeansNoLookup(t *testing.T) {
 	assert.True(t, f.Configured())
 	assert.DeepEqual(t, []string{"Wikipedia"}, f.Sources("movie"))
 	assert.DeepEqual(t, []string{"Open Library"}, f.Sources("book"))
+	assert.DeepEqual(t, []string{"Open Library"}, f.Sources("technical_book"), "technical books are looked up as books (ADR-0018 in media-shelf)")
 	assert.False(t, f.allowedImage(tmdbImages+"/original/x.jpg"), "a source not in use adds no image host")
 }
 
@@ -286,8 +287,9 @@ func TestConfiguration(t *testing.T) {
 	}
 	for conf, want := range map[string]string{
 		`{"order":{"movie":["tmbd"]}}`:                                                           `unknown source "tmbd"`,
-		`{"order":{"comic":["wikipedia"]}}`:                                                      `unknown media type "comic"`,
+		`{"order":{"comic":["wikipedia"]}}`:                                                      `unknown media type "comic" in order (known: book, movie, series, technical_book, video_game)`,
 		`{"order":{"book":["tmdb"]},"sources":{"tmdb":{"api_key_env":"K"}}}`:                     "tmdb has nothing for book",
+		`{"order":{"technical_book":["wikipedia"]}}`:                                             "wikipedia has nothing for technical_book",
 		`{"order":{"movie":["wikipedia","wikipedia"]}}`:                                          `lists "wikipedia" twice`,
 		`{"sources":{"imdb":{}}}`:                                                                `unknown source "imdb"`,
 		`{"order":{"movie":["tmdb"]},"sources":{"tmdb":{"apikey_env":"K"}}}`:                     `unknown field "apikey_env"`,

@@ -14,8 +14,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -73,7 +75,7 @@ func NewWith(userAgent string, c *config.Covers, getenv func(string) string, e E
 	}
 	for media := range c.Order {
 		if !mediaTypes[media] {
-			return nil, nil, fmt.Errorf("unknown media type %q in order (known: movie, series, video_game, book)", media)
+			return nil, nil, fmt.Errorf("unknown media type %q in order (known: %s)", media, strings.Join(slices.Sorted(maps.Keys(mediaTypes)), ", "))
 		}
 	}
 	f := &Finder{web: &web{client: client, userAgent: userAgent}, order: map[string][]source{}, imageHosts: map[string]bool{}}

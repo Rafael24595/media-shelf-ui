@@ -10,13 +10,21 @@ export const FIELD_LABELS: Record<string, string> = {
   pages: 'Pages', series_type: 'Type', seasons: 'Seasons', actors: 'Actors', countries: 'Countries',
 };
 
-export const CREATOR_LABEL: Record<string, string> = { movie: 'Director', video_game: 'Studio', book: 'Author', series: 'Creator' };
+export const CREATOR_LABEL: Record<string, string> = {
+  movie: 'Director', video_game: 'Studio', book: 'Author', technical_book: 'Author', series: 'Creator',
+};
 
-export const CONSUMED_LABEL: Record<string, string> = { movie: 'Watched', video_game: 'Played', book: 'Read', series: 'Watched' };
+export const CONSUMED_LABEL: Record<string, string> = {
+  movie: 'Watched', video_game: 'Played', book: 'Read', technical_book: 'Read', series: 'Watched',
+};
 
-export const MEDIA_LABELS: Record<string, string> = { movie: 'Movies', video_game: 'Video games', book: 'Books', series: 'Series' };
+export const MEDIA_LABELS: Record<string, string> = {
+  movie: 'Movies', video_game: 'Video games', book: 'Books', technical_book: 'Technical books', series: 'Series',
+};
 
-export const MEDIA_SINGULAR: Record<string, string> = { movie: 'Movie', video_game: 'Video game', book: 'Book', series: 'Series' };
+export const MEDIA_SINGULAR: Record<string, string> = {
+  movie: 'Movie', video_game: 'Video game', book: 'Book', technical_book: 'Technical book', series: 'Series',
+};
 
 export const REASON_LABELS: Record<string, string> = {
   unidentified: 'Unidentified', ambiguous: 'Ambiguous', box_set_contents: 'Box set contents',

@@ -285,7 +285,7 @@ func CheckRow(s *schema.Schema, media string, r map[string]string, file string, 
 				add(Error, "platform", fmt.Sprintf("platform: '%s' not in the platform vocabulary (see docs/csv-schema.md)", p))
 			}
 		}
-	case "book":
+	case "book", "technical_book":
 		if v := r["isbn"]; v != "" && !isbnRe.MatchString(v) {
 			add(Error, "isbn", fmt.Sprintf("isbn: '%s' must be 10 or 13 digits (no hyphens)", v))
 		}

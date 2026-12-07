@@ -95,6 +95,31 @@ func TestCountries(t *testing.T) {
 	assert.DeepEqual(t, []string{"warning countries: duplicated items in 'US|US'"}, issues("movie", "US|US"))
 }
 
+func TestTechnicalBooksFollowTheBookRules(t *testing.T) {
+	s := loadSchema(t)
+	issues := func(media, isbn, pages string) []string {
+		row := map[string]string{"id": "TEC-0001", "original_title": "X", "edition_title": "X", "formats": "Paperback",
+			"consumed": "false", "reviewed": "false", "isbn": isbn, "pages": pages}
+		var out []string
+		for _, i := range CheckRow(s, media, row, "x.csv", 2) {
+			out = append(out, i.Severity+" "+i.Message)
+		}
+		return out
+	}
+	assert.Empty(t, issues("technical_book", "9780132350884", "464"))
+	assert.Empty(t, issues("technical_book", "0132350882", ""))
+	assert.DeepEqual(t, []string{
+		"error isbn: '978-0132350884' must be 10 or 13 digits (no hyphens)",
+		"error pages: '0' must be a positive integer",
+	}, issues("technical_book", "978-0132350884", "0"))
+
+	row := map[string]string{"id": "TEC-0001", "original_title": "X", "edition_title": "X", "formats": "DVD",
+		"consumed": "false", "reviewed": "false"}
+	got := CheckRow(s, "technical_book", row, "x.csv", 2)
+	require.Size(t, 1, got, "the formats are the book ones")
+	assert.Equal(t, "formats", got[0].Field)
+}
+
 func TestNationalitiesAreNoLongerTags(t *testing.T) {
 	s := loadSchema(t)
 	row := map[string]string{"id": "MOV-0001", "original_title": "X", "edition_title": "X", "formats": "DVD",

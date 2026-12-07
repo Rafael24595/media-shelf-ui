@@ -44,7 +44,7 @@ var registry = map[string]spec{
 		},
 	},
 	"openlibrary": {
-		supports: map[string]bool{"book": true},
+		supports: map[string]bool{"book": true, "technical_book": true},
 		build: func(raw json.RawMessage, _ func(string) string, e Endpoints) (source, error) {
 			if err := settings(raw, &struct{}{}); err != nil {
 				return nil, err
@@ -59,7 +59,7 @@ var registry = map[string]spec{
 }
 
 // mediaTypes are the media types the configuration may list.
-var mediaTypes = map[string]bool{"movie": true, "series": true, "video_game": true, "book": true}
+var mediaTypes = map[string]bool{"movie": true, "series": true, "video_game": true, "book": true, "technical_book": true}
 
 func known() string {
 	var names []string

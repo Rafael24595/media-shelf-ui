@@ -1,6 +1,6 @@
 {
   "$comment": "Machine-readable definition of the media-shelf data files (kept in the data/ folder of the separate media-shelf-data repository, ADR-0008, ADR-0010). File names are relative to that data folder. Single source of truth for tools (validator, UI). Human-readable rules: docs/csv-schema.md. Changes require an ADR.",
-  "version": "ADR-0017",
+  "version": "ADR-0018",
   "file_conventions": {
     "encoding": "utf-8",
     "bom": false,
@@ -195,6 +195,36 @@
         }
       ]
     },
+    "technical_book": {
+      "label": "Technical books",
+      "file": "technical_books.csv",
+      "id_prefix": "TEC",
+      "formats": [
+        "Paperback",
+        "Hardcover",
+        "eBook",
+        "Audiobook"
+      ],
+      "extra_columns": [
+        {
+          "name": "isbn",
+          "type": "isbn",
+          "required": false,
+          "description": "ISBN-10 or ISBN-13, digits only"
+        },
+        {
+          "name": "publisher",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "pages",
+          "type": "integer",
+          "required": false,
+          "min": 1
+        }
+      ]
+    },
     "series": {
       "label": "Series",
       "file": "series.csv",
@@ -274,16 +304,19 @@
         "video_game"
       ],
       "dust_jacket": [
-        "book"
+        "book",
+        "technical_book"
       ],
       "pages": [
-        "book"
+        "book",
+        "technical_book"
       ],
       "other": [
         "movie",
         "series",
         "video_game",
-        "book"
+        "book",
+        "technical_book"
       ]
     },
     "condition_scale": {

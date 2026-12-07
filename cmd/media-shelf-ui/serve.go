@@ -162,7 +162,7 @@ func coverSources(f *covers.Finder) string {
 		return "(not configured: no cover lookup)"
 	}
 	var parts []string
-	for _, media := range []string{"movie", "series", "video_game", "book"} {
+	for _, media := range []string{"movie", "series", "video_game", "book", "technical_book"} {
 		names := f.Sources(media)
 		if len(names) == 0 {
 			names = []string{"none"}
