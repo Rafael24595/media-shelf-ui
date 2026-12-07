@@ -22,13 +22,7 @@ func copyTestProject(t *testing.T) (dataDir, schemaFile string) {
 	t.Helper()
 	root := t.TempDir()
 	src := filepath.Join("..", "..", "testdata", "project")
-	for _, f := range []string{"schema/schema.json", "data/movies.csv", "data/video_games.csv", "data/books.csv", "data/series.csv", "data/review_queue.csv", "data/shelf.json"} {
-		b, err := os.ReadFile(filepath.Join(src, f))
-		require.Nil(t, err)
-		dst := filepath.Join(root, f)
-		require.Nil(t, os.MkdirAll(filepath.Dir(dst), 0o755))
-		require.Nil(t, os.WriteFile(dst, b, 0o644))
-	}
+	require.Nil(t, os.CopyFS(root, os.DirFS(src)))
 	return filepath.Join(root, "data"), filepath.Join(root, "schema", "schema.json")
 }
 

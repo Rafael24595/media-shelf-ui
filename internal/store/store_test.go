@@ -19,15 +19,12 @@ func testProject(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()
 	require.Nil(t, os.MkdirAll(filepath.Join(root, "schema"), 0o755))
-	require.Nil(t, os.MkdirAll(filepath.Join(root, "data"), 0o755))
 	src := os.Getenv("MEDIA_SHELF_TEST_PROJECT")
 	if src == "" {
 		src = filepath.Join("..", "..", "testdata", "project")
 	}
 	copyFile(t, filepath.Join(src, "schema", "schema.json"), filepath.Join(root, "schema", "schema.json"))
-	for _, f := range []string{"movies.csv", "video_games.csv", "books.csv", "series.csv", "review_queue.csv", "shelf.json"} {
-		copyFile(t, filepath.Join(src, "data", f), filepath.Join(root, "data", f))
-	}
+	require.Nil(t, os.CopyFS(filepath.Join(root, "data"), os.DirFS(filepath.Join(src, "data"))))
 	return root
 }
 
