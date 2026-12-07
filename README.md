@@ -186,12 +186,14 @@ go mod tidy   # resolves the dependencies and writes go.sum
 scripts/build.sh                   # interface, tests and dist/media-shelf-ui[.exe] for this machine
 scripts/build.sh --target linux/amd64   # another platform: dist/media-shelf-ui (e.g. a Linux VM)
 scripts/build.sh --all             # every release platform, versioned names and checksums
+scripts/build.sh --list-targets    # the release platforms and every one Go can target
 scripts/build.sh --help            # the other options (--skip-tests, --version, --out)
 go test -tags integration ./...    # also the sync against real git (slow, see below)
 go vet ./...
 ```
 
-`scripts/build.sh` needs bash (on Windows, Git Bash), Node 22 or later and Go. It compiles the
+`scripts/build.sh` needs bash (on Windows, Git Bash), Node 22 or later and Go. It first checks
+that the executable compiles for every target, so a wrong one fails at once; then it compiles the
 interface (`npm ci`, `npm test`, `npm run build` in `web/`), runs `go test ./...` and compiles
 the executable stamped with the version in `go.package.yml`. The release workflow runs the
 same script.
