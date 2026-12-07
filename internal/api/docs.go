@@ -230,7 +230,7 @@ var (
 		Description: "Uploads photos to pending/ or review/. With entry, the names start with the entry id. Needs the X-Media-Shelf header with the value upload. 201 when something was saved, 422 when nothing was.",
 		Tags:        docs.DocTags(tagPhotos),
 		Query: docs.DocParameters{
-			"folder": "pending or review",
+			"folder": "pending, review or wishlist (media-shelf ADR-0020)",
 			"entry":  "optional: review-queue id the photos belong to (folder=review only)",
 		},
 		Files: docs.DocParameters{"files": "the photos (several parts with this name)"},

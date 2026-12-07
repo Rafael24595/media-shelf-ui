@@ -254,3 +254,66 @@ func TestAStalledRequestIsAbandonedWithTheNotifiersLimit(t *testing.T) {
 	code, _ = call(t, h, "POST", "/api/requests/REQ-20261202-000000/abandon", nil, true)
 	assert.Equal(t, http.StatusNotFound, code)
 }
+
+func TestWishRequests(t *testing.T) {
+	dataDir, schemaFile := copyTestProject(t)
+	photoDir := t.TempDir()
+	for _, name := range []string{"SHOP1.jpg", "SHOP2.jpg"} {
+		touch(t, filepath.Join(photoDir, "wishlist", name))
+	}
+	st, err := store.New(dataDir, schemaFile)
+	require.Nil(t, err)
+	notifiers := []config.Notifier{{Name: "Script", Command: []string{"true"}}}
+	h := New(st, testPhotos(t, photoDir), fstest.MapFS{"index.html": {Data: []byte("x")}}, Info{}, Options{Notifiers: notifiers}).Handler()
+
+	code, _ := call(t, h, "POST", "/api/requests", map[string]any{"kind": "wish", "notifier": "Script"}, true)
+	assert.Equal(t, http.StatusBadRequest, code, "a wish request needs a note or a picture")
+	code, _ = call(t, h, "POST", "/api/requests", map[string]any{"kind": "wish", "note": "x", "entries": []string{"REV-0003"}, "notifier": "Script"}, true)
+	assert.Equal(t, http.StatusBadRequest, code, "a wish request names wishes, not review entries")
+
+	ids := []string{}
+	for _, body := range []map[string]any{
+		{"kind": "wish", "photos": []string{"SHOP1.jpg"}, "notifier": "Script"},
+		{"kind": "wish", "note": "complete it", "entries": []string{"WSH-0002"}, "photos": []string{"SHOP2.jpg"}, "notifier": "Script"},
+	} {
+		code, out := call(t, h, "POST", "/api/requests", body, true)
+		require.Equal(t, http.StatusCreated, code, "create: %v", out)
+		id, _ := object(t, out, "request")["id"].(string)
+		waitNotified(t, h, id)
+		ids = append(ids, id)
+	}
+
+	// a reviewer answers the first one; applying it adds the wish and settles the picture
+	path := filepath.Join(photoDir, "requests", ids[0]+".json")
+	raw, err := os.ReadFile(path)
+	require.Nil(t, err)
+	var m map[string]any
+	require.Nil(t, json.Unmarshal(raw, &m))
+	m["status"] = "proposed"
+	m["proposal"] = map[string]any{"by": "test", "operations": []any{
+		map[string]any{"op": "add_wish", "fields": map[string]string{"media_type": "movie", "original_title": "Alien"}},
+	}}
+	raw, _ = json.Marshal(m)
+	require.Nil(t, os.WriteFile(path, raw, 0o644))
+
+	code, out := call(t, h, "POST", "/api/requests/"+ids[0]+"/apply", map[string]any{"operations": []int{0}}, true)
+	require.Equal(t, http.StatusOK, code, "apply: %v", out)
+	assert.DeepEqual(t, []any{"SHOP1.jpg"}, array(t, out, "moved"))
+	_, err = os.Stat(filepath.Join(photoDir, "wishlist", "processed", "SHOP1.jpg"))
+	assert.Nil(t, err)
+	w, _ := st.Wishlist()
+	assert.Equal(t, "Alien", w.Items[len(w.Items)-1]["original_title"])
+
+	// rejecting a wish request settles its pictures too
+	path = filepath.Join(photoDir, "requests", ids[1]+".json")
+	raw, _ = os.ReadFile(path)
+	require.Nil(t, json.Unmarshal(raw, &m))
+	m["status"] = "proposed"
+	m["proposal"] = map[string]any{"by": "test", "operations": []any{}}
+	raw, _ = json.Marshal(m)
+	require.Nil(t, os.WriteFile(path, raw, 0o644))
+	code, _ = call(t, h, "POST", "/api/requests/"+ids[1]+"/reject", map[string]any{"note": "not now"}, true)
+	require.Equal(t, http.StatusOK, code)
+	_, err = os.Stat(filepath.Join(photoDir, "wishlist", "processed", "SHOP2.jpg"))
+	assert.Nil(t, err)
+}

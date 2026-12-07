@@ -9,6 +9,7 @@
   <select data-slot="media"><option value="">All types</option><template data-slot="option"><option data-slot="option"></option></template></select>
   <select data-slot="priority"><option value="">Any priority</option><template data-slot="option"><option data-slot="option"></option></template></select>
   <span class="spacer"></span>
+  <button title="A reviewer turns a few words or a picture into a wish, as a proposal you approve" data-slot="ask"></button>
   <button class="primary" data-slot="new">+ New wish</button>
 </div>
 
@@ -41,6 +42,7 @@
       <div class="actions" data-slot="tools">
         <button class="primary" title="Opens the form of the new item, filled in from the wish; saving it closes the wish" data-slot="bought">I bought it</button>
         <button title="Closes the wish without buying it" data-slot="discard">Discard</button>
+        <button class="link" title="Asks the reviewer to fill in or correct this wish" data-slot="complete">Ask to complete</button>
       </div>
     </div>
   </template>

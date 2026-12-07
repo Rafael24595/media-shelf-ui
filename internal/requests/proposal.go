@@ -1,6 +1,7 @@
 // Checking a proposal against the current data and applying the operations the owner
 // selected (contract media-shelf-request/1: add_row, update_row, add_entry, update_entry,
-// ${ref} references, from/to conflicts).
+// and add_wish, update_wish since media-shelf ADR-0020; ${ref} references, from/to
+// conflicts).
 
 package requests
 
@@ -73,6 +74,14 @@ func shape(st *store.Store, op Operation) string {
 		if op.ID == "" || len(op.Changes) == 0 {
 			return "update_entry needs id and changes"
 		}
+	case "add_wish":
+		if len(op.Fields) == 0 {
+			return "add_wish without fields"
+		}
+	case "update_wish":
+		if op.ID == "" || len(op.Changes) == 0 {
+			return "update_wish needs id and changes"
+		}
 	default:
 		return fmt.Sprintf("unknown operation %q", op.Op)
 	}
@@ -108,14 +117,18 @@ func CheckAll(st *store.Store, p *Proposal) []Check {
 		return out
 	}
 	cols := map[string]*store.Collection{}
+	// get reads a data file by media type, the review queue ("") or the wishlist (wishlistKey)
 	get := func(media string) *store.Collection {
 		if c, ok := cols[media]; ok {
 			return c
 		}
 		var c *store.Collection
-		if media == "" {
+		switch media {
+		case "":
 			c, _ = st.Queue()
-		} else {
+		case wishlistKey:
+			c, _ = st.Wishlist()
+		default:
 			c, _ = st.List(media)
 		}
 		cols[media] = c
@@ -133,10 +146,13 @@ func CheckAll(st *store.Store, p *Proposal) []Check {
 				}
 			}
 		}
-		if ch.Status == "ok" && (op.Op == "update_row" || op.Op == "update_entry") && !refPattern.MatchString(op.ID) {
+		if ch.Status == "ok" && (op.Op == "update_row" || op.Op == "update_entry" || op.Op == "update_wish") && !refPattern.MatchString(op.ID) {
 			media := op.Media
-			if op.Op == "update_entry" {
+			switch op.Op {
+			case "update_entry":
 				media = ""
+			case "update_wish":
+				media = wishlistKey
 			}
 			c := get(media)
 			if c == nil {
@@ -149,6 +165,11 @@ func CheckAll(st *store.Store, p *Proposal) []Check {
 		}
 		if ch.Status == "ok" && (op.Op == "add_row" || op.Op == "update_row") && len(refsIn(op)) == 0 {
 			if msg := rowProblems(st, op, get(op.Media)); msg != "" {
+				ch.Status, ch.Message = "invalid", msg
+			}
+		}
+		if ch.Status == "ok" && (op.Op == "add_wish" || op.Op == "update_wish") && len(refsIn(op)) == 0 {
+			if msg := wishProblems(st, op, get(wishlistKey)); msg != "" {
 				ch.Status, ch.Message = "invalid", msg
 			}
 		}
@@ -192,6 +213,58 @@ func rowProblems(st *store.Store, op Operation, c *store.Collection) string {
 	}
 	msgs := []string{}
 	for _, is := range validate.CheckRow(sch, op.Media, row, "", 0) {
+		if is.Severity == validate.Error {
+			msgs = append(msgs, is.Message)
+		}
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// wishlistKey names the wishlist among the collections CheckAll reads (media types and "",
+// the review queue, are the others).
+const wishlistKey = "#wishlist"
+
+// wishProblems validates the wish an add_wish or update_wish would produce against the
+// wishlist's rules (errors only), with the defaults and closing date the store would add.
+func wishProblems(st *store.Store, op Operation, c *store.Collection) string {
+	sch, err := st.Schema()
+	if err != nil || c == nil {
+		return ""
+	}
+	wish := map[string]string{}
+	if op.Op == "update_wish" {
+		item := findItem(c.Items, op.ID)
+		if item == nil {
+			return ""
+		}
+		for k, v := range item {
+			wish[k] = v
+		}
+		for k, ch := range op.Changes {
+			wish[k] = strings.TrimSpace(ch.To)
+		}
+	} else {
+		for _, h := range sch.WishlistHeader() {
+			wish[h] = strings.TrimSpace(op.Fields[h])
+		}
+		for k, v := range map[string]string{"status": "wanted", "priority": "normal", "created": time.Now().Format("2006-01-02")} {
+			if wish[k] == "" {
+				wish[k] = v
+			}
+		}
+		wish["id"] = sch.Wishlist.IDPrefix + "-9999"
+	}
+	if wish["status"] == "wanted" {
+		wish["closed"], wish["acquired_id"] = "", ""
+	} else if wish["closed"] == "" {
+		wish["closed"] = time.Now().Format("2006-01-02")
+	}
+	ids, err := st.DataIDs()
+	if err != nil {
+		return ""
+	}
+	msgs := []string{}
+	for _, is := range validate.CheckWish(sch, wish, ids, "", 0) {
 		if is.Severity == validate.Error {
 			msgs = append(msgs, is.Message)
 		}
@@ -343,6 +416,34 @@ func applyOne(st *store.Store, op Operation, ids map[string]string, hooks Hooks)
 		}
 		if hooks.EntryUpdated != nil {
 			hooks.EntryUpdated(updated)
+		}
+		return Result{Status: "applied", ID: target}
+	case "add_wish":
+		w, err := st.Wishlist()
+		if err != nil {
+			return fail(err)
+		}
+		item, _, err := st.CreateWish(w.Version, fields)
+		if err != nil {
+			return fail(err)
+		}
+		return Result{Status: "applied", ID: item["id"]}
+	case "update_wish":
+		w, err := st.Wishlist()
+		if err != nil {
+			return fail(err)
+		}
+		item := findItem(w.Items, target)
+		if item == nil {
+			return Result{Status: "conflict", Message: target + " does not exist"}
+		}
+		if !refPattern.MatchString(op.ID) {
+			if msg := conflicts(item, op.Changes); msg != "" {
+				return Result{Status: "conflict", Message: msg}
+			}
+		}
+		if _, _, err := st.UpdateWish(target, w.Version, changes); err != nil {
+			return fail(err)
 		}
 		return Result{Status: "applied", ID: target}
 	}

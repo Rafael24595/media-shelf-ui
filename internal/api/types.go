@@ -119,9 +119,9 @@ type appliedResponse struct {
 
 // requestBody creates a review request.
 type requestBody struct {
-	Kind     string   `json:"kind" description:"catalog or review"`
+	Kind     string   `json:"kind" description:"catalog, review, wish or other"`
 	Photos   []string `json:"photos" description:"photo file names"`
-	Entries  []string `json:"entries" description:"review-queue ids (REV-0000)"`
+	Entries  []string `json:"entries" description:"review-queue ids (REV-0000); wish ids (WSH-0000) for a wish request"`
 	Note     string   `json:"note"`
 	Notifier string   `json:"notifier" description:"name of a configured notifier"`
 	RetryOf  string   `json:"retry_of,omitempty" description:"id of a failed request this one retries"`

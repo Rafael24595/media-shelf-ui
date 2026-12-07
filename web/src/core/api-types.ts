@@ -252,7 +252,7 @@ export interface SyncError {
 // media-shelf).
 export type RequestStatus = 'pending' | 'in_progress' | 'proposed' | 'applied' | 'rejected' | 'failed';
 
-export type RequestKind = 'catalog' | 'review' | 'other';
+export type RequestKind = 'catalog' | 'review' | 'wish' | 'other';
 
 // Change is one field an operation changes (requests.Change).
 export interface Change {
@@ -262,7 +262,7 @@ export interface Change {
 
 // Operation is one proposed change to the data (requests.Operation).
 export interface Operation {
-  op: string; // add_row, update_row, add_entry or update_entry; any other is shown as unknown
+  op: string; // add_row, update_row, add_entry, update_entry, add_wish or update_wish; any other is shown as unknown
   media?: string;
   id?: string;
   ref?: string;

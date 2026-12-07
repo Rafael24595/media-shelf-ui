@@ -177,7 +177,12 @@ func TestUpload(t *testing.T) {
 	rec = post("?folder=pending", map[string][]byte{"shelf.jpg": jpeg}, true)
 	assert.Equal(t, http.StatusCreated, rec.Code, "pending upload")
 
-	for _, q := range []string{"?folder=review/processed", "?folder=pending&entry=REV-0003", "?folder=review&entry=REV-9999", "?folder=review&entry=../x"} {
+	rec = post("?folder=wishlist", map[string][]byte{"shop page.jpg": jpeg}, true)
+	assert.Equal(t, http.StatusCreated, rec.Code, "wishlist upload: %s", rec.Body.String())
+	_, err = os.Stat(filepath.Join(photoDir, "wishlist", "shop_page.jpg"))
+	assert.Nil(t, err, "picture not saved in wishlist/: %v", err)
+
+	for _, q := range []string{"?folder=review/processed", "?folder=wishlist/processed", "?folder=wishlist&entry=REV-0003", "?folder=pending&entry=REV-0003", "?folder=review&entry=REV-9999", "?folder=review&entry=../x"} {
 		rec := post(q, map[string][]byte{"a.jpg": jpeg}, true)
 		assert.GreaterOrEqual(t, 400, rec.Code, "%s: want an error status", q)
 	}

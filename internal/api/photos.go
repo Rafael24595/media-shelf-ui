@@ -37,8 +37,8 @@ func (s *server) upload(w http.ResponseWriter, r *http.Request, _ *router.Contex
 		return failure(&store.BadRequestError{Msg: "photo folder not configured (photos_dir)"})
 	}
 	folder := r.URL.Query().Get("folder")
-	if folder != photos.PendingFolder && folder != photos.ReviewFolder {
-		return failure(&store.BadRequestError{Msg: "folder must be pending or review"})
+	if folder != photos.PendingFolder && folder != photos.ReviewFolder && folder != photos.WishlistFolder {
+		return failure(&store.BadRequestError{Msg: "folder must be pending, review or wishlist"})
 	}
 	entry := r.URL.Query().Get("entry")
 	if entry != "" {

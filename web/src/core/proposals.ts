@@ -5,6 +5,8 @@
 import type { Operation, Request, RequestStatus, Result } from './api-types.js';
 import { label, MEDIA_SINGULAR, OP_STATUS, plural, REASON_LABELS, REQ_KIND } from './labels.js';
 import { findItem } from './model.js';
+import { state } from './state.js';
+import { wantedEdition } from './wishlist.js';
 
 // Activity is what a request with its reviewer shows on its card (reviewerActivity); '' for
 // one that is not with its reviewer.
@@ -154,8 +156,10 @@ export function requestSummary(kind: string, photos: string[], entries: string[]
   return `${text(REQ_KIND, kind)}${photos.length ? ` · ${plural(photos.length, 'photo', 'photos')}` : ''}${entries.length ? ` · ${entries.join(', ')}` : ''}`;
 }
 
-// canSendRequest tells whether a request has something to look at: photos or review entries.
-export const canSendRequest = (photos: string[], entries: string[]): boolean => photos.length > 0 || entries.length > 0;
+// canSendRequest tells whether a request has something to look at: photos or entries, or,
+// for a wish request, a note (media-shelf ADR-0020).
+export const canSendRequest = (kind: string, photos: string[], entries: string[], note = ''): boolean =>
+  photos.length > 0 || entries.length > 0 || (kind === 'wish' && note.trim() !== '');
 
 // toggled adds name to the chosen photos, or takes it out, keeping the order they were
 // offered in.
@@ -170,6 +174,13 @@ const ENTRY_FIELDS: Record<string, string> = {
   description: 'Description', notes: 'Notes', reason: 'Reason', candidates: 'Candidates', location: 'Location', media_type: 'Type',
 };
 const entryLabel = (f: string): string => text(ENTRY_FIELDS, f);
+
+const WISH_FIELDS: Record<string, string> = {
+  status: 'Status', priority: 'Priority', media_type: 'Type', original_title: 'Original title', creator: 'Creator',
+  release_date: 'Release date', formats: 'Formats', platform: 'Platform', edition: 'Edition', links: 'Links',
+  notes: 'Notes', acquired_id: 'Bought as', closed: 'Closed',
+};
+const wishLabel = (f: string): string => text(WISH_FIELDS, f);
 
 // OperationDescription is what the owner reads about one proposed operation (describeOperation).
 export interface OperationDescription {
@@ -223,6 +234,20 @@ export function describeOperation(op: Operation): OperationDescription {
       const to = op.changes?.status?.to;
       const verb = to === 'resolved' ? 'Resolve' : to === 'discarded' ? 'Discard' : 'Change';
       return { ...d, verb: `${verb} ${op.id}`, changes: changes(entryLabel) };
+    }
+    case 'add_wish': {
+      const f = op.fields || {};
+      const detail = [text(MEDIA_SINGULAR, f.media_type), wantedEdition(f)];
+      return {
+        ...d, verb: 'Add wish: ', title: f.original_title || '(untitled)',
+        detail: detail.filter(Boolean).map((x) => ` · ${x}`).join(''), fields: fields(f, wishLabel),
+      };
+    }
+    case 'update_wish': {
+      const to = op.changes?.status?.to;
+      const verb = to === 'acquired' ? 'Close as bought' : to === 'discarded' ? 'Discard' : 'Change';
+      const w = state.wishlist?.items.find((x) => x.id === op.id);
+      return { ...d, verb: `${verb} ${op.id}`, title: w ? ` · ${w.original_title}` : '', changes: changes(wishLabel) };
     }
     default:
       return { ...d, title: `Unknown operation: ${op.op}`, why: '', evidence: [] };

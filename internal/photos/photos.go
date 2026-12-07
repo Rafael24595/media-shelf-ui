@@ -8,6 +8,8 @@
 //	pending/processed/  photos already cataloged
 //	review/             photos that answer review-queue entries
 //	review/processed/   review photos whose entries are all closed
+//	wishlist/           pictures of wanted titles, sent with wish requests (media-shelf ADR-0020)
+//	wishlist/processed/ pictures whose request was applied or rejected
 //
 // Every photo has a reduced copy in .thumbs/ for the interface's grids (ADR-0019); hidden
 // folders are not part of the layout.
@@ -36,6 +38,8 @@ const (
 	PendingProcessedFolder = "pending/processed"
 	ReviewFolder           = "review"
 	ProcessedFolder        = "review/processed"
+	WishlistFolder         = "wishlist"
+	WishlistProcessed      = "wishlist/processed"
 )
 
 // MaxUpload is the largest photo accepted by Save.
@@ -160,6 +164,12 @@ func (l *Library) SettlePending(name string) (bool, error) {
 	return l.move(name, PendingFolder, PendingProcessedFolder)
 }
 
+// SettleWish moves a picture that is directly in wishlist/ to wishlist/processed/ (its wish
+// request was applied or rejected). Photos elsewhere are left alone.
+func (l *Library) SettleWish(name string) (bool, error) {
+	return l.move(name, WishlistFolder, WishlistProcessed)
+}
+
 func (l *Library) move(name, from, to string) (bool, error) {
 	if !l.Configured() || !ValidName(name) {
 		return false, nil
@@ -201,14 +211,14 @@ func SafeName(name string) string {
 	return name
 }
 
-// Save stores an uploaded image in folder (PendingFolder or ReviewFolder) as base plus the
-// extension of its real type, adding -2, -3… when the name is already used anywhere under
-// the root (names must stay unique). It never overwrites a file.
+// Save stores an uploaded image in folder (PendingFolder, ReviewFolder or WishlistFolder) as
+// base plus the extension of its real type, adding -2, -3… when the name is already used
+// anywhere under the root (names must stay unique). It never overwrites a file.
 func (l *Library) Save(folder, base string, r io.Reader) (Photo, error) {
 	if !l.Configured() {
 		return Photo{}, errors.New("photo folder not configured")
 	}
-	if folder != PendingFolder && folder != ReviewFolder {
+	if folder != PendingFolder && folder != ReviewFolder && folder != WishlistFolder {
 		return Photo{}, fmt.Errorf("cannot save photos in %q", folder)
 	}
 	l.mu.Lock()

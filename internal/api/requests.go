@@ -79,8 +79,15 @@ func (s *server) requestCreate(_ http.ResponseWriter, r *http.Request, _ *router
 			return failure(&store.BadRequestError{Msg: "invalid photo name " + strconv.Quote(p)})
 		}
 	}
+	ids := entryID // a wish request names wishes (media-shelf ADR-0020)
+	if body.Kind == "wish" {
+		ids = wishID
+		if strings.TrimSpace(body.Note) == "" && len(body.Photos) == 0 {
+			return failure(&store.BadRequestError{Msg: "a wish request needs a note or a picture"})
+		}
+	}
 	for _, e := range body.Entries {
-		if !entryID.MatchString(e) {
+		if !ids.MatchString(e) {
 			return failure(&store.BadRequestError{Msg: "invalid entry id " + strconv.Quote(e)})
 		}
 	}
@@ -133,18 +140,7 @@ func (s *server) requestApply(_ http.ResponseWriter, r *http.Request, _ *router.
 	if err != nil {
 		return failure(err)
 	}
-	// the photos of a catalog request have been dealt with once the owner reviewed it
-	moved := []string{}
-	if req.Kind == "catalog" {
-		for _, p := range req.Photos {
-			if ok, err := s.ph.SettlePending(p); err != nil {
-				log.Errorf("photos: %v", err)
-			} else if ok {
-				moved = append(moved, p)
-			}
-		}
-	}
-	return result.JsonOk(appliedResponse{Request: req, Moved: moved})
+	return result.JsonOk(appliedResponse{Request: req, Moved: s.settleRequestPhotos(req)})
 }
 
 func (s *server) requestReject(_ http.ResponseWriter, r *http.Request, _ *router.Context) result.Result {
@@ -156,7 +152,29 @@ func (s *server) requestReject(_ http.ResponseWriter, r *http.Request, _ *router
 	if err != nil {
 		return failure(err)
 	}
+	if req.Kind == "wish" {
+		s.settleRequestPhotos(req)
+	}
 	return result.JsonOk(requestResponse{Request: req})
+}
+
+// settleRequestPhotos moves the photos of a request the owner has decided on: those of a
+// catalog request (applied) to pending/processed/, the pictures of a wish request (applied
+// or rejected, media-shelf ADR-0020) to wishlist/processed/. It returns the names moved.
+func (s *server) settleRequestPhotos(req *requests.Request) []string {
+	settle := map[string]func(string) (bool, error){"catalog": s.ph.SettlePending, "wish": s.ph.SettleWish}[req.Kind]
+	moved := []string{}
+	if settle == nil {
+		return moved
+	}
+	for _, p := range req.Photos {
+		if ok, err := settle(p); err != nil {
+			log.Errorf("photos: %v", err)
+		} else if ok {
+			moved = append(moved, p)
+		}
+	}
+	return moved
 }
 
 func (s *server) requestAbandon(_ http.ResponseWriter, r *http.Request, _ *router.Context) result.Result {

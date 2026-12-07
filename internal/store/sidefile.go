@@ -81,6 +81,17 @@ func (s *Store) side(sch *schema.Schema, kind sideKind) sideFile {
 
 func today() string { return time.Now().Format("2006-01-02") }
 
+// DataIDs maps the id of every row of every data file to its media type.
+func (s *Store) DataIDs() (map[string]string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	sch, err := s.Schema()
+	if err != nil {
+		return nil, err
+	}
+	return s.dataIDs(sch)
+}
+
 // dataIDs maps the id of every row of every data file to its media type.
 func (s *Store) dataIDs(sch *schema.Schema) (map[string]string, error) {
 	ids := map[string]string{}

@@ -1,8 +1,9 @@
-<!-- The form that asks a configured reviewer for a catalog or a review, in the drawer
-     (proposals.js, requestForm). The notifier choice only shows with several notifiers; the
-     photos, all chosen at first, only when there are some: a click on one leaves it out or
-     takes it back, ⤢ shows it full screen. Photos chosen before (fixedPhotos) are only
-     shown, without the choice bar. -->
+<!-- The form that asks a configured reviewer for a catalog, a review or a wish, in the
+     drawer (proposals.js, requestForm). The notifier choice only shows with several
+     notifiers; the photos, all chosen at first, only when there are some: a click on one
+     leaves it out or takes it back, ⤢ shows it full screen. Photos chosen before
+     (fixedPhotos) are only shown, without the choice bar. The upload row only shows when the
+     form uploads pictures (a wish request). -->
 
 <div data-slot="general"></div>
 <div class="form">
@@ -15,6 +16,8 @@
   </div>
   <label class="k">Note</label>
   <div><textarea placeholder="Instructions for the reviewer (optional): which shelf they are from, what you have already checked…" data-slot="note"></textarea></div>
+  <label class="k" data-slot="upload-label">Pictures</label>
+  <div data-slot="upload-row"><span data-slot="upload"></span><div class="help">A shop's page, a photo taken in a shop… Drop them here too.</div></div>
   <label class="k" data-slot="photos-label">Photos</label>
   <div class="picker" data-slot="photos-row">
     <div class="opsbar" data-slot="photos-choice"><span class="sub" data-slot="photos-count"></span><button type="button" class="link" data-slot="photos-all">All</button><button type="button" class="link" data-slot="photos-none">None</button></div>

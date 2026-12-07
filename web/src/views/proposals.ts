@@ -4,7 +4,7 @@
 // (ADR-0012); what decides what is shown is in core/proposals.ts.
 
 import { closeDrawer, openDrawer } from '../components/drawer.js';
-import { openLightbox, photoStrip } from '../components/photos.js';
+import { dropTarget, openLightbox, photoStrip, uploadButton, uploadPhotos } from '../components/photos.js';
 import { loadReport } from '../components/status.js';
 import { api, loadAll, loadRequests, postJSON } from '../core/api.js';
 import type { AppliedResponse, Check, Operation, Request, RequestCheck, RequestKind, ErrorResponse } from '../core/api-types.js';
@@ -21,9 +21,11 @@ import { state } from '../core/state.js';
 import { Fragment, render } from '../core/template.js';
 import { parseRoute, route } from '../core/urls.js';
 
-// requestForm asks a configured reviewer for a catalog or review (only offered when at least
-// one notifier is configured). Every photo offered is sent unless the owner leaves it out;
-// with fixedPhotos they were chosen before (on the Photos page) and are only shown.
+// requestForm asks a configured reviewer for a catalog, a review or a wish (only offered when
+// at least one notifier is configured). Every photo offered is sent unless the owner leaves it
+// out; with fixedPhotos they were chosen before (on the Photos page) and are only shown. With
+// upload, pictures can be uploaded to that folder from the form and are offered too (a wish
+// request's pictures, media-shelf ADR-0020); notePlaceholder replaces the note's hint.
 export interface RequestFormOptions {
   kind: RequestKind;
   photos?: string[];
@@ -32,12 +34,17 @@ export interface RequestFormOptions {
   note?: string;
   retryOf?: string;
   fixedPhotos?: boolean;
+  upload?: string;
+  notePlaceholder?: string;
 }
 
-export function requestForm({ kind, photos = [], entries = [], title, note: initialNote = '', retryOf = '', fixedPhotos = false }: RequestFormOptions): void {
+export function requestForm({
+  kind, photos: offered = [], entries = [], title, note: initialNote = '', retryOf = '', fixedPhotos = false, upload = '', notePlaceholder = '',
+}: RequestFormOptions): void {
   if (!canNotify() || !state.requests) return;
   const names = state.requests.notifiers;
   let notifier = names[0] ?? '';
+  const photos = [...offered];
   let chosen = [...photos];
   const sendBtn = el('button', { class: 'primary', onclick: () => send() }, names.length > 1 ? 'Notify' : `Notify ${names[0]}`);
   openDrawer(title, [], [sendBtn, el('button', { onclick: () => closeDrawer() }, 'Cancel')]);
@@ -46,18 +53,34 @@ export function requestForm({ kind, photos = [], entries = [], title, note: init
   const note = form.slot<HTMLTextAreaElement>('note');
   for (const n of names) form.add('notifier', 'option', (o) => o.attr('option', 'value', n).text('option', n));
   const choose = (next: string[]) => { chosen = next; drawPhotos(); };
+  const photosLabel = form.slot('photos-label');
+  const photosRow = form.slot('photos-row');
+  if (notePlaceholder) note.placeholder = notePlaceholder;
   form.on('notifier', 'change', (e) => { notifier = valueOf(e); })
     .prop('note', 'value', initialNote)
+    .on('note', 'input', () => drawPhotos())
     .on('photos-all', 'click', () => choose([...photos]))
     .on('photos-none', 'click', () => choose([]))
     .show('notifier-label', names.length > 1).show('notifier-row', names.length > 1)
-    .show('photos-choice', !fixedPhotos)
-    .show('photos-label', photos.length > 0).show('photos-row', photos.length > 0);
-  state.drawerGuard = () => note.value.trim() !== initialNote.trim() || chosen.length !== photos.length;
+    .show('photos-choice', !fixedPhotos);
+  if (upload && state.photos?.configured) {
+    const add = async (files: FileList) => {
+      const saved = await uploadPhotos(files, { folder: upload });
+      if (!saved.length) return;
+      photos.push(...saved.map((p) => p.name));
+      choose([...chosen, ...saved.map((p) => p.name)]);
+    };
+    form.replace('upload', uploadButton('Upload pictures…', add));
+    dropTarget(form.slot('upload-row'), add);
+  } else {
+    form.show('upload-label', false).show('upload-row', false);
+  }
+  state.drawerGuard = () => note.value.trim() !== initialNote.trim() || chosen.length !== offered.length;
 
   function drawPhotos(): void {
     form.text('what', requestSummary(kind, chosen, entries));
-    sendBtn.disabled = !canSendRequest(chosen, entries);
+    sendBtn.disabled = !canSendRequest(kind, chosen, entries, note.value);
+    photosLabel.hidden = photosRow.hidden = !photos.length;
     if (!photos.length) return;
     if (!fixedPhotos) form.text('photos-count', `${chosen.length} of ${photos.length} chosen`);
     form.clear('photos');
@@ -234,7 +257,8 @@ export function requestCard(r: Request, active: boolean): Node {
     }))
     .on('cancel', 'click', () => reject(r, ''))
     .on('abandon', 'click', () => abandon(r));
-  for (const e of r.entries || []) card.add('entries', 'entry', (a) => a.text('entry', e).href('entry', `/queue?status=all&q=${e}`));
+  const entryList = r.kind === 'wish' ? '/wishlist' : '/queue'; // a wish request names wishes
+  for (const e of r.entries || []) card.add('entries', 'entry', (a) => a.text('entry', e).href('entry', `${entryList}?status=all&q=${e}`));
   if (!live && ops.length) {
     const results = new Map((r.review?.results || []).map((x) => [x.index, x]));
     ops.forEach((op, i) => card.add('done', 'op', (row) => {

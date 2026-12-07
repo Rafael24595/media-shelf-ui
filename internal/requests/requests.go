@@ -221,7 +221,7 @@ func (b *Box) Create(kind string, photos, entries []string, note, createdBy, sch
 	if !b.Configured() {
 		return nil, errors.New("requests need a photo folder (photos_dir)")
 	}
-	if kind != "catalog" && kind != "review" && kind != "other" {
+	if kind != "catalog" && kind != "review" && kind != "wish" && kind != "other" {
 		return nil, fmt.Errorf("unknown kind %q", kind)
 	}
 	b.mu.Lock()

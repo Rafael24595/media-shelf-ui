@@ -75,6 +75,22 @@ describe('describeOperation', () => {
     assert.equal(d.fields, null);
     assert.equal(describeOperation({ op: 'update_row', media: 'movie', id: 'MOV-0404' }).title, '');
   });
+  it('describes a new wish with its type and the edition wanted', () => {
+    const d = describeOperation({ op: 'add_wish', fields: { media_type: 'movie', original_title: 'Dune: Part Two', formats: '4K UHD', edition: 'Steelbook', links: 'https://x.org/d' } });
+    assert.equal(d.verb, 'Add wish: ');
+    assert.equal(d.title, 'Dune: Part Two');
+    assert.equal(d.detail, ' · Movie · 4K UHD · Steelbook');
+    assert.deepEqual(d.fields?.map((f) => f.name), ['Type', 'Original title', 'Formats', 'Edition', 'Links']);
+    assert.equal(describeOperation({ op: 'add_wish' }).title, '(untitled)');
+  });
+  it('describes closing a wish as bought, with its title', () => {
+    resetState({ wishlist: { version: 'w', owned: {}, items: [{ id: 'WSH-0001', original_title: 'Dune: Part Two' }] } });
+    const d = describeOperation({ op: 'update_wish', id: 'WSH-0001', changes: { status: { from: 'wanted', to: 'acquired' }, acquired_id: { from: '', to: '${t1}' } } });
+    assert.equal(d.verb, 'Close as bought WSH-0001');
+    assert.equal(d.title, ' · Dune: Part Two');
+    assert.deepEqual(d.changes, [{ field: 'Status', from: 'wanted', to: 'acquired' }, { field: 'Bought as', from: '', to: '${t1}' }]);
+    assert.equal(describeOperation({ op: 'update_wish', id: 'WSH-0002', changes: { status: { from: 'wanted', to: 'discarded' } } }).verb, 'Discard WSH-0002');
+  });
   it('describes a new entry with its reason, description and question', () => {
     const d = describeOperation({ op: 'add_entry', fields: { reason: 'ambiguous', description: 'd', question: 'q', candidates: 'a|b' } });
     assert.equal(d.verb, 'New review entry: ');
@@ -157,9 +173,12 @@ describe('choosing the photos of a request', () => {
     assert.deepEqual(toggled(offered, [], 'c.jpg'), ['c.jpg']);
   });
   it('needs photos or review entries to send', () => {
-    assert.ok(canSendRequest(['a.jpg'], []));
-    assert.ok(canSendRequest([], ['REV-0001']));
-    assert.ok(!canSendRequest([], []));
+    assert.ok(canSendRequest('catalog', ['a.jpg'], []));
+    assert.ok(canSendRequest('review', [], ['REV-0001']));
+    assert.ok(!canSendRequest('review', [], []));
+    assert.ok(!canSendRequest('catalog', [], [], 'a note alone'));
+    assert.ok(canSendRequest('wish', [], [], 'the 4K steelbook of Dune'), 'a wish request can be only a note');
+    assert.ok(!canSendRequest('wish', [], [], '  '));
   });
 });
 

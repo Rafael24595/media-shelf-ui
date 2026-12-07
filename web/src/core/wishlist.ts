@@ -47,7 +47,7 @@ export function wishlistQuery(v: WishView): string {
 }
 
 // filterWishes gives the wishes that pass the filters, by priority, then the most recently
-// noted first. The search looks in the title, creator, edition and notes.
+// noted first. The search looks in the id, title, creator, edition and notes.
 export function filterWishes(wishes: Item[], v: WishView): Item[] {
   const q = fold(v.q.trim());
   return wishes
@@ -55,7 +55,7 @@ export function filterWishes(wishes: Item[], v: WishView): Item[] {
       (!v.status || w.status === v.status) &&
       (!v.media || w.media_type === v.media) &&
       (!v.priority || w.priority === v.priority) &&
-      (!q || fold([w.original_title, w.creator, w.edition, w.notes].join(' ')).includes(q)))
+      (!q || fold([w.id, w.original_title, w.creator, w.edition, w.notes].join(' ')).includes(q)))
     .sort((a, b) =>
       (PRIORITY_ORDER[a.priority ?? ''] ?? 9) - (PRIORITY_ORDER[b.priority ?? ''] ?? 9) ||
       (b.created ?? '').localeCompare(a.created ?? '') ||

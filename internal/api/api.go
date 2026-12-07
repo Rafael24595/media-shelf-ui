@@ -216,6 +216,7 @@ func ifMatch(r *http.Request) string {
 const UploadHeader = "X-Media-Shelf"
 
 var entryID = regexp.MustCompile(`^REV-\d{4}$`)
+var wishID = regexp.MustCompile(`^WSH-\d{4}$`)
 
 // requireHeader rejects requests without the X-Media-Shelf header, which a page from another
 // site cannot add without a CORS preflight this server never grants.

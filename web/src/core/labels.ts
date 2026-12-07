@@ -58,6 +58,6 @@ export const UNSAVED = 'This item has unsaved changes. Discard them?';
 
 export const REQ_STATUS: Record<string, string> = { pending: 'Pending', in_progress: 'In progress', proposed: 'Proposal ready', applied: 'Applied', rejected: 'Rejected', failed: 'Failed' };
 
-export const REQ_KIND: Record<string, string> = { catalog: 'Cataloging', review: 'Review', other: 'Other' };
+export const REQ_KIND: Record<string, string> = { catalog: 'Cataloging', review: 'Review', wish: 'Wish', other: 'Other' };
 
 export const OP_STATUS: Record<string, string> = { ok: '', conflict: 'Conflict', invalid: 'Invalid', applied: 'Applied', skipped: 'Skipped', not_selected: 'Not selected' };

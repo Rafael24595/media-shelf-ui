@@ -17,6 +17,8 @@ const SECTIONS: [folder: string, title: string, help: string, open: boolean][] =
   ['review', 'Review', 'Photos that answer entries of the queue. Assign and upload them from the review queue.', true],
   ['pending/processed', 'Cataloged', '', false],
   ['review/processed', 'Review closed', '', false],
+  ['wishlist', 'Wishlist', 'Pictures of wanted titles, sent with wish requests from the wishlist. They are never cataloged.', false],
+  ['wishlist/processed', 'Wishlist done', '', false],
 ];
 
 // ChoiceBar is the bar to choose the photos of the catalog request.

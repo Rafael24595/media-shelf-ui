@@ -1,6 +1,7 @@
 // Wishlist (/wishlist, ADR-0022): the wishes with their links and the items already owned,
 // adding and editing them, buying one (the item form, filled in from the wish, which closes
-// it on save) and discarding one. The markup is in wishlist.html and wishlist-entry.html
+// it on save) and discarding one; with a reviewer, asking it for a wish or to complete one
+// (ADR-0023). The markup is in wishlist.html and wishlist-entry.html
 // (ADR-0012); filters, order, drafts and duplicates are in core/wishlist.ts.
 
 import { closeDrawer, hideDrawer, openDrawer } from '../components/drawer.js';
@@ -11,7 +12,7 @@ import { ApiError, api, loadWishlist } from '../core/api.js';
 import type { AcquireResponse, Fields, Item, ItemResponse } from '../core/api-types.js';
 import { $, el, list, toast, valueOf, year } from '../core/dom.js';
 import { label, MEDIA_LABELS, MEDIA_SINGULAR } from '../core/labels.js';
-import { findItem, mediaKeys, schema, wishlistFile } from '../core/model.js';
+import { canNotify, findItem, mediaKeys, schema, wishlistFile } from '../core/model.js';
 import { state } from '../core/state.js';
 import { render, type Fragment } from '../core/template.js';
 import { currentURL, itemHref, navigate, route, setURL } from '../core/urls.js';
@@ -21,6 +22,7 @@ import {
 } from '../core/wishlist.js';
 import { openItem } from './item.js';
 import { renderNav } from './nav.js';
+import { requestForm } from './proposals.js';
 
 // options fills a select from [value, text] pairs, choosing selected
 function options(fragment: Fragment, select: string, pairs: [value: string, text: string][], selected: string): void {
@@ -36,8 +38,15 @@ export function renderWishlist(): void {
   const view = parseWishlist(new URLSearchParams(location.search));
   const page = render('views/wishlist').mount($('#view'));
 
+  const reviewers = state.requests?.notifiers ?? [];
   page.prop('search', 'value', view.q).on('search', 'input', (e) => { view.q = valueOf(e); draw(); })
-    .on('new', 'click', () => openInDrawer('new'));
+    .on('new', 'click', () => openInDrawer('new'))
+    .text('ask', reviewers.length === 1 ? `Ask ${reviewers[0]}` : 'Ask a reviewer')
+    .on('ask', 'click', () => requestForm({
+      kind: 'wish', title: 'Ask for a wish', upload: 'wishlist',
+      notePlaceholder: 'What you want, in any words, with the links you have: "the 4K steelbook of Dune Part Two, https://…"',
+    }))
+    .show('ask', canNotify());
   options(page, 'status', Object.entries(WISH_STATUS_LABELS), view.status);
   options(page, 'media', mediaKeys().map((k): [string, string] => [k, MEDIA_LABELS[k] || k]), view.media);
   options(page, 'priority', Object.entries(PRIORITY_LABELS), view.priority);
@@ -80,7 +89,12 @@ export function renderWishlist(): void {
           if (confirm(`Close ${w.id} as acquired with ${id}?`)) patchWish(w, { status: 'acquired', acquired_id: id }, `${w.id} closed with ${id}`);
         }));
     }
-    card.on('bought', 'click', () => buy(w))
+    card.on('complete', 'click', () => requestForm({
+      kind: 'wish', entries: [w.id], title: `Ask to complete ${w.id}`, upload: 'wishlist',
+      notePlaceholder: 'What to fill in or check: "find the year and the director", "the link is the 4K one"…',
+    }))
+      .show('complete', canNotify())
+      .on('bought', 'click', () => buy(w))
       .on('discard', 'click', () => {
         if (confirm(`Discard ${w.id} (${w.original_title})? It is kept as discarded.`)) patchWish(w, { status: 'discarded' }, `${w.id} discarded`);
       })
