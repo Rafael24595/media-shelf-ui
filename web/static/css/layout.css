@@ -45,5 +45,7 @@ a.kpi:hover { background: var(--accent-soft); }
 .permedia { display: inline-flex; gap: 8px; margin-left: 8px; font-size: 12px; }
 .permedia a { color: var(--muted); }
 .permedia a:hover { color: var(--accent); }
-.section { margin-top: 24px; }
+/* titles of the summary's blocks: collections, then what spans all of them */
+.section-title { margin: 36px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line); font-size: 15px; font-weight: 600; color: var(--muted); }
+.kpis + .section-title { margin-top: 20px; }
 .rows .mono { text-align: right; word-break: break-all; }
