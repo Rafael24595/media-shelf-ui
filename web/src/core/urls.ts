@@ -6,6 +6,8 @@
 //   /movies?formats=DVD&page=3     a collection with its filters, order, page and page size
 //   /movies/MOV-0012?…             the same list with an item open in the drawer
 //   /queue?status=all&reason=…     the review queue
+//   /wishlist?status=all&…         the wishlist (ADR-0022)
+//   /wishlist/WSH-0003, …/new      the same list with a wish open in the drawer
 //   /validate                      validation report
 //   /photos                        photos: pending ones (with upload) and the rest (ADR-0007)
 //   /proposals                     review requests and proposals to approve (ADR-0008)
@@ -18,7 +20,8 @@ import { state } from './state.js';
 // Route is what an address shows (parseRoute): key identifies the main view.
 export type Route =
   | { kind: 'home' | 'queue' | 'validate' | 'photos' | 'proposals' | 'notfound'; key: string }
-  | { kind: 'collection'; media: string; id: string | null; key: string };
+  | { kind: 'collection'; media: string; id: string | null; key: string }
+  | { kind: 'wishlist'; id: string | null; key: string }; // id 'new' for a new wish
 
 // slugOf is a media type's part of the address: its file name without .csv, with hyphens.
 export const slugOf = (m: string): string => (schema().media_types[m]?.file ?? m).replace(/\.csv$/, '').replace(/_/g, '-');
@@ -40,6 +43,7 @@ export function parseRoute(pathname: string, search: string): Route {
   if (parts.length === 1 && parts[0] === 'validate') return { kind: 'validate', key: '/validate' };
   if (parts.length === 1 && parts[0] === 'photos') return { kind: 'photos', key: '/photos' };
   if (parts.length === 1 && parts[0] === 'proposals') return { kind: 'proposals', key: '/proposals' };
+  if (parts[0] === 'wishlist' && parts.length <= 2) return { kind: 'wishlist', id: parts[1] || null, key: '/wishlist' + search };
   const media = parts[0] === undefined ? undefined : mediaOfSlug(parts[0]);
   if (media && parts.length <= 2) {
     return { kind: 'collection', media, id: parts[1] || null, key: `/${parts[0]}${search}` };

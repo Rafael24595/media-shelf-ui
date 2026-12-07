@@ -111,6 +111,10 @@ func New(st *store.Store, ph *photos.Library, static fs.FS, info Info, opts Opti
 		RouteDocument(http.MethodGet, s.queue, "/api/queue", docQueue).
 		RouteDocument(http.MethodPost, s.createQueue, "/api/queue", docCreateQueue).
 		RouteDocument(http.MethodPatch, s.updateQueue, "/api/queue/{%s}", docUpdateQueue).
+		RouteDocument(http.MethodGet, s.wishlist, "/api/wishlist", docWishlist).
+		RouteDocument(http.MethodPost, s.createWish, "/api/wishlist", docCreateWish).
+		RouteDocument(http.MethodPatch, s.updateWish, "/api/wishlist/{%s}", docUpdateWish).
+		RouteDocument(http.MethodPost, s.acquireWish, "/api/wishlist/{%s}/acquire", docAcquireWish).
 		RouteDocument(http.MethodGet, s.photoList, "/api/photos", docPhotoList).
 		RouteDocument(http.MethodGet, s.photo, "/api/photos/{%s}", docPhoto).
 		RouteDocument(http.MethodGet, s.photoThumb, "/api/photos/{%s}/thumb", docPhotoThumb).

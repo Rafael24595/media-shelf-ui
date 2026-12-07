@@ -37,6 +37,28 @@ type itemResponse struct {
 	Version string     `json:"version" description:"new file version, also in the ETag header"`
 }
 
+// wishlistResponse is the wishlist and the wanted wishes that are already owned.
+type wishlistResponse struct {
+	File    string              `json:"file"`
+	Version string              `json:"version" description:"file version, also in the ETag header"`
+	Items   []store.Item        `json:"items"`
+	Owned   map[string][]string `json:"owned" description:"wanted wish id -> ids of the items with the same media type and title"`
+}
+
+// acquireBody is the item bought from a wish.
+type acquireBody struct {
+	Fields      map[string]string `json:"fields" description:"the new item: column -> value, without id"`
+	ItemVersion string            `json:"item_version" description:"version of the data file of the wish's media type, read last"`
+}
+
+// acquireResponse is the item created and the wish closed.
+type acquireResponse struct {
+	Item        store.Item `json:"item"`
+	ItemVersion string     `json:"item_version" description:"new version of the item's data file"`
+	Wish        store.Item `json:"wish"`
+	WishVersion string     `json:"wish_version" description:"new version of the wishlist, also in the ETag header"`
+}
+
 // queueItemResponse answers a change to a review-queue entry.
 type queueItemResponse struct {
 	Item    store.Item `json:"item"`

@@ -18,13 +18,15 @@ import { currentURL, slugOf } from '../core/urls.js';
 
 // openItem shows the form of an item, or an empty one when id is null. Options for new
 // items: title (extra text for the title), prefill (initial values), onCreated(item) (awaited
-// after the row is created, e.g. to link it to a review entry) and again (adds a "create and
-// add another" button, for box sets).
+// after the row is created, e.g. to link it to a review entry), again (adds a "create and
+// add another" button, for box sets) and create (sends the new row instead of the usual
+// POST, given the fields and the file version, e.g. buying a wish: ADR-0022).
 export interface ItemOptions {
   title?: string;
   prefill?: Fields;
   onCreated?: (item: Item) => Promise<void> | void;
   again?: boolean;
+  create?: (fields: Fields, version: string) => Promise<ItemResponse>;
 }
 
 export function openItem(media: string, id: string | null, opts: ItemOptions = {}): void {
@@ -83,7 +85,9 @@ export function openItem(media: string, id: string | null, opts: ItemOptions = {
     try {
       const res = original
         ? await api<ItemResponse>('PATCH', `/api/items/${media}/${original.id}`, { fields }, data.version)
-        : await api<ItemResponse>('POST', `/api/items/${media}`, { fields }, data.version);
+        : opts.create
+          ? await opts.create(fields, data.version)
+          : await api<ItemResponse>('POST', `/api/items/${media}`, { fields }, data.version);
       data.version = res.version;
       if (original) Object.assign(original, res.item);
       else data.items.push(res.item);

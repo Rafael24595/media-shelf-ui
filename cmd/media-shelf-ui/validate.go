@@ -40,9 +40,12 @@ func runValidate(args []string) int {
 
 func printReport(rep *validate.Report) {
 	for _, f := range rep.Files {
-		if f.IsQueue {
+		switch {
+		case f.IsQueue:
 			fmt.Printf("%s: %d entr(ies), %d open\n", f.File, f.Rows, f.Open)
-		} else {
+		case f.IsWishlist:
+			fmt.Printf("%s: %d wish(es), %d wanted\n", f.File, f.Rows, f.Wanted)
+		default:
 			fmt.Printf("%s: %d row(s)\n", f.File, f.Rows)
 		}
 	}

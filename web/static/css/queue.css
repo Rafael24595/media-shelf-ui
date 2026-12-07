@@ -16,3 +16,8 @@
 .ucard .photos { margin-top: 0; }
 .ucard .thumb { width: 100%; height: 150px; }
 .ucard select { width: 100%; }
+
+/* wishlist cards (ADR-0022), drawn like the queue's */
+.wish-title { margin: 2px 0 4px; font-size: 15px; }
+.qcard .notice.warn { margin: 8px 0 0; }
+.qcard .owned { margin-left: 6px; }

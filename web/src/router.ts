@@ -13,6 +13,7 @@ import { renderPhotos } from './views/photos.js';
 import { renderProposals } from './views/proposals.js';
 import { renderQueue } from './views/queue.js';
 import { renderValidate } from './views/validate.js';
+import { openWish, renderWishlist } from './views/wishlist.js';
 
 export function renderRoute(): void {
   const r = parseRoute(location.pathname, location.search);
@@ -32,6 +33,9 @@ export function renderRoute(): void {
     } else if (r.kind === 'queue') {
       renderNav('queue');
       renderQueue();
+    } else if (r.kind === 'wishlist') {
+      renderNav('wishlist');
+      renderWishlist();
     } else if (r.kind === 'validate') {
       renderNav('');
       renderValidate();
@@ -52,8 +56,12 @@ export function renderRoute(): void {
     view.focus({ preventScroll: true });
     if (keepScroll !== null) window.scrollTo(0, keepScroll);
   }
-  // the drawer follows the item in the URL
-  const want = r.kind === 'collection' && r.id ? { media: r.media, id: r.id } : null;
-  if (want && `${want.media}/${want.id}` !== state.drawerItem) openItem(want.media, want.id);
-  else if (!want && !$('#drawer').hidden) hideDrawer();
+  // the drawer follows the item or wish in the URL
+  if (r.kind === 'collection' && r.id) {
+    if (`${r.media}/${r.id}` !== state.drawerItem) openItem(r.media, r.id);
+  } else if (r.kind === 'wishlist' && r.id) {
+    if (`wishlist/${r.id}` !== state.drawerItem) openWish(r.id);
+  } else if (!$('#drawer').hidden) {
+    hideDrawer();
+  }
 }

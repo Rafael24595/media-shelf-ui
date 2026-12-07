@@ -52,6 +52,9 @@ type FileSummary struct {
 	Open     int    `json:"open,omitempty"` // review queue only
 	IsQueue  bool   `json:"is_queue,omitempty"`
 	Reviewed int    `json:"reviewed,omitempty"`
+	// Wanted counts the wanted wishes of the wishlist (media-shelf ADR-0019).
+	Wanted     int  `json:"wanted,omitempty"`
+	IsWishlist bool `json:"is_wishlist,omitempty"`
 }
 
 // Report is the result of validating a data directory.
@@ -493,12 +496,14 @@ func Dir(s *schema.Schema, dataDir string) *Report {
 		if e.IsDir() || !strings.HasSuffix(e.Name(), ".csv") {
 			continue
 		}
-		if _, ok := s.MediaTypeByFile(e.Name()); !ok && e.Name() != s.ReviewQueue.File {
+		if _, ok := s.MediaTypeByFile(e.Name()); !ok && e.Name() != s.ReviewQueue.File && e.Name() != s.Wishlist.File {
 			rep.add([]Issue{fileIssue(e.Name(), 0, "unexpected CSV in data/ (not part of the schema)")})
 		}
 	}
 
-	seen := map[string]string{} // id -> "file:line"
+	seen := map[string]string{}    // id -> "file:line"
+	mediaOf := map[string]string{} // id -> media type
+	owned := map[string][]string{} // TitleKey -> ids
 	for _, media := range s.MediaTypeKeys() {
 		mt := s.MediaTypes[media]
 		path := filepath.Join(dataDir, mt.File)
@@ -525,6 +530,9 @@ func Dir(s *schema.Schema, dataDir string) *Report {
 						Message: fmt.Sprintf("id: %s already used at %s", r["id"], where)}})
 				} else {
 					seen[r["id"]] = fmt.Sprintf("%s:%d", mt.File, rec.Line)
+					mediaOf[r["id"]] = media
+					key := TitleKey(media, r["original_title"])
+					owned[key] = append(owned[key], r["id"])
 				}
 				if n <= prev {
 					rep.add([]Issue{{Severity: Warning, File: mt.File, Line: rec.Line, ID: r["id"], Field: "id",
@@ -579,5 +587,50 @@ func Dir(s *schema.Schema, dataDir string) *Report {
 		}
 		rep.Files = append(rep.Files, sum)
 	}
+	checkWishlist(s, dataDir, mediaOf, owned, rep)
 	return rep
+}
+
+// checkWishlist checks wishlist.csv: each entry, its ids, and the duplicates of wanted
+// wishes with owned items and with each other (warnings).
+func checkWishlist(s *schema.Schema, dataDir string, mediaOf map[string]string, owned map[string][]string, rep *Report) {
+	w := s.Wishlist
+	f := checkFileBasics(filepath.Join(dataDir, w.File), s.WishlistHeader(), rep)
+	if f == nil {
+		return
+	}
+	sum := FileSummary{File: w.File, IsWishlist: true}
+	var wishes []map[string]string
+	lines := map[string]int{}
+	prev := 0
+	for _, rec := range f.Records {
+		if len(rec.Fields) != len(f.Header) {
+			rep.add([]Issue{fileIssue(w.File, rec.Line, fmt.Sprintf("expected %d fields, found %d", len(f.Header), len(rec.Fields)))})
+			continue
+		}
+		sum.Rows++
+		r := ToMap(f.Header, rec.Fields)
+		rep.add(CheckWish(s, r, mediaOf, w.File, rec.Line))
+		if r["status"] == "wanted" {
+			sum.Wanted++
+		}
+		if n, ok := idNumber(r["id"], w.IDPrefix); ok && n > 0 {
+			if l, dup := lines[r["id"]]; dup {
+				rep.add([]Issue{{Severity: Error, File: w.File, Line: rec.Line, ID: r["id"], Field: "id",
+					Message: fmt.Sprintf("id: %s already used on line %d", r["id"], l)}})
+				continue
+			}
+			lines[r["id"]] = rec.Line
+			if n <= prev {
+				rep.add([]Issue{{Severity: Warning, File: w.File, Line: rec.Line, ID: r["id"], Field: "id",
+					Message: fmt.Sprintf("id: %s is not greater than the previous id", r["id"])}})
+			}
+			if n > prev {
+				prev = n
+			}
+		}
+		wishes = append(wishes, r)
+	}
+	rep.add(wishDuplicates(wishes, lines, owned, w.File))
+	rep.Files = append(rep.Files, sum)
 }

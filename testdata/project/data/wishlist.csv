@@ -1,0 +1,5 @@
+id,status,priority,media_type,original_title,creator,release_date,formats,platform,edition,links,notes,created,closed,acquired_id
+WSH-0001,wanted,high,movie,Dune: Part Two,Denis Villeneuve,2024,4K UHD|Blu-ray,,Steelbook,https://www.example.com/dune-part-two|https://shop.example.org/p/123,,2026-12-01,,
+WSH-0002,wanted,normal,video_game,Elden Ring,FromSoftware,2022,Physical,PS5,,,,2026-12-02,,
+WSH-0003,acquired,normal,movie,Forrest Gump,Robert Zemeckis,1994,,,,,,2026-11-20,2026-12-03,MOV-0003
+WSH-0004,discarded,low,book,Dune,Frank Herbert,1965,,,,,Read it at the library,2026-11-21,2026-12-04,

@@ -1,5 +1,5 @@
-<!-- Summary: totals per collection, review queue, missing pieces, genres, photos and
-     proposals. Filled by home.js; every figure links to its filtered view. -->
+<!-- Summary: totals per collection, review queue, wishlist, missing pieces, genres, photos
+     and proposals. Filled by home.js; every figure links to its filtered view. -->
 
 <h1>Collection summary</h1>
 
@@ -44,6 +44,17 @@
     <div class="sub">open entries</div>
     <div class="rows" style="margin-top:12px" data-slot="reasons">
       <template data-slot="reason">
+        <a class="rowlink" data-slot="label"></a><span class="n" data-slot="count"></span>
+      </template>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3><a href="/wishlist">Wishlist</a></h3>
+    <a class="big" href="/wishlist" data-slot="wishlist-count"></a>
+    <div class="sub">titles wanted</div>
+    <div class="rows" style="margin-top:12px" data-slot="priorities">
+      <template data-slot="priority">
         <a class="rowlink" data-slot="label"></a><span class="n" data-slot="count"></span>
       </template>
     </div>

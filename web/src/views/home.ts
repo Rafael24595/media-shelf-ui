@@ -1,6 +1,6 @@
-// Summary: totals per collection, queue reasons, missing pieces and genres; every figure
-// links to its filtered view. The markup is in home.html (ADR-0012), the figures come from
-// core/summary.ts.
+// Summary: totals per collection, queue reasons, wishlist, missing pieces and genres; every
+// figure links to its filtered view. The markup is in home.html (ADR-0012), the figures come
+// from core/summary.ts and core/wishlist.ts.
 
 import { $, pct } from '../core/dom.js';
 import { CONSUMED_LABEL, MEDIA_LABELS, MISSING_LABELS, REASON_LABELS } from '../core/labels.js';
@@ -8,6 +8,7 @@ import { parseView, viewQuery, type ListView } from '../core/listview.js';
 import { summary, type CollectionSummary, type CrossCount } from '../core/summary.js';
 import { render, type Fragment } from '../core/template.js';
 import { slugOf } from '../core/urls.js';
+import { PRIORITY_LABELS, wishSummary } from '../core/wishlist.js';
 
 // Every figure links to its view with only that filter (ADR-0005 URLs), discarding the
 // filters used before in that collection.
@@ -25,6 +26,13 @@ export function renderHome(): void {
   for (const { reason, count } of s.queue.reasons) {
     page.add('reasons', 'reason', (row) => row.text('label', REASON_LABELS[reason] || reason)
       .href('label', `/queue?reason=${encodeURIComponent(reason)}`).text('count', count));
+  }
+
+  const wishes = wishSummary();
+  page.text('wishlist-count', wishes.wanted);
+  for (const { priority, count } of wishes.byPriority) {
+    page.add('priorities', 'priority', (row) => row.text('label', `${PRIORITY_LABELS[priority] || priority} priority`)
+      .href('label', `/wishlist?priority=${encodeURIComponent(priority)}`).text('count', count));
   }
 
   page.show('missing', s.missing.length > 0).show('missing-empty', s.missing.length === 0);

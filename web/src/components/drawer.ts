@@ -32,9 +32,9 @@ export function closeDrawer({ force = false }: { force?: boolean } = {}): void {
   if (!force && !confirmLeave()) return;
   state.drawerGuard = null;
   const r = parseRoute(location.pathname, location.search);
-  if (r.kind === 'collection' && r.id) {
+  if ((r.kind === 'collection' || r.kind === 'wishlist') && r.id) {
     if (history.state?.drawer) { history.back(); return; } // popstate -> route()
-    history.replaceState(null, '', `/${slugOf(r.media)}${location.search}`);
+    history.replaceState(null, '', `/${r.kind === 'collection' ? slugOf(r.media) : 'wishlist'}${location.search}`);
   }
   hideDrawer();
   route(); // renders again only if the data changed (state.stale)

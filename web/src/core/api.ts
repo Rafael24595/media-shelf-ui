@@ -1,8 +1,8 @@
 // HTTP access to the server (/api/...) and the loaders that fill state from it.
 
-import type { Collection, ErrorResponse, PhotoList, RequestList, Schema, ThumbList } from './api-types.js';
+import type { Collection, ErrorResponse, PhotoList, RequestList, Schema, ThumbList, WishlistResponse } from './api-types.js';
 import { mediaKeys } from './model.js';
-import { state, type Loaded, type Photos, type Requests } from './state.js';
+import { state, type Loaded, type Photos, type Requests, type Wishlist } from './state.js';
 
 // ApiError is a request the server answered with an error: its status and what it said.
 export class ApiError extends Error {
@@ -52,6 +52,11 @@ export async function loadQueue(): Promise<Loaded> {
   return (state.queue = { version: c.version, items: c.items });
 }
 
+export async function loadWishlist(): Promise<Wishlist> {
+  const c = await api<WishlistResponse>('GET', '/api/wishlist');
+  return (state.wishlist = { version: c.version, items: c.items, owned: c.owned || {} });
+}
+
 export async function loadPhotos(): Promise<Photos> {
   try {
     const c = await api<PhotoList>('GET', '/api/photos');
@@ -63,7 +68,7 @@ export async function loadPhotos(): Promise<Photos> {
 }
 
 export async function loadAll(): Promise<void> {
-  await Promise.all([...mediaKeys().map(loadMedia), loadQueue(), loadPhotos(), loadRequests()]);
+  await Promise.all([...mediaKeys().map(loadMedia), loadQueue(), loadWishlist(), loadPhotos(), loadRequests()]);
 }
 
 export async function loadRequests(): Promise<Requests> {

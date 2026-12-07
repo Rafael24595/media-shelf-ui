@@ -22,6 +22,8 @@ async function start(): Promise<void> {
       'views/collection',
       'views/queue',
       'views/queue-entry',
+      'views/wishlist',
+      'views/wishlist-entry',
       'views/proposals',
       'views/request-card',
       'views/operation',

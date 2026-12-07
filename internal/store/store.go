@@ -151,10 +151,6 @@ func (s *Store) mediaPath(sch *schema.Schema, media string) (string, error) {
 	return filepath.Join(s.DataDir, mt.File), nil
 }
 
-func (s *Store) queuePath(sch *schema.Schema) string {
-	return filepath.Join(s.DataDir, sch.ReviewQueue.File)
-}
-
 // load reads a file and checks its header.
 func load(path string, header []string) (*csvio.File, []Item, error) {
 	f, err := csvio.Read(path)
@@ -206,22 +202,6 @@ func (s *Store) List(media string) (*Collection, error) {
 		return nil, err
 	}
 	f, items, err := load(path, sch.Header(media))
-	if err != nil {
-		return nil, err
-	}
-	return &Collection{File: filepath.Base(path), Version: f.Version, Items: items}, nil
-}
-
-// Queue returns all review queue entries.
-func (s *Store) Queue() (*Collection, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	sch, err := s.Schema()
-	if err != nil {
-		return nil, err
-	}
-	path := s.queuePath(sch)
-	f, items, err := load(path, sch.QueueHeader())
 	if err != nil {
 		return nil, err
 	}
@@ -346,20 +326,44 @@ func (s *Store) Create(media, version string, fields map[string]string) (Item, s
 	if err := s.writable(sch); err != nil {
 		return nil, "", err
 	}
-	path, err := s.mediaPath(sch, media)
+	w, err := s.prepareCreate(sch, media, version, fields)
 	if err != nil {
 		return nil, "", err
+	}
+	v, err := w.save()
+	if err != nil {
+		return nil, "", err
+	}
+	return w.item, v, nil
+}
+
+// pendingWrite is a file's new content, checked and ready to be saved.
+type pendingWrite struct {
+	path   string
+	header []string
+	items  []Item
+	item   Item // the row created or changed
+}
+
+func (w *pendingWrite) save() (string, error) { return save(w.path, w.header, w.items) }
+
+// prepareCreate checks a new row of a media type and returns the file with it appended,
+// without writing it. The caller holds the lock.
+func (s *Store) prepareCreate(sch *schema.Schema, media, version string, fields map[string]string) (*pendingWrite, error) {
+	path, err := s.mediaPath(sch, media)
+	if err != nil {
+		return nil, err
 	}
 	header := sch.Header(media)
 	if err := checkFields(header, fields, "id"); err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	f, items, err := load(path, header)
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	if version != f.Version {
-		return nil, "", ErrConflict
+		return nil, ErrConflict
 	}
 	item := Item{}
 	for _, h := range header {
@@ -375,20 +379,15 @@ func (s *Store) Create(media, version string, fields map[string]string) (Item, s
 	key := fold(item["original_title"]) + "|" + yearOf(item["release_date"])
 	for _, it := range items {
 		if fold(it["original_title"])+"|"+yearOf(it["release_date"]) == key && item["original_title"] != "" {
-			return nil, "", &ValidationError{[]validate.Issue{{Severity: validate.Error, Field: "original_title",
+			return nil, &ValidationError{[]validate.Issue{{Severity: validate.Error, Field: "original_title",
 				Message: fmt.Sprintf("original_title: '%s' already exists as %s; add the new format to that row instead (one row per title)", it["original_title"], it["id"])}}}
 		}
 	}
 	item["id"] = nextID(items, sch.MediaTypes[media].IDPrefix)
 	if issues := errorsOnly(validate.CheckRow(sch, media, item, filepath.Base(path), len(items)+2)); len(issues) > 0 {
-		return nil, "", &ValidationError{issues}
+		return nil, &ValidationError{issues}
 	}
-	items = append(items, item)
-	v, err := save(path, header, items)
-	if err != nil {
-		return nil, "", err
-	}
-	return item, v, nil
+	return &pendingWrite{path: path, header: header, items: append(items, item), item: item}, nil
 }
 
 // SetReviewed sets reviewed=true/false on several rows at once.
@@ -440,132 +439,6 @@ func (s *Store) SetReviewed(media, version string, ids []string, value bool) (in
 		return 0, "", err
 	}
 	return n, v, nil
-}
-
-// allDataIDs collects the ids of every data file (for related_ids checks).
-func (s *Store) allDataIDs(sch *schema.Schema) (map[string]bool, error) {
-	ids := map[string]bool{}
-	for _, media := range sch.MediaTypeKeys() {
-		path, _ := s.mediaPath(sch, media)
-		_, items, err := load(path, sch.Header(media))
-		if err != nil {
-			return nil, err
-		}
-		for _, it := range items {
-			ids[it["id"]] = true
-		}
-	}
-	return ids, nil
-}
-
-// UpdateQueue changes some fields of a review queue entry. Closing an entry without a
-// resolved date fills in today's date.
-func (s *Store) UpdateQueue(id, version string, changes map[string]string) (Item, string, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	sch, err := s.Schema()
-	if err != nil {
-		return nil, "", err
-	}
-	if err := s.writable(sch); err != nil {
-		return nil, "", err
-	}
-	path := s.queuePath(sch)
-	header := sch.QueueHeader()
-	if err := checkFields(header, changes, "id", "created"); err != nil {
-		return nil, "", err
-	}
-	f, items, err := load(path, header)
-	if err != nil {
-		return nil, "", err
-	}
-	if version != f.Version {
-		return nil, "", ErrConflict
-	}
-	idx := -1
-	for i, it := range items {
-		if it["id"] == id {
-			idx = i
-		}
-	}
-	if idx < 0 {
-		return nil, "", ErrNotFound
-	}
-	updated := Item{}
-	for k, v := range items[idx] {
-		updated[k] = v
-	}
-	for k, v := range changes {
-		updated[k] = strings.TrimSpace(v)
-	}
-	if updated["status"] != "open" && updated["resolved"] == "" {
-		updated["resolved"] = time.Now().Format("2006-01-02")
-	}
-	if updated["status"] == "open" {
-		updated["resolved"] = ""
-	}
-	ids, err := s.allDataIDs(sch)
-	if err != nil {
-		return nil, "", err
-	}
-	if issues := errorsOnly(validate.CheckQueueEntry(sch, updated, ids, filepath.Base(path), idx+2)); len(issues) > 0 {
-		return nil, "", &ValidationError{issues}
-	}
-	items[idx] = updated
-	v, err := save(path, header, items)
-	if err != nil {
-		return nil, "", err
-	}
-	return updated, v, nil
-}
-
-// CreateQueue appends a new open review queue entry.
-func (s *Store) CreateQueue(version string, fields map[string]string) (Item, string, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	sch, err := s.Schema()
-	if err != nil {
-		return nil, "", err
-	}
-	if err := s.writable(sch); err != nil {
-		return nil, "", err
-	}
-	path := s.queuePath(sch)
-	header := sch.QueueHeader()
-	if err := checkFields(header, fields, "id"); err != nil {
-		return nil, "", err
-	}
-	f, items, err := load(path, header)
-	if err != nil {
-		return nil, "", err
-	}
-	if version != f.Version {
-		return nil, "", ErrConflict
-	}
-	item := Item{}
-	for _, h := range header {
-		item[h] = strings.TrimSpace(fields[h])
-	}
-	item["id"] = nextID(items, sch.ReviewQueue.IDPrefix)
-	if item["status"] == "" {
-		item["status"] = "open"
-	}
-	if item["created"] == "" {
-		item["created"] = time.Now().Format("2006-01-02")
-	}
-	ids, err := s.allDataIDs(sch)
-	if err != nil {
-		return nil, "", err
-	}
-	if issues := errorsOnly(validate.CheckQueueEntry(sch, item, ids, filepath.Base(path), len(items)+2)); len(issues) > 0 {
-		return nil, "", &ValidationError{issues}
-	}
-	items = append(items, item)
-	v, err := save(path, header, items)
-	if err != nil {
-		return nil, "", err
-	}
-	return item, v, nil
 }
 
 func yearOf(d string) string {

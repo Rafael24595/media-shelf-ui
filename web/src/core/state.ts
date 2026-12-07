@@ -17,6 +17,11 @@ export interface Loaded {
   items: Item[];
 }
 
+// Wishlist is GET /api/wishlist as the page keeps it.
+export interface Wishlist extends Loaded {
+  owned: Record<string, string[]>; // wanted wish id -> ids of the items it matches
+}
+
 // Photos is GET /api/photos as the page keeps it, with the photos also by name.
 export interface Photos {
   configured: boolean;
@@ -30,6 +35,7 @@ export interface State {
   schema: Schema | null;
   data: Record<string, Loaded>; // media -> its file, once loaded
   queue: Loaded | null;         // the review queue
+  wishlist: Wishlist | null;    // the wishlist (ADR-0022)
   report: Report | null;        // validation report (status badge, Validation)
   photos: Photos | null;
   requests: Requests | null;
@@ -51,6 +57,7 @@ export const state: State = {
   schema: null,
   data: {},
   queue: null,
+  wishlist: null,
   report: null,
   photos: null,
   requests: null,

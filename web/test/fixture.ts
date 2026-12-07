@@ -30,6 +30,15 @@ export function testSchema(): Schema {
       book: { label: 'Books', id_prefix: 'BOO', file: 'books.csv', extra_columns: [{ name: 'isbn', type: 'isbn' }], formats: ['Paperback', 'Hardcover'] },
     },
     review_queue: { file: 'review_queue.csv', id_prefix: 'REV', columns: [], statuses: ['open', 'resolved', 'discarded'], reasons: { needs_check: 'Check the data against the copy', ambiguous: 'Several candidates' } },
+    wishlist: {
+      file: 'wishlist.csv', id_prefix: 'WSH', statuses: ['wanted', 'acquired', 'discarded'], priorities: ['high', 'normal', 'low'],
+      columns: [
+        { name: 'creator', type: 'list' },
+        { name: 'formats', type: 'list', values: 'formats' },
+        { name: 'platform', type: 'list', values: 'platforms' },
+        { name: 'links', type: 'list', format: 'url' },
+      ],
+    },
     vocabularies: {
       platforms: ['PS2', 'Switch'],
       countries: ['ES', 'FR', 'GB', 'HK', 'JP', 'MX', 'US'],

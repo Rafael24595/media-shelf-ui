@@ -24,6 +24,7 @@ type Column struct {
 	Forbidden     string `json:"forbidden,omitempty"` // vocabulary key of forbidden values
 	AllowYearOnly bool   `json:"allow_year_only,omitempty"`
 	References    string `json:"references,omitempty"` // "data_ids"
+	Format        string `json:"format,omitempty"`     // "url": list items are absolute http(s) URLs
 	Scale         string `json:"scale,omitempty"`
 }
 
@@ -59,6 +60,15 @@ type ReviewQueue struct {
 	Reasons  map[string]string `json:"reasons"`
 }
 
+// Wishlist describes data/wishlist.csv (ADR-0019 in media-shelf).
+type Wishlist struct {
+	File       string   `json:"file"`
+	IDPrefix   string   `json:"id_prefix"`
+	Columns    []Column `json:"columns"`
+	Statuses   []string `json:"statuses"`
+	Priorities []string `json:"priorities"`
+}
+
 // Manifest describes the data folder's manifest (ADR-0008 in media-shelf).
 type Manifest struct {
 	File     string `json:"file"`
@@ -73,6 +83,7 @@ type Schema struct {
 	Vocabularies      Vocabularies          `json:"vocabularies"`
 	IdentifyingFields []string              `json:"identifying_fields"`
 	ReviewQueue       ReviewQueue           `json:"review_queue"`
+	Wishlist          Wishlist              `json:"wishlist"`
 	Manifest          *Manifest             `json:"manifest,omitempty"`
 	Raw               json.RawMessage       `json:"-"`
 }
@@ -89,6 +100,9 @@ func Load(path string) (*Schema, error) {
 	}
 	if len(s.CoreColumns) == 0 || len(s.MediaTypes) == 0 || s.ReviewQueue.File == "" {
 		return nil, fmt.Errorf("%s: incomplete schema", path)
+	}
+	if s.Wishlist.File == "" {
+		return nil, fmt.Errorf("%s: no wishlist (media-shelf ADR-0019 or later is needed)", path)
 	}
 	for k, mt := range s.MediaTypes {
 		mt.Key = k
@@ -139,9 +153,14 @@ func (s *Schema) Header(mediaType string) []string {
 }
 
 // QueueHeader returns the column names of the review queue.
-func (s *Schema) QueueHeader() []string {
-	h := make([]string, len(s.ReviewQueue.Columns))
-	for i, c := range s.ReviewQueue.Columns {
+func (s *Schema) QueueHeader() []string { return names(s.ReviewQueue.Columns) }
+
+// WishlistHeader returns the column names of the wishlist.
+func (s *Schema) WishlistHeader() []string { return names(s.Wishlist.Columns) }
+
+func names(cols []Column) []string {
+	h := make([]string, len(cols))
+	for i, c := range cols {
 		h[i] = c.Name
 	}
 	return h

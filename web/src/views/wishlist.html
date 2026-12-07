@@ -1,0 +1,50 @@
+<!-- Wishlist (/wishlist, ADR-0022): toolbar and the wishes. Filled and redrawn by
+     wishlist.js; the form of a wish is wishlist-entry.html. -->
+
+<h1>Wishlist</h1>
+
+<div class="toolbar">
+  <input type="search" placeholder="Search title, creator, edition, notes…" data-slot="search">
+  <select data-slot="status"><option value="">All statuses</option><template data-slot="option"><option data-slot="option"></option></template></select>
+  <select data-slot="media"><option value="">All types</option><template data-slot="option"><option data-slot="option"></option></template></select>
+  <select data-slot="priority"><option value="">Any priority</option><template data-slot="option"><option data-slot="option"></option></template></select>
+  <span class="spacer"></span>
+  <button class="primary" data-slot="new">+ New wish</button>
+</div>
+
+<div class="qlist" data-slot="wishes">
+  <template data-slot="wish">
+    <div class="qcard wish" data-slot="card">
+      <div class="head">
+        <span class="mono" data-slot="id"></span>
+        <span class="chip" data-slot="status"></span>
+        <span class="chip" data-slot="priority"></span>
+        <span class="chip" data-slot="media"></span>
+        <span class="sub" data-slot="dates"></span>
+        <span class="spacer"></span>
+        <button class="link" data-slot="edit">Edit</button>
+      </div>
+      <div class="wish-title"><strong data-slot="title"></strong> <span class="sub" data-slot="byline"></span></div>
+      <div class="meta" data-slot="edition-row">Wanted: <span data-slot="edition"></span></div>
+      <div class="meta" data-slot="links-row">Where: <span data-slot="links"><template data-slot="link"><a class="chip" target="_blank" rel="noopener noreferrer" data-slot="a"></a></template></span></div>
+      <div class="meta" data-slot="notes-row">Notes: <span data-slot="notes"></span></div>
+      <div class="meta" data-slot="acquired-row">Bought: <a class="chip" data-slot="acquired"></a></div>
+
+      <!-- a wanted wish that matches an item already owned -->
+      <div class="notice warn" data-slot="owned">
+        Already owned?
+        <template data-slot="owned-item">
+          <span class="owned"><a data-slot="link"></a> <button class="link" data-slot="close">It is this one: close the wish</button></span>
+        </template>
+      </div>
+
+      <div class="actions" data-slot="tools">
+        <button class="primary" title="Opens the form of the new item, filled in from the wish; saving it closes the wish" data-slot="bought">I bought it</button>
+        <button title="Closes the wish without buying it" data-slot="discard">Discard</button>
+      </div>
+    </div>
+  </template>
+  <template data-slot="empty">
+    <div class="empty">No wishes match these filters.</div>
+  </template>
+</div>

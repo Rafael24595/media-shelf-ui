@@ -22,6 +22,7 @@ const (
 	tagInstance = "instance"
 	tagItems    = "items"
 	tagQueue    = "queue"
+	tagWishlist = "wishlist"
 	tagPhotos   = "photos"
 	tagRequests = "requests"
 	tagSync     = "sync"
@@ -37,6 +38,7 @@ var (
 	mediaParam   = docs.Parameter("media", "media type, as named in schema.json (movie, video_game, ...)")
 	rowParam     = docs.Parameter("id", "row id (MOV-0012, ...)")
 	entryParam   = docs.Parameter("id", "review-queue entry id (REV-0003)")
+	wishParam    = docs.Parameter("id", "wish id (WSH-0003)")
 	requestParam = docs.Parameter("id", "review request id (REQ-20261110-100000)")
 	photoParam   = docs.Parameter("name", "photo file name, looked for in every subfolder")
 	imageParam   = docs.Parameter("name", "image file name in the item's folder (cover.jpg, ...)")
@@ -70,6 +72,7 @@ func definition(version string) swagger.OpenAPI3ViewerOption {
 			{Name: tagInstance, Description: "the running instance and its schema"},
 			{Name: tagItems, Description: "rows of the data files (ADR-0001)"},
 			{Name: tagQueue, Description: "the review queue (ADR-0006)"},
+			{Name: tagWishlist, Description: "the titles the owner wants (ADR-0022)"},
 			{Name: tagPhotos, Description: "the photo folder (ADR-0006, ADR-0007)"},
 			{Name: tagRequests, Description: "review requests and proposals (ADR-0008)"},
 			{Name: tagImages, Description: "the images of each item, one folder per id (ADR-0015)"},
@@ -176,6 +179,33 @@ var (
 		Parameters:  docs.DocOrderParameters{entryParam},
 		Request:     docs.DocJsonPayload[fieldsBody](),
 		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[queueItemResponse]()}, writeErrors...),
+	}
+
+	docWishlist = docs.DocRoute{
+		Description: "Every wish, the file version (also in the ETag header) and the wanted wishes already owned.",
+		Tags:        docs.DocTags(tagWishlist),
+		Responses:   docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[wishlistResponse]()},
+	}
+	docCreateWish = docs.DocRoute{
+		Description: "Creates a wish; status, priority and created default to wanted, normal and today." + ifMatchNote,
+		Tags:        docs.DocTags(tagWishlist),
+		Request:     docs.DocJsonPayload[fieldsBody](),
+		Responses:   errorsOf(docs.DocResponses{docs.StatusCreated: docs.DocJsonPayload[itemResponse]()}, writeErrors...),
+	}
+	docUpdateWish = docs.DocRoute{
+		Description: "Changes a wish. Closing it fills in closed; making it wanted again clears closed and acquired_id." + ifMatchNote,
+		Tags:        docs.DocTags(tagWishlist),
+		Parameters:  docs.DocOrderParameters{wishParam},
+		Request:     docs.DocJsonPayload[fieldsBody](),
+		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[itemResponse]()}, writeErrors...),
+	}
+	docAcquireWish = docs.DocRoute{
+		Description: "Creates the item bought from a wanted wish, in the wish's media type, and closes the wish as acquired with its id. Both are checked before either file is written." +
+			" Send the wishlist's version in the If-Match header and the data file's in item_version; a stale one is 409 (conflict).",
+		Tags:       docs.DocTags(tagWishlist),
+		Parameters: docs.DocOrderParameters{wishParam},
+		Request:    docs.DocJsonPayload[acquireBody](),
+		Responses:  errorsOf(docs.DocResponses{docs.StatusCreated: docs.DocJsonPayload[acquireResponse]()}, writeErrors...),
 	}
 
 	docPhotoList = docs.DocRoute{

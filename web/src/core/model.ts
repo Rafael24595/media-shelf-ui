@@ -3,7 +3,7 @@
 
 import type { Column, Item, Schema } from './api-types.js';
 import { list } from './dom.js';
-import { state, type Loaded } from './state.js';
+import { state, type Loaded, type Wishlist } from './state.js';
 
 // schema is the loaded schema; asking for it before it is loaded is a bug.
 export function schema(): Schema {
@@ -31,6 +31,12 @@ export function queueFile(): Loaded {
   return state.queue;
 }
 
+// wishlistFile is the wishlist, which must have been loaded (loadAll does at start).
+export function wishlistFile(): Wishlist {
+  if (!state.wishlist) throw new Error('the wishlist is not loaded');
+  return state.wishlist;
+}
+
 // mediaKeys lists the media types in the order the schema declares them (the API passes the
 // schema through unchanged, so the order of its keys is kept).
 export function mediaKeys(): string[] {
@@ -47,6 +53,7 @@ export function dataSignature(): string {
   return JSON.stringify([
     mediaKeys().map((m) => state.data[m]?.version ?? null),
     state.queue?.version ?? null,
+    state.wishlist?.version ?? null,
     (state.photos?.list || []).map((p) => [p.name, p.folder]),
     // a reviewer's heartbeat changes nothing shown but the note the poll refreshes (ADR-0016)
     state.requests?.list?.map(({ heartbeat_at: _, ...r }) => r) ?? null,

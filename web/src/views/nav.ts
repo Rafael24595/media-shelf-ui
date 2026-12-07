@@ -1,4 +1,4 @@
-// The navigation bar (collections with counts, queue, photos, proposals).
+// The navigation bar (collections with counts, wishlist, queue, photos, proposals).
 
 import { $, el } from '../core/dom.js';
 import { MEDIA_LABELS } from '../core/labels.js';
@@ -16,6 +16,8 @@ export function renderNav(active: string): void {
   for (const m of mediaKeys()) {
     nav.append(link(listHref(m), MEDIA_LABELS[m] || schema().media_types[m]?.label || m, m, state.data[m]?.items.length));
   }
+  const wanted = (state.wishlist?.items || []).filter((w) => w.status === 'wanted').length;
+  nav.append(link('/wishlist', 'Wishlist', 'wishlist', wanted));
   const open = (state.queue?.items || []).filter((e) => e.status === 'open').length;
   nav.append(link('/queue', 'Review queue', 'queue', open));
   if (state.photos?.configured) {

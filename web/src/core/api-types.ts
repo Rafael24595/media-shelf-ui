@@ -20,6 +20,7 @@ export interface Column {
   allow_year_only?: boolean;
   references?: string; // "data_ids"
   scale?: string;
+  format?: string;     // "url": list items are absolute http(s) URLs
 }
 
 // MediaType is one kind of item and its file (schema.MediaType).
@@ -51,7 +52,17 @@ export interface Schema {
   vocabularies: Record<string, Vocabulary>;
   identifying_fields: string[];
   review_queue: ReviewQueueSchema;
+  wishlist: WishlistSchema;
   manifest?: { file: string; required: boolean };
+}
+
+// WishlistSchema describes the wishlist file (schema.Wishlist; media-shelf ADR-0019).
+export interface WishlistSchema {
+  file: string;
+  id_prefix: string;
+  columns: Column[];
+  statuses: string[];
+  priorities: string[];
 }
 
 // --- the data ---
@@ -76,6 +87,21 @@ export interface ItemResponse {
   moved?: string[]; // photos moved to review/processed/, for a queue entry
 }
 
+// WishlistResponse is GET /api/wishlist (wishlistResponse): the wishes and, for each wanted
+// one already owned, the ids of the items with its media type and title.
+export interface WishlistResponse extends Collection {
+  owned: Record<string, string[]>;
+}
+
+// AcquireResponse answers POST /api/wishlist/{id}/acquire: the item created and the wish
+// closed, with the new version of each file.
+export interface AcquireResponse {
+  item: Item;
+  item_version: string;
+  wish: Item;
+  wish_version: string;
+}
+
 export interface ReviewedResponse {
   changed: number;
   version: string;
@@ -98,6 +124,8 @@ export interface FileSummary {
   open?: number;    // review queue only
   is_queue?: boolean;
   reviewed?: number;
+  wanted?: number;  // wishlist only
+  is_wishlist?: boolean;
 }
 
 export interface Report {

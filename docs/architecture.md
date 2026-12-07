@@ -24,8 +24,8 @@ cmd/media-shelf-ui: reads internal/config, builds the pieces above, serves or va
 | `internal/logging` | Sets up go-log: console, plus one file per run in `log_dir` (ADR-0010) | go-log |
 | `internal/schema` | Loads `schema.json`: media types, columns, vocabularies | — |
 | `internal/csvio` | CSV parsing and writing (minimal quoting, LF), atomic replace | — |
-| `internal/validate` | The reference validator: rows, queue entries, manifest | `schema` |
-| `internal/store` | The only way data files change: file versions (optimistic concurrency), ids, validation before writing | `schema`, `csvio`, `validate` |
+| `internal/validate` | The reference validator: rows, queue entries, wishes and their duplicates (`wishlist.go`), manifest | `schema` |
+| `internal/store` | The only way data files change: file versions (optimistic concurrency), ids, validation before writing; the review queue and the wishlist are read and written alike (`sidefile.go`), and buying a wish writes its item and closes it together (`wishlist.go`, ADR-0022) | `schema`, `csvio`, `validate` |
 | `internal/photos` | The photo folder: list, find by name, save uploads, move settled photos; their thumbnails (ADR-0019) | `imagefile`, `thumbs` |
 | `internal/requests` | Review requests (`requests.go`: files, lifecycle) and proposals (`proposal.go`: check and apply operations through the store) | `store`, `validate` |
 | `internal/notify` | Runs one configured notifier for a request | `config` |
@@ -35,7 +35,7 @@ cmd/media-shelf-ui: reads internal/config, builds the pieces above, serves or va
 | `internal/thumbnail` | Reduces an image to a small JPEG by area averaging and turns it upright as its EXIF orientation says, standard library only (ADR-0017, ADR-0019) | — |
 | `internal/covers` | Cover candidates from the sources configured for each media type (Wikipedia, Open Library, TMDB), grouped by source; fetches only their images (ADR-0015, ADR-0016) | `config` |
 | `internal/remote` | Runs the configured sync actions (ready, changes, incoming, publish, pull, recover), one at a time, and keeps the last status (ADR-0014) | `config` |
-| `internal/api` | HTTP on a go-web router (ADR-0011): `api.go` (routes, middlewares, JSON and error helpers), `types.go` (request and response bodies), `docs.go` (OpenAPI documentation, ADR-0011), `shell.go` (static files and `index.html` for UI paths), `items.go`, `queue.go`, `photos.go`, `requests.go`, `sync.go`, `images.go`, `thumbs.go` (handlers by area) | all of the above, go-web |
+| `internal/api` | HTTP on a go-web router (ADR-0011): `api.go` (routes, middlewares, JSON and error helpers), `types.go` (request and response bodies), `docs.go` (OpenAPI documentation, ADR-0011), `shell.go` (static files and `index.html` for UI paths), `items.go`, `queue.go`, `wishlist.go`, `photos.go`, `requests.go`, `sync.go`, `images.go`, `thumbs.go` (handlers by area) | all of the above, go-web |
 | `web` | Embeds `web/static` in the binary; its `js/` is compiled from `web/src` (ADR-0018) | — |
 
 Rules that hold everywhere:
@@ -73,10 +73,10 @@ below is `src/`, all TypeScript; the server's shapes are in
 js/
   main.ts          start: load schema and data, global listeners, first render
   router.ts        which view to draw for the current URL
-  views/           one screen per file (home, collection, item, queue, photos, proposals,
-                   validate) plus the navigation bar (nav); a view may keep its markup
-                   in a sibling .html template, and parts drawn on their own have one too
-                   (queue-entry, request-card, operation, request-form)
+  views/           one screen per file (home, collection, item, queue, wishlist, photos,
+                   proposals, validate) plus the navigation bar (nav); a view may keep its
+                   markup in a sibling .html template, and parts drawn on their own have one
+                   too (queue-entry, wishlist-entry, request-card, operation, request-form)
   components/      pieces used by several views: drawer, form fields, photos (with their
                    templates: photo-strip, lightbox, photo-picker), status badge,
                    the sync bar (sync, sync-bar), item images (images, item-images),
@@ -85,13 +85,13 @@ js/
   core/            no UI of its own: state, labels, DOM helpers, API
                    access and loaders, data-model questions, URLs, templates, and the
                    logic of each screen without the DOM (summary, listview, queue,
-                   proposals, photos, item, sync, images)
+                   wishlist, proposals, photos, item, sync, images)
 css/
   base.css         colors (light and dark), typography, buttons, chips, notices, toasts
   layout.css       top bar, navigation, cards and summary figures
   list.css         collection lists: toolbar, filters, table, pager
   drawer.css       side drawer and its forms
-  queue.css        review-queue cards
+  queue.css        review-queue and wishlist cards
   photos.css       thumbnails, viewer, picker, uploads
   proposals.css    requests, operations and their diffs
 ```

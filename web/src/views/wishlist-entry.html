@@ -1,0 +1,28 @@
+<!-- The form of a wish, in the drawer: new, or editing a wanted one (wishlist.js,
+     wishForm). The chip editors and the format and platform checks are built in code where
+     their placeholders are. -->
+
+<div data-slot="general"></div>
+<div class="form">
+  <label class="k">Type *</label>
+  <div><select data-slot="media_type"><template data-slot="option"><option data-slot="option"></option></template></select>
+    <div class="sub" data-slot="dropped"></div></div>
+  <label class="k">Original title *</label>
+  <div><input type="text" data-slot="original_title"></div>
+  <label class="k" data-slot="creator-label">Creator</label>
+  <div><span data-slot="creator"></span></div>
+  <label class="k">Release date</label>
+  <div><input type="text" placeholder="YYYY or YYYY-MM-DD" data-slot="release_date"></div>
+  <label class="k">Formats</label>
+  <div><span data-slot="formats"></span><div class="sub">Any of the ticked ones would do; none ticked, any.</div></div>
+  <label class="k" data-slot="platform-label">Platform</label>
+  <div data-slot="platform-row"><span data-slot="platform"></span></div>
+  <label class="k">Edition</label>
+  <div><input type="text" placeholder="A particular edition: Steelbook 4K, Collector's edition…" data-slot="edition"></div>
+  <label class="k">Priority *</label>
+  <div><select data-slot="priority"><template data-slot="option"><option data-slot="option"></option></template></select></div>
+  <label class="k">Links</label>
+  <div><span data-slot="links"></span><div class="sub">Pages where it can be bought or looked at (https://…).</div></div>
+  <label class="k">Notes</label>
+  <div><textarea data-slot="notes"></textarea></div>
+</div>
