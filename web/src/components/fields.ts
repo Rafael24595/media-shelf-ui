@@ -28,7 +28,7 @@ export function multiSelect(
   const wrap = el('div', { class: 'ms' });
   const btn = el('button', { type: 'button', class: 'ms-btn', 'aria-haspopup': 'true', 'aria-expanded': 'false' });
   const panel = el('div', { class: 'ms-panel', hidden: true });
-  const search = el('input', { type: 'search', placeholder: 'Filtrar opciones…' });
+  const search = el('input', { type: 'search', placeholder: 'Filter options…' });
   const listBox = el('div', { class: 'ms-list' });
   const isDefault = () => defaults !== null && sameSet(filter.values, defaults);
   const changed = () => { drawBtn(); drawList(); drawMode(); onChange(); };
@@ -43,18 +43,18 @@ export function multiSelect(
     const last = defaults !== null && filter.values.size === 1;
     listBox.replaceChildren(...options
       .filter(([v]) => !q || fold(labelFor(v)).includes(q))
-      .map(([v, n]) => el('label', { title: last && filter.values.has(v) ? 'Tiene que quedar al menos uno marcado' : null },
+      .map(([v, n]) => el('label', { title: last && filter.values.has(v) ? 'At least one has to stay ticked' : null },
         el('input', {
           type: 'checkbox', checked: filter.values.has(v), disabled: last && filter.values.has(v),
           onchange: (e: Event) => { if (checkedOf(e)) filter.values.add(v); else filter.values.delete(v); changed(); },
         }), el('span', {}, labelFor(v)), el('span', { class: 'n' }, n))));
-    if (!listBox.childNodes.length) listBox.append(el('div', { class: 'sub' }, 'Sin opciones'));
+    if (!listBox.childNodes.length) listBox.append(el('div', { class: 'sub' }, 'No options'));
   };
   const radioName = 'ms' + Math.random().toString(36).slice(2);
   const anyRadio = el('input', { type: 'radio', name: radioName, onchange: () => { filter.all = false; onChange(); } });
   const allRadio = el('input', { type: 'radio', name: radioName, onchange: () => { filter.all = true; onChange(); } });
-  const anyLabel = el('label', {}, anyRadio, 'cualquiera');
-  const allLabel = el('label', {}, allRadio, 'todos');
+  const anyLabel = el('label', {}, anyRadio, 'any');
+  const allLabel = el('label', {}, allRadio, 'all');
   // the choice only matters with two or more values ticked; the tooltips use them as example
   const drawMode = () => {
     const ticked = options.map(([v]) => v).filter((v) => filter.values.has(v));
@@ -64,16 +64,16 @@ export function multiSelect(
     allRadio.checked = filter.all;
     if (!show) return;
     const [a, b] = ticked.map(labelFor);
-    anyLabel.title = `Muestra las filas que tienen al menos uno de los valores marcados (por ejemplo, ${a} o ${b})`;
-    allLabel.title = `Muestra solo las filas que tienen todos los valores marcados a la vez (por ejemplo, ${a} y ${b})`;
+    anyLabel.title = `Shows the rows that have at least one of the ticked values (for example, ${a} or ${b})`;
+    allLabel.title = `Shows only the rows that have every ticked value at once (for example, ${a} and ${b})`;
   };
   const mode = el('div', { class: 'ms-mode' },
     modes ? anyLabel : null,
     modes ? allLabel : null,
-    selectAll ? el('button', { type: 'button', onclick: () => { for (const [v] of options) filter.values.add(v); changed(); } }, 'Marcar todas') : null,
+    selectAll ? el('button', { type: 'button', onclick: () => { for (const [v] of options) filter.values.add(v); changed(); } }, 'Select all') : null,
     defaults !== null
-      ? el('button', { type: 'button', onclick: () => { filter.values.clear(); for (const v of defaults) filter.values.add(v); changed(); } }, 'Restablecer')
-      : el('button', { type: 'button', onclick: () => { filter.values.clear(); filter.all = false; changed(); } }, 'Limpiar'));
+      ? el('button', { type: 'button', onclick: () => { filter.values.clear(); for (const v of defaults) filter.values.add(v); changed(); } }, 'Reset')
+      : el('button', { type: 'button', onclick: () => { filter.values.clear(); filter.all = false; changed(); } }, 'Clear'));
   panel.append(...(options.length > 12 ? [search, listBox, mode] : [listBox, mode]));
   search.addEventListener('input', drawList);
   const close = (e?: Event) => {
@@ -117,12 +117,12 @@ export function chipEditor(values: string[], opts: ChipOptions, onChange: (value
   const current = [...values];
   const wrap = el('div', { class: 'chipedit' });
   const dlId = 'dl' + Math.random().toString(36).slice(2);
-  const input = el('input', { type: 'text', list: dlId, placeholder: 'Añadir…' });
+  const input = el('input', { type: 'text', list: dlId, placeholder: 'Add…' });
   const dl = el('datalist', { id: dlId }, suggestions.map((s) => el('option', { value: s })));
   function draw() {
     wrap.replaceChildren(
       ...current.map((v, i) => el('span', { class: 'chip', title: show(v) === v ? null : v }, show(v), el('button', {
-        type: 'button', 'aria-label': 'Quitar ' + show(v),
+        type: 'button', 'aria-label': 'Remove ' + show(v),
         onclick: () => { current.splice(i, 1); onChange(current); draw(); input.focus(); },
       }, '×'))),
       input, dl);
@@ -134,7 +134,7 @@ export function chipEditor(values: string[], opts: ChipOptions, onChange: (value
     if (!typed) return;
     const v = read(typed);
     if (v === null) {
-      input.setCustomValidity(invalid || 'Valor no válido');
+      input.setCustomValidity(invalid || 'Invalid value');
       if (report) input.reportValidity();
       return;
     }
@@ -157,9 +157,9 @@ export function chipEditor(values: string[], opts: ChipOptions, onChange: (value
 // fieldControl is the control that edits a column's value; set receives the new value.
 export function fieldControl(media: string, col: Column, value: string | undefined, set: (value: string) => void): HTMLElement {
   const v = vocab(col, media);
-  if (col.type === 'id') return el('div', { class: 'mono', style: 'padding-top:6px' }, value || '(se asigna al guardar)');
+  if (col.type === 'id') return el('div', { class: 'mono', style: 'padding-top:6px' }, value || '(assigned on save)');
   if (col.type === 'boolean') {
-    return el('label', { class: 'toggle' }, el('input', { type: 'checkbox', checked: value === 'true', onchange: (e: Event) => set(String(checkedOf(e))) }), 'Sí');
+    return el('label', { class: 'toggle' }, el('input', { type: 'checkbox', checked: value === 'true', onchange: (e: Event) => set(String(checkedOf(e))) }), 'Yes');
   }
   if (col.name === 'condition') {
     const scale = (schema().vocabularies.condition_scale ?? {}) as Record<string, string>;
@@ -183,7 +183,7 @@ export function fieldControl(media: string, col: Column, value: string | undefin
   if (col.name === 'countries') {
     return chipEditor(list(value), {
       suggestions: countryOptions(), show: countryName, read: parseCountry,
-      invalid: 'No es un país reconocido: escribe su nombre o su código ISO (ES, MX, US…)',
+      invalid: 'Not a known country: type its name or its ISO code (ES, MX, US…)',
     }, (arr) => set(arr.join('|')));
   }
   if (col.type === 'list') {
@@ -196,6 +196,6 @@ export function fieldControl(media: string, col: Column, value: string | undefin
   }
   return el('input', {
     type: 'text', value: value || '', oninput: (e: Event) => set(valueOf(e)),
-    placeholder: col.type === 'date' ? 'AAAA o AAAA-MM-DD' : col.type === 'isbn' ? 'Solo dígitos' : '',
+    placeholder: col.type === 'date' ? 'YYYY or YYYY-MM-DD' : col.type === 'isbn' ? 'Digits only' : '',
   });
 }

@@ -46,8 +46,8 @@ export function renderRoute(): void {
       renderHome();
     } else {
       renderNav('');
-      view.append(el('h1', {}, 'Página no encontrada'),
-        el('div', { class: 'empty' }, `No hay nada en ${location.pathname}. `, el('a', { href: '/' }, 'Ir al resumen')));
+      view.append(el('h1', {}, 'Page not found'),
+        el('div', { class: 'empty' }, `There is nothing at ${location.pathname}. `, el('a', { href: '/' }, 'Go to the summary')));
     }
     view.focus({ preventScroll: true });
     if (keepScroll !== null) window.scrollTo(0, keepScroll);

@@ -3,7 +3,7 @@
 // together. views/proposals.ts draws them.
 
 import type { Operation, Request, RequestStatus, Result } from './api-types.js';
-import { label, MEDIA_SINGULAR, OP_STATUS, REASON_LABELS, REQ_KIND } from './labels.js';
+import { label, MEDIA_SINGULAR, OP_STATUS, plural, REASON_LABELS, REQ_KIND } from './labels.js';
 import { findItem } from './model.js';
 
 // Activity is what a request with its reviewer shows on its card (reviewerActivity); '' for
@@ -76,17 +76,20 @@ export function reviewerActivity(r: Request, now = new Date(), limits: Limits = 
   return r.status === 'pending' ? 'queued' : 'working';
 }
 
-// clock says when date was, to follow "desde": "las 22:55", or "el 2/12/2026 a las 22:55" when
-// it is not today.
+// LOCALE formats the dates and times shown: English, day before month and a 24-hour clock.
+export const LOCALE = 'en-GB';
+
+// clock says when date was, to follow "since": "22:55", or "2/12/2026 at 22:55" when it is
+// not today.
 function clock(date: Date, now: Date): string {
-  const time = `las ${date.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`;
-  return date.toDateString() === now.toDateString() ? time : `el ${date.toLocaleDateString('es-ES')} a ${time}`;
+  const time = date.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
+  return date.toDateString() === now.toDateString() ? time : `${date.toLocaleDateString(LOCALE)} at ${time}`;
 }
 
-// ago says how long ago in whole minutes ("hace 3 min"), or "hace menos de 1 min".
+// ago says how long ago in whole minutes ("3 min ago"), or "less than 1 min ago".
 export function ago(since: Date, now: Date): string {
   const minutes = Math.floor((now.getTime() - since.getTime()) / 60000);
-  return minutes < 1 ? 'hace menos de 1 min' : `hace ${minutes} min`;
+  return minutes < 1 ? 'less than 1 min ago' : `${minutes} min ago`;
 }
 
 const minutes = (seconds: number): string => `${Math.round(seconds / 60)} min`;
@@ -96,22 +99,22 @@ const minutes = (seconds: number): string => `${Math.round(seconds / 60)} min`;
 // that it will not move on its own and what to do.
 export function activityNote(r: Request, activity: Activity, now: Date, limits: Limits = {}): string {
   const since = reviewerSince(r);
-  const at = since ? ` desde ${clock(since, now)}` : '';
+  const at = since ? ` since ${clock(since, now)}` : '';
   const watch = reviewerWatch(r, limits);
   if (activity === 'queued' || activity === 'working') {
-    const parts = since ? [`Desde ${clock(since, now)} (${ago(since, now)})`] : [];
-    if (activity === 'queued') parts.push('ningún revisor la ha cogido aún');
-    if (watch?.beating) parts.push(`último latido ${ago(watch.since, now)}`);
+    const parts = since ? [`Since ${clock(since, now)} (${ago(since, now)})`] : [];
+    if (activity === 'queued') parts.push('no reviewer has taken it yet');
+    if (watch?.beating) parts.push(`last heartbeat ${ago(watch.since, now)}`);
     return parts.length ? `${parts.join(' · ')}.` : '';
   }
   if (activity !== 'stalled') return '';
   if (watch?.beating) {
-    return `Sin latido del revisor desde ${clock(watch.since, now)}, más de ${minutes(watch.allowed)}: probablemente se interrumpió y no va a terminarla. Márcala como fallida para reintentarla o borrarla.`;
+    return `No heartbeat from the reviewer since ${clock(watch.since, now)}, more than ${minutes(watch.allowed)}: it was probably stopped and will not finish it. Mark it as failed to retry or delete it.`;
   }
   const limit = minutes(watch?.allowed || 0);
   return r.status === 'pending'
-    ? `Sin revisor${at}, más que el límite del aviso (${limit}): nadie la va a coger. Márcala como fallida para reintentarla, o cancélala.`
-    : `Sin respuesta${at}, más que el límite del aviso (${limit}): el revisor probablemente se interrumpió y no va a terminarla. Márcala como fallida para reintentarla o borrarla.`;
+    ? `No reviewer${at}, longer than the notifier's limit (${limit}): nobody will take it. Mark it as failed to retry it, or cancel it.`
+    : `No answer${at}, longer than the notifier's limit (${limit}): the reviewer was probably stopped and will not finish it. Mark it as failed to retry or delete it.`;
 }
 
 // waitingForReviewer tells whether some request is still with a working reviewer (pending or
@@ -125,10 +128,10 @@ export const waitingForReviewer = (requests: Request[], now = new Date(), limits
 export function pollText(requests: Request[], checked: Date | undefined, paused: boolean, limits: Limits = {}): string {
   const waiting = requests.filter((r) => ['queued', 'working'].includes(reviewerActivity(r, checked, limits))).length;
   if (!waiting || !checked) return '';
-  const time = checked.toLocaleTimeString('es-ES');
+  const time = checked.toLocaleTimeString(LOCALE);
   return paused
-    ? `En pausa mientras la ficha está abierta · última comprobación ${time}`
-    : `Esperando al revisor (${waiting}) · última comprobación ${time}`;
+    ? `Paused while the item is open · last checked ${time}`
+    : `Waiting for the reviewer (${waiting}) · last checked ${time}`;
 }
 
 export const closedStatus = (r: Request): boolean => ['applied', 'rejected', 'failed'].includes(r.status) || !!r.problem;
@@ -148,7 +151,7 @@ export const resultText = (res: Result): string => `${text(OP_STATUS, res.status
 
 // requestSummary says what a new request asks for.
 export function requestSummary(kind: string, photos: string[], entries: string[]): string {
-  return `${text(REQ_KIND, kind)}${photos.length ? ` · ${photos.length} foto(s)` : ''}${entries.length ? ` · ${entries.join(', ')}` : ''}`;
+  return `${text(REQ_KIND, kind)}${photos.length ? ` · ${plural(photos.length, 'photo', 'photos')}` : ''}${entries.length ? ` · ${entries.join(', ')}` : ''}`;
 }
 
 // canSendRequest tells whether a request has something to look at: photos or review entries.
@@ -163,8 +166,8 @@ export function toggled(offered: string[], chosen: Iterable<string>, name: strin
 }
 
 const ENTRY_FIELDS: Record<string, string> = {
-  status: 'Estado', resolution: 'Resolución', related_ids: 'Ids relacionados', photo: 'Fotos', question: 'Pregunta',
-  description: 'Descripción', notes: 'Notas', reason: 'Motivo', candidates: 'Candidatos', location: 'Ubicación', media_type: 'Tipo',
+  status: 'Status', resolution: 'Resolution', related_ids: 'Related ids', photo: 'Photos', question: 'Question',
+  description: 'Description', notes: 'Notes', reason: 'Reason', candidates: 'Candidates', location: 'Location', media_type: 'Type',
 };
 const entryLabel = (f: string): string => text(ENTRY_FIELDS, f);
 
@@ -201,28 +204,28 @@ export function describeOperation(op: Operation): OperationDescription {
       const f = op.fields || {};
       const detail = [f.original_title && f.original_title !== f.edition_title ? f.original_title : '', f.formats || f.platform || ''];
       return {
-        ...d, verb: `Añadir ${media.toLowerCase()}: `, title: f.edition_title || '(sin título)',
+        ...d, verb: `Add ${media.toLowerCase()}: `, title: f.edition_title || '(untitled)',
         detail: detail.filter(Boolean).map((x) => ` · ${x}`).join(''), fields: fields(f, rowLabel),
       };
     }
     case 'update_row': {
       const it = findItem(op.id ?? '')?.item;
-      return { ...d, verb: `Cambiar ${op.id}`, title: it ? ` · ${it.edition_title}` : '', changes: changes(rowLabel) };
+      return { ...d, verb: `Change ${op.id}`, title: it ? ` · ${it.edition_title}` : '', changes: changes(rowLabel) };
     }
     case 'add_entry': {
       const f = op.fields || {};
       return {
-        ...d, verb: 'Nueva entrada de revisión: ', title: text(REASON_LABELS, f.reason),
+        ...d, verb: 'New review entry: ', title: text(REASON_LABELS, f.reason),
         description: f.description || '', question: f.question || '', fields: fields(f, entryLabel),
       };
     }
     case 'update_entry': {
       const to = op.changes?.status?.to;
-      const verb = to === 'resolved' ? 'Resolver' : to === 'discarded' ? 'Descartar' : 'Cambiar';
+      const verb = to === 'resolved' ? 'Resolve' : to === 'discarded' ? 'Discard' : 'Change';
       return { ...d, verb: `${verb} ${op.id}`, changes: changes(entryLabel) };
     }
     default:
-      return { ...d, title: `Operación desconocida: ${op.op}`, why: '', evidence: [] };
+      return { ...d, title: `Unknown operation: ${op.op}`, why: '', evidence: [] };
   }
 }
 

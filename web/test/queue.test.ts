@@ -116,8 +116,8 @@ describe('related rows', () => {
 
 describe('reviewAndResolveLabel', () => {
   it('names one row, or counts several', () => {
-    assert.equal(reviewAndResolveLabel(['MOV-0001']), 'Marcar MOV-0001 como revisada y resolver');
-    assert.equal(reviewAndResolveLabel(['MOV-0001', 'MOV-0002']), 'Marcar 2 filas como revisadas y resolver');
+    assert.equal(reviewAndResolveLabel(['MOV-0001']), 'Mark MOV-0001 reviewed and resolve');
+    assert.equal(reviewAndResolveLabel(['MOV-0001', 'MOV-0002']), 'Mark 2 rows reviewed and resolve');
   });
 });
 

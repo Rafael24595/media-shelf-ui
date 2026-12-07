@@ -37,7 +37,7 @@ async function start(): Promise<void> {
     )]);
     await loadAll();
   } catch (err) {
-    $('#view').replaceChildren(el('div', { class: 'notice err' }, 'No se pudieron cargar los datos: ' + (err instanceof Error ? err.message : String(err))));
+    $('#view').replaceChildren(el('div', { class: 'notice err' }, 'The data could not be loaded: ' + (err instanceof Error ? err.message : String(err))));
     return;
   }
   // old #/… bookmarks

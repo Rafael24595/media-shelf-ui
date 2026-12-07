@@ -11,11 +11,11 @@ import { route } from '../core/urls.js';
 // errors from writes: conflict -> reload, validation -> return issues (null: handled here)
 export async function handleWriteError(err: unknown, reload: () => Promise<unknown>): Promise<Issue[] | null> {
   if (err instanceof ApiError && err.status === 409 && err.body?.error === 'syncing') {
-    toast('Se están publicando los datos; no se guarda nada. Repite el cambio en un momento.', 'err');
+    toast('The data is being published; nothing was saved. Repeat the change in a moment.', 'err');
     return null;
   }
   if (err instanceof ApiError && err.status === 409) {
-    toast('El fichero ha cambiado en disco (¿otra herramienta o Claude?). Recargo los datos; repite el cambio.', 'err');
+    toast('The file changed on disk (another tool, or Claude?). The data is reloaded; repeat the change.', 'err');
     await reload();
     state.drawerGuard = null;
     state.stale = true;
@@ -23,7 +23,7 @@ export async function handleWriteError(err: unknown, reload: () => Promise<unkno
     return null;
   }
   if (err instanceof ApiError && err.status === 412) {
-    toast('Los datos no están migrados a la versión actual del esquema; no se guarda nada. ' + err.message, 'err');
+    toast('The data is not migrated to the current schema version; nothing was saved. ' + err.message, 'err');
     loadReport();
     return null;
   }

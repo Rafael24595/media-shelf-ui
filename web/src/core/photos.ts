@@ -24,7 +24,7 @@ export interface Shown {
 export const photoShown = (name: string): Shown => ({ thumb: photoThumbURL(name), full: photoURL(name) });
 
 export const PHOTO_FOLDERS: [folder: string, title: string][] = [
-  ['review', 'Revisión'], ['pending', 'Pendientes'], ['pending/processed', 'Catalogadas'], ['review/processed', 'Revisión cerrada'],
+  ['review', 'Review'], ['pending', 'Pending'], ['pending/processed', 'Cataloged'], ['review/processed', 'Review closed'],
 ];
 
 // photosIn lists the names of the photos in a folder.
@@ -42,8 +42,8 @@ export const openCatalogRequests = (): Request[] =>
 
 // skipReason explains, for the owner, why the server did not save an uploaded file.
 export function skipReason(reason: string): string {
-  if (/not a JPEG/.test(reason)) return 'no es una imagen JPEG, PNG, WebP o GIF';
-  if (/larger than/.test(reason)) return 'pesa más de 25 MB';
+  if (/not a JPEG/.test(reason)) return 'not a JPEG, PNG, WebP or GIF image';
+  if (/larger than/.test(reason)) return 'larger than 25 MB';
   return reason;
 }
 

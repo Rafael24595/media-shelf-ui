@@ -1,4 +1,4 @@
-// Resumen: totals per collection, queue reasons, missing pieces and genres; every figure
+// Summary: totals per collection, queue reasons, missing pieces and genres; every figure
 // links to its filtered view. The markup is in home.html (ADR-0012), the figures come from
 // core/summary.ts.
 
@@ -45,7 +45,7 @@ function fillCollection(card: Fragment, c: CollectionSummary): void {
   card.text('name', MEDIA_LABELS[m] || m).href('name', to(m))
     .text('count', c.total).href('count', to(m))
     .href('consumed', to(m, { consumed: 'true' }))
-    .text('consumed-label', CONSUMED_LABEL[m] || 'Consumido')
+    .text('consumed-label', CONSUMED_LABEL[m] || 'Consumed')
     .text('consumed-value', `${c.consumed} (${pct(c.consumed, c.total)}%)`)
     .href('reviewed', to(m, { reviewed: 'true' }))
     .text('reviewed-value', `${c.reviewed} (${pct(c.reviewed, c.total)}%)`)

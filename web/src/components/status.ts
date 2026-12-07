@@ -3,6 +3,7 @@
 import { api } from '../core/api.js';
 import type { Report } from '../core/api-types.js';
 import { $ } from '../core/dom.js';
+import { plural } from '../core/labels.js';
 import { state } from '../core/state.js';
 import { navigate } from '../core/urls.js';
 
@@ -23,7 +24,7 @@ export function renderStatus(): void {
   if (!r) { s.textContent = ''; return; }
   const ok = r.errors.length === 0;
   s.className = 'status ' + (ok ? 'ok' : 'bad');
-  s.textContent = ok ? `✓ Válido · ${r.warnings.length} avisos` : `✗ ${r.errors.length} errores`;
+  s.textContent = ok ? `✓ Valid · ${plural(r.warnings.length, 'warning', 'warnings')}` : `✗ ${plural(r.errors.length, 'error', 'errors')}`;
   s.onclick = () => navigate('/validate');
   for (const fn of reportListeners) fn();
 }

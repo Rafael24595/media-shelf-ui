@@ -1,4 +1,4 @@
-// Propuestas (/proposals): review requests and their proposals (ADR-0008): apply selected
+// Proposals (/proposals): review requests and their proposals (ADR-0008): apply selected
 // operations, reject, retry, delete; and the form that notifies a configured reviewer. The
 // markup is in proposals.html, request-card.html, operation.html and request-form.html
 // (ADR-0012); what decides what is shown is in core/proposals.ts.
@@ -10,11 +10,11 @@ import { api, loadAll, loadRequests, postJSON } from '../core/api.js';
 import type { AppliedResponse, Check, Operation, Request, RequestCheck, RequestKind, ErrorResponse } from '../core/api-types.js';
 import { $, el, toast, valueOf } from '../core/dom.js';
 import { forget, keep } from '../core/drafts.js';
-import { REQ_KIND, REQ_STATUS, OP_STATUS } from '../core/labels.js';
+import { OP_STATUS, plural, REQ_KIND, REQ_STATUS } from '../core/labels.js';
 import { canNotify, dataSignature } from '../core/model.js';
 import { photoThumbURL } from '../core/photos.js';
 import {
-  activityNote, canSendRequest, closedStatus, dependencies, describeOperation, pollText, requestSummary, resolveSelection,
+  activityNote, canSendRequest, LOCALE, closedStatus, dependencies, describeOperation, pollText, requestSummary, resolveSelection,
   resultText, resultTone, reviewerActivity, splitRequests, statusTone, toggled, waitingForReviewer, type Limits,
 } from '../core/proposals.js';
 import { state } from '../core/state.js';
@@ -23,7 +23,7 @@ import { parseRoute, route } from '../core/urls.js';
 
 // requestForm asks a configured reviewer for a catalog or review (only offered when at least
 // one notifier is configured). Every photo offered is sent unless the owner leaves it out;
-// with fixedPhotos they were chosen before (on the Fotos page) and are only shown.
+// with fixedPhotos they were chosen before (on the Photos page) and are only shown.
 export interface RequestFormOptions {
   kind: RequestKind;
   photos?: string[];
@@ -39,8 +39,8 @@ export function requestForm({ kind, photos = [], entries = [], title, note: init
   const names = state.requests.notifiers;
   let notifier = names[0] ?? '';
   let chosen = [...photos];
-  const sendBtn = el('button', { class: 'primary', onclick: () => send() }, names.length > 1 ? 'Avisar' : `Avisar a ${names[0]}`);
-  openDrawer(title, [], [sendBtn, el('button', { onclick: () => closeDrawer() }, 'Cancelar')]);
+  const sendBtn = el('button', { class: 'primary', onclick: () => send() }, names.length > 1 ? 'Notify' : `Notify ${names[0]}`);
+  openDrawer(title, [], [sendBtn, el('button', { onclick: () => closeDrawer() }, 'Cancel')]);
   const form = render('views/request-form').mount($('#drawer .body'));
   const general = form.slot('general');
   const note = form.slot<HTMLTextAreaElement>('note');
@@ -59,12 +59,12 @@ export function requestForm({ kind, photos = [], entries = [], title, note: init
     form.text('what', requestSummary(kind, chosen, entries));
     sendBtn.disabled = !canSendRequest(chosen, entries);
     if (!photos.length) return;
-    if (!fixedPhotos) form.text('photos-count', `${chosen.length} de ${photos.length} elegidas`);
+    if (!fixedPhotos) form.text('photos-count', `${chosen.length} of ${photos.length} chosen`);
     form.clear('photos');
     photos.forEach((name, i) => form.add('photos', 'photo', (p) => {
       const on = chosen.includes(name);
       p.attr('img', 'src', photoThumbURL(name)).attr('img', 'alt', name)
-        .attr('zoom', 'title', 'Ver ' + name).attr('zoom', 'aria-label', 'Ver ' + name)
+        .attr('zoom', 'title', 'View ' + name).attr('zoom', 'aria-label', 'View ' + name)
         .on('zoom', 'click', () => openLightbox(photos, i))
         .text('name', name);
       if (fixedPhotos) {
@@ -73,7 +73,7 @@ export function requestForm({ kind, photos = [], entries = [], title, note: init
         return;
       }
       p.toggle('cell', 'on', on)
-        .attr('thumb', 'title', (on ? 'Dejar fuera ' : 'Incluir ') + name)
+        .attr('thumb', 'title', (on ? 'Leave out ' : 'Include ') + name)
         .on('thumb', 'click', () => choose(toggled(photos, chosen, name)))
         .show('badge', on);
     }));
@@ -84,12 +84,12 @@ export function requestForm({ kind, photos = [], entries = [], title, note: init
     try {
       const res = await postJSON<{ request: Request }>('/api/requests', { kind, photos: chosen, entries, note: note.value, notifier, retry_of: retryOf });
       state.drawerGuard = null;
-      toast(`${res.request.id}: avisado a ${notifier}`);
+      toast(`${res.request.id}: ${notifier} notified`);
       await loadRequests();
       state.stale = true;
       closeDrawer({ force: true });
     } catch (err) {
-      general.append(el('div', { class: 'notice err' }, 'No se pudo crear el encargo: ' + message(err)));
+      general.append(el('div', { class: 'notice err' }, 'The request could not be created: ' + message(err)));
     }
   }
 
@@ -170,16 +170,16 @@ function schedulePoll(): void {
 export function renderProposals(): void {
   const page = render('views/proposals').mount($('#view'));
   const requests = state.requests?.configured ? state.requests.list : [];
-  const message = !state.requests?.configured ? 'Las propuestas viven en la carpeta de fotos: configura photos_dir.'
-    : !requests.length ? 'No hay encargos ni propuestas.' : '';
+  const message = !state.requests?.configured ? 'Proposals live in the photo folder: configure photos_dir.'
+    : !requests.length ? 'There are no requests or proposals.' : '';
   const { open, closed } = splitRequests(requests);
   page.text('message', message).show('message', Boolean(message)).show('open', !message);
   for (const r of open) page.append('open', requestCard(r, true));
   if (closed.length) {
-    page.text('history-title', `Historial (${closed.length})`)
+    page.text('history-title', `History (${closed.length})`)
       .prop('history', 'open', closed.some((r) => '#' + r.id === location.hash))
       .on('clear-history', 'click', () => {
-        if (confirm(`¿Borrar los ${closed.length} encargos del historial? Se pierde su registro; los cambios aplicados se quedan en los datos.`)) deleteRequests(closed.map((r) => r.id));
+        if (confirm(`Delete the ${plural(closed.length, 'request', 'requests')} of the history? Their record is lost; the changes applied stay in the data.`)) deleteRequests(closed.map((r) => r.id));
       });
     for (const r of closed) page.append('closed', requestCard(r, false));
   }
@@ -205,10 +205,10 @@ export function requestCard(r: Request, active: boolean): Node {
     .show('activity', moving).text('activity-note', note)
     .toggle('activity-note', 'stalled', activity === 'stalled').show('activity-note', note !== '')
     .text('kind', REQ_KIND[r.kind] || r.kind)
-    .text('created', [r.created ? new Date(r.created).toLocaleString('es-ES') : '', r.created_by].filter(Boolean).join(' · '))
-    .text('claimed', `· revisa ${r.claimed_by}`)
+    .text('created', [r.created ? new Date(r.created).toLocaleString(LOCALE) : '', r.created_by].filter(Boolean).join(' · '))
+    .text('claimed', `· reviewed by ${r.claimed_by}`)
     .on('delete', 'click', () => {
-      if (confirm(`¿Borrar ${r.id}? Se pierde su registro (propuesta, motivos, resultados); los cambios ya aplicados se quedan en los datos.`)) deleteRequests([r.id]);
+      if (confirm(`Delete ${r.id}? Its record is lost (proposal, reasons, results); the changes already applied stay in the data.`)) deleteRequests([r.id]);
     })
     .show('kind', Boolean(r.kind)).show('claimed', Boolean(r.claimed_by));
   for (const n of r.notifications || []) {
@@ -225,12 +225,12 @@ export function requestCard(r: Request, active: boolean): Node {
     .text('failure', r.failure)
     .text('superseded', r.superseded_by).href('superseded', `/proposals#${r.superseded_by}`)
     .text('summary', r.proposal?.summary).text('by', ` — ${r.proposal?.by}`)
-    .text('done-count', `${ops.length} operación(es)`)
+    .text('done-count', `${plural(ops.length, 'operation', 'operations')}`)
     .text('comment', r.review?.note)
     .replace('photos', ...(strip ? [strip] : []))
     .on('retry', 'click', () => requestForm({
       kind: r.kind, photos: (r.photos || []).filter((n) => state.photos?.byName.has(n)), entries: r.entries || [],
-      note: r.note || '', retryOf: r.id, title: `Reintentar ${r.id}`,
+      note: r.note || '', retryOf: r.id, title: `Retry ${r.id}`,
     }))
     .on('cancel', 'click', () => reject(r, ''))
     .on('abandon', 'click', () => abandon(r));
@@ -293,11 +293,11 @@ export async function loadProposal(r: Request, cardElement: HTMLElement): Promis
       b.checked = Boolean(checked[i]);
       b.disabled = blocker !== undefined;
       const depNote = depNotes[i];
-      if (depNote) depNote.textContent = blocker !== undefined ? `Depende de la operación ${blocker + 1}, que no está seleccionada.` : '';
+      if (depNote) depNote.textContent = blocker !== undefined ? `Depends on operation ${blocker + 1}, which is not selected.` : '';
     });
     const n = boxes.filter((b) => b.checked).length;
     if (!applyBtn) return;
-    applyBtn.textContent = `Aplicar seleccionadas (${n})`;
+    applyBtn.textContent = `Apply selected (${n})`;
     applyBtn.disabled = n === 0;
   };
 
@@ -316,14 +316,14 @@ export async function loadProposal(r: Request, cardElement: HTMLElement): Promis
     if (!applyBtn || !note) return;
     const selected = boxes.map((b, i) => (b.checked ? i : -1)).filter((i) => i >= 0);
     const skipped = ops.length - selected.length;
-    if (!confirm(`Se aplicarán ${selected.length} operación(es)${skipped ? ` y ${skipped} quedarán descartadas` : ''}. La propuesta se cerrará. ¿Continuar?`)) return;
+    if (!confirm(`${plural(selected.length, 'operation', 'operations')} will be applied${skipped ? ` and ${skipped} discarded` : ''}. The proposal will be closed. Continue?`)) return;
     applyBtn.disabled = true;
     try {
       const res = await postJSON<AppliedResponse>(`/api/requests/${r.id}/apply`, { operations: selected, note: note.value });
       const results = res.request.review?.results || [];
       const ok = results.filter((x) => x.status === 'applied').length;
       const failed = results.filter((x) => !['applied', 'not_selected'].includes(x.status)).length;
-      toast(`${r.id}: ${ok} aplicada(s)${failed ? `, ${failed} con problemas` : ''}`, failed ? 'err' : '');
+      toast(`${r.id}: ${ok} applied${failed ? `, ${failed} with problems` : ''}`, failed ? 'err' : '');
       forget(r.id);
       await Promise.all([loadAll(), loadRequests()]);
       loadReport();
@@ -331,12 +331,12 @@ export async function loadProposal(r: Request, cardElement: HTMLElement): Promis
       route();
     } catch (err) {
       applyBtn.disabled = false;
-      toast('No se pudo aplicar: ' + message(err), 'err');
+      toast('Applying failed: ' + message(err), 'err');
     }
   }
 
   live.show('checking', false)
-    .add('live', 'bar', (bar) => bar.text('count', `${ops.length} operación(es) propuestas`)
+    .add('live', 'bar', (bar) => bar.text('count', `${plural(ops.length, 'operation', 'operations')} proposed`)
       .on('all', 'click', () => tickAll(true))
       .on('none', 'click', () => tickAll(false)));
   ops.forEach((op, i) => live.add('live', 'op', (row) => {
@@ -345,7 +345,7 @@ export async function loadProposal(r: Request, cardElement: HTMLElement): Promis
     boxes[i] = box;
     depNotes[i] = row.slot('depends');
     row.prop('check', 'checked', usable[i]).prop('check', 'disabled', !usable[i])
-      .attr('check', 'aria-label', 'Aplicar operación ' + (i + 1))
+      .attr('check', 'aria-label', 'Apply operation ' + (i + 1))
       .on('check', 'change', refresh)
       .toggle('row', 'bad', !usable[i])
       .text('number', `${i + 1}`)
@@ -370,7 +370,7 @@ export async function deleteRequests(ids: string[]): Promise<void> {
     if (res.ok) done++;
     else toast(`${id}: ${((await res.json().catch(() => ({}))) as Partial<ErrorResponse>).error || res.statusText}`, 'err');
   }
-  if (done) toast(done === 1 ? `${ids[0]} borrado` : `${done} encargos borrados`);
+  if (done) toast(done === 1 ? `${ids[0]} deleted` : `${done} requests deleted`);
   await loadRequests();
   state.stale = true;
   route();
@@ -379,28 +379,28 @@ export async function deleteRequests(ids: string[]): Promise<void> {
 // abandon marks failed a request nobody is working on any more (stalled), so it can be retried
 // or deleted; the server refuses it while the reviewer may still answer.
 async function abandon(r: Request): Promise<void> {
-  if (!confirm(`¿Marcar ${r.id} como fallido? Podrás reintentarlo o borrarlo. Si el revisor aún siguiera en marcha, su respuesta se descartaría.`)) return;
+  if (!confirm(`Mark ${r.id} as failed? You will be able to retry or delete it. If the reviewer were still running, its answer would be dropped.`)) return;
   try {
     await postJSON(`/api/requests/${r.id}/abandon`, {});
-    toast(`${r.id} marcado como fallido`);
+    toast(`${r.id} marked as failed`);
     await loadRequests();
     state.stale = true;
     route();
   } catch (err) {
-    toast('No se pudo marcar como fallido: ' + message(err), 'err');
+    toast('It could not be marked as failed: ' + message(err), 'err');
   }
 }
 
 export async function reject(r: Request, note: string): Promise<void> {
-  if (!confirm(`¿Rechazar ${r.id}? No se cambiará ningún dato.`)) return;
+  if (!confirm(`Reject ${r.id}? No data will be changed.`)) return;
   try {
     await postJSON(`/api/requests/${r.id}/reject`, { note });
-    toast(`${r.id} rechazada`);
+    toast(`${r.id} rejected`);
     forget(r.id);
     await loadRequests();
     state.stale = true;
     route();
   } catch (err) {
-    toast('No se pudo rechazar: ' + message(err), 'err');
+    toast('Rejecting failed: ' + message(err), 'err');
   }
 }

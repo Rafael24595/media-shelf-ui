@@ -38,60 +38,60 @@ describe('tones and texts', () => {
   });
   it('colour and name operation results', () => {
     assert.deepEqual(['applied', 'not_selected', 'conflict'].map(resultTone), ['ok', '', 'err']);
-    assert.equal(resultText({ index: 0, status: 'applied', id: 'MOV-0009' }), 'Aplicada · MOV-0009');
-    assert.equal(resultText({ index: 0, status: 'conflict', id: 'MOV-0009' }), 'Conflicto');
+    assert.equal(resultText({ index: 0, status: 'applied', id: 'MOV-0009' }), 'Applied · MOV-0009');
+    assert.equal(resultText({ index: 0, status: 'conflict', id: 'MOV-0009' }), 'Conflict');
     assert.equal(resultText({ index: 0, status: 'mystery' }), 'mystery');
   });
   it('say what a request asks for', () => {
-    assert.equal(requestSummary('catalog', ['a.jpg', 'b.jpg'], []), 'Catalogación · 2 foto(s)');
-    assert.equal(requestSummary('review', [], ['REV-0001', 'REV-0002']), 'Revisión · REV-0001, REV-0002');
-    assert.equal(requestSummary('other', [], []), 'Otro');
+    assert.equal(requestSummary('catalog', ['a.jpg', 'b.jpg'], []), 'Cataloging · 2 photos');
+    assert.equal(requestSummary('review', [], ['REV-0001', 'REV-0002']), 'Review · REV-0001, REV-0002');
+    assert.equal(requestSummary('other', [], []), 'Other');
   });
 });
 
 describe('describeOperation', () => {
   it('describes a new row with its title, original title and formats', () => {
     const d = describeOperation({ op: 'add_row', media: 'movie', fields: { edition_title: 'Alien', original_title: 'Alien!', formats: 'DVD', notes: '' }, why: 'foto 3', evidence: ['https://x.org/a', 'caja'] });
-    assert.equal(d.verb, 'Añadir película: ');
+    assert.equal(d.verb, 'Add movie: ');
     assert.equal(d.title, 'Alien');
     assert.equal(d.detail, ' · Alien! · DVD');
-    assert.deepEqual(d.fields, [{ name: 'Título de la edición', value: 'Alien' }, { name: 'Título original', value: 'Alien!' }, { name: 'Formatos', value: 'DVD' }]);
+    assert.deepEqual(d.fields, [{ name: 'Edition title', value: 'Alien' }, { name: 'Original title', value: 'Alien!' }, { name: 'Formats', value: 'DVD' }]);
     assert.equal(d.changes, null);
     assert.equal(d.why, 'foto 3');
     assert.deepEqual(d.evidence, [{ text: 'https://x.org/a', url: 'https://x.org/a' }, { text: 'caja', url: '' }]);
   });
   it('leaves out an original title equal to the edition title, and uses the platform', () => {
     const d = describeOperation({ op: 'add_row', media: 'video_game', fields: { edition_title: 'Halo', original_title: 'Halo', platform: 'Xbox' } });
-    assert.equal(d.verb, 'Añadir videojuego: ');
+    assert.equal(d.verb, 'Add video game: ');
     assert.equal(d.detail, ' · Xbox');
-    assert.equal(describeOperation({ op: 'add_row', media: 'movie' }).title, '(sin título)');
+    assert.equal(describeOperation({ op: 'add_row', media: 'movie' }).title, '(untitled)');
   });
   it('describes a change to a row with the current title and each change', () => {
     resetState({ data: { movie: items({ id: 'MOV-0001', edition_title: 'Alien' }) } });
     const d = describeOperation({ op: 'update_row', media: 'movie', id: 'MOV-0001', changes: { creator: { from: 'Ridley', to: 'Ridley Scott' }, notes: { from: '', to: 'x' } } });
-    assert.equal(d.verb, 'Cambiar MOV-0001');
+    assert.equal(d.verb, 'Change MOV-0001');
     assert.equal(d.title, ' · Alien');
-    assert.deepEqual(d.changes, [{ field: 'Director/a', from: 'Ridley', to: 'Ridley Scott' }, { field: 'Notas', from: '', to: 'x' }]);
+    assert.deepEqual(d.changes, [{ field: 'Director', from: 'Ridley', to: 'Ridley Scott' }, { field: 'Notes', from: '', to: 'x' }]);
     assert.equal(d.fields, null);
     assert.equal(describeOperation({ op: 'update_row', media: 'movie', id: 'MOV-0404' }).title, '');
   });
   it('describes a new entry with its reason, description and question', () => {
     const d = describeOperation({ op: 'add_entry', fields: { reason: 'ambiguous', description: 'd', question: 'q', candidates: 'a|b' } });
-    assert.equal(d.verb, 'Nueva entrada de revisión: ');
-    assert.equal(d.title, 'Ambiguo');
+    assert.equal(d.verb, 'New review entry: ');
+    assert.equal(d.title, 'Ambiguous');
     assert.deepEqual([d.description, d.question], ['d', 'q']);
-    assert.deepEqual(d.fields?.map((f) => f.name), ['Motivo', 'Descripción', 'Pregunta', 'Candidatos']);
+    assert.deepEqual(d.fields?.map((f) => f.name), ['Reason', 'Description', 'Question', 'Candidates']);
   });
   it('names a change to an entry by what it does', () => {
-    assert.equal(describeOperation({ op: 'update_entry', id: 'REV-0001', changes: { status: { from: 'open', to: 'resolved' } } }).verb, 'Resolver REV-0001');
-    assert.equal(describeOperation({ op: 'update_entry', id: 'REV-0001', changes: { status: { from: '', to: 'discarded' } } }).verb, 'Descartar REV-0001');
+    assert.equal(describeOperation({ op: 'update_entry', id: 'REV-0001', changes: { status: { from: 'open', to: 'resolved' } } }).verb, 'Resolve REV-0001');
+    assert.equal(describeOperation({ op: 'update_entry', id: 'REV-0001', changes: { status: { from: '', to: 'discarded' } } }).verb, 'Discard REV-0001');
     const d = describeOperation({ op: 'update_entry', id: 'REV-0001', changes: { notes: { from: '', to: 'n' } } });
-    assert.equal(d.verb, 'Cambiar REV-0001');
-    assert.deepEqual(d.changes, [{ field: 'Notas', from: '', to: 'n' }]);
+    assert.equal(d.verb, 'Change REV-0001');
+    assert.deepEqual(d.changes, [{ field: 'Notes', from: '', to: 'n' }]);
   });
   it('only names an unknown operation', () => {
     const d = describeOperation({ op: 'explode', why: 'no', evidence: ['x'] });
-    assert.deepEqual([d.verb, d.title, d.why, d.evidence, d.changes, d.fields], ['', 'Operación desconocida: explode', '', [], null, null]);
+    assert.deepEqual([d.verb, d.title, d.why, d.evidence, d.changes, d.fields], ['', 'Unknown operation: explode', '', [], null, null]);
   });
 });
 
@@ -212,16 +212,16 @@ describe('activityNote', () => {
   const now = new Date('2026-12-02T21:30:00');
   it('says since when and how long ago while the request is moving', () => {
     assert.equal(activityNote(request({ status: 'pending', created: '2026-12-02T21:29:30' }), 'queued', now, { review: 600 }),
-      'Desde las 21:29 (hace menos de 1 min) · ningún revisor la ha cogido aún.');
+      'Since 21:29 (less than 1 min ago) · no reviewer has taken it yet.');
     assert.equal(activityNote(request({ status: 'in_progress', claimed_at: '2026-12-02T21:23:00' }), 'working', now, { review: 600 }),
-      'Desde las 21:23 (hace 7 min).');
+      'Since 21:23 (7 min ago).');
     assert.equal(activityNote(request({ status: 'in_progress' }), 'working', now, { review: 600 }), '', 'nothing to add without dates');
   });
   it('warns that a stalled request will not move, with the limit it went past', () => {
     assert.equal(activityNote(request({ status: 'in_progress', claimed_at: '2026-12-02T20:55:44' }), 'stalled', now, { review: 600 }),
-      'Sin respuesta desde las 20:55, más que el límite del aviso (10 min): el revisor probablemente se interrumpió y no va a terminarla. Márcala como fallida para reintentarla o borrarla.');
+      'No answer since 20:55, longer than the notifier\'s limit (10 min): the reviewer was probably stopped and will not finish it. Mark it as failed to retry or delete it.');
     assert.equal(activityNote(request({ status: 'pending', created: '2026-12-01T09:05:00' }), 'stalled', now, { review: 600 }),
-      'Sin revisor desde el 1/12/2026 a las 09:05, más que el límite del aviso (10 min): nadie la va a coger. Márcala como fallida para reintentarla, o cancélala.');
+      'No reviewer since 01/12/2026 at 09:05, longer than the notifier\'s limit (10 min): nobody will take it. Mark it as failed to retry it, or cancel it.');
   });
   it('is empty for a request that is not with its reviewer', () => {
     assert.equal(activityNote(request({ status: 'proposed' }), '', now, { review: 600 }), '');
@@ -232,10 +232,10 @@ describe('pollText', () => {
   const at = new Date(2026, 11, 2, 19, 52, 10);
   it('counts the requests with their reviewer and says when the page last asked', () => {
     const reqs = [request({ status: 'pending' }), request({ status: 'in_progress' }), request({ status: 'proposed' })];
-    assert.equal(pollText(reqs, at, false), 'Esperando al revisor (2) · última comprobación 19:52:10');
+    assert.equal(pollText(reqs, at, false), 'Waiting for the reviewer (2) · last checked 19:52:10');
   });
   it('says it is paused while the drawer is open', () => {
-    assert.equal(pollText([request({ status: 'in_progress' })], at, true), 'En pausa mientras la ficha está abierta · última comprobación 19:52:10');
+    assert.equal(pollText([request({ status: 'in_progress' })], at, true), 'Paused while the item is open · last checked 19:52:10');
   });
   it('is empty when nobody is waiting, so the line is not shown', () => {
     assert.equal(pollText([request({ status: 'proposed' }), request({ status: 'pending', problem: 'x' })], at, false), '');
@@ -244,7 +244,7 @@ describe('pollText', () => {
   it('does not count stalled requests', () => {
     const at2 = new Date('2026-12-02T21:30:00');
     const reqs = [request({ status: 'in_progress', claimed_at: '2026-12-02T20:55:44' }), request({ status: 'pending', created: '2026-12-02T21:28:00' })];
-    assert.equal(pollText(reqs, at2, false, { review: 600 }), 'Esperando al revisor (1) · última comprobación 21:30:00');
+    assert.equal(pollText(reqs, at2, false, { review: 600 }), 'Waiting for the reviewer (1) · last checked 21:30:00');
     assert.equal(pollText(reqs.slice(0, 1), at2, false, { review: 600 }), '');
   });
   it('is empty until the requests have been read', () => {
@@ -270,8 +270,8 @@ describe('reviewerWatch and a reviewer that beats', () => {
   });
   it('tells the last beat while working, and that it stopped once stalled', () => {
     assert.equal(activityNote(beating('2026-12-02T21:58:30'), 'working', now, limits),
-      'Desde las 17:00 (hace 300 min) · último latido hace 1 min.');
+      'Since 17:00 (300 min ago) · last heartbeat 1 min ago.');
     assert.equal(activityNote(beating('2026-12-02T21:50:00'), 'stalled', now, limits),
-      'Sin latido del revisor desde las 21:50, más de 5 min: probablemente se interrumpió y no va a terminarla. Márcala como fallida para reintentarla o borrarla.');
+      'No heartbeat from the reviewer since 21:50, more than 5 min: it was probably stopped and will not finish it. Mark it as failed to retry or delete it.');
   });
 });

@@ -56,12 +56,12 @@ async function run(action: 'publish' | 'pull'): Promise<void> {
       await loadAll();
       state.stale = true;
       route();
-      toast('Cambios remotos descargados');
+      toast('Remote changes downloaded');
     }
     loadReport();
   } else {
     const body = answer.body;
-    toast(body.error === 'sync failed' ? failedMessage(action, Boolean(body.undone)) : 'No se pudo sincronizar: ' + (body.message || body.error), 'err');
+    toast(body.error === 'sync failed' ? failedMessage(action, Boolean(body.undone)) : 'Sync failed: ' + (body.message || body.error), 'err');
     await refresh();
   }
   draw();
@@ -72,7 +72,7 @@ function draw(): void {
   const v = syncView(status, state.report, running);
   if (!v || !(v.problem || v.incoming || v.pull || v.publish)) { host.replaceChildren(); return; }
   const f = render('components/sync-bar');
-  if (v.problem) f.attr('problem', 'title', 'Último intento de sincronizar: ' + v.problem);
+  if (v.problem) f.attr('problem', 'title', 'Last sync attempt: ' + v.problem);
   if (v.incoming) f.text('incoming', v.incoming.label).attr('incoming', 'title', v.incoming.title);
   if (v.pull) f.text('pull', v.pull.label).prop('pull', 'disabled', v.pull.disabled).on('pull', 'click', () => run('pull'));
   if (v.publish) {

@@ -40,27 +40,27 @@ export const groupTitle = (group: CoverGroup, shown = group.candidates.length): 
 
 // groupNote says why a source has nothing to offer ("" when it has).
 export function groupNote(group: CoverGroup, shown = group.candidates.length): string {
-  if (group.error) return `no se pudo consultar: ${group.error}`;
-  return shown ? '' : 'sin resultados';
+  if (group.error) return `could not be queried: ${group.error}`;
+  return shown ? '' : 'no results';
 }
 
 // noCandidates explains a lookup that offers nothing to choose, or "" when it does.
 export function noCandidates(groups: CoverGroup[]): string {
-  if (!groups.length) return 'No hay ninguna fuente de portadas configurada para este tipo.';
+  if (!groups.length) return 'No cover source is configured for this media type.';
   if (groups.some((g) => g.candidates.length)) return '';
   const failed = groups.filter((g) => g.error).map((g) => `${g.source}: ${g.error}`);
-  return failed.length ? `No se ha encontrado ninguna portada (${failed.join('; ')})` : 'No se ha encontrado ninguna portada';
+  return failed.length ? `No cover found (${failed.join('; ')})` : 'No cover found';
 }
 
-// lookupMessage explains a failed cover lookup (every source failed) in Spanish.
+// lookupMessage explains a failed cover lookup (every source failed).
 export function lookupMessage(status: number, body: Partial<ErrorResponse>): string {
-  if (status === 502) return `No se pudo consultar ninguna fuente: ${body.message || body.error}`;
-  if (status === 404) return 'No hay carpeta de imágenes configurada (images_dir).';
+  if (status === 502) return `No source could be queried: ${body.message || body.error}`;
+  if (status === 404) return 'No images folder is configured (images_dir).';
   return body.message || body.error || `Error ${status}`;
 }
 
-// imageCount is the heading of the section: "Imágenes (3)", or just "Imágenes".
-export const imageCount = (images: unknown[]): string => (images.length ? `Imágenes (${images.length})` : 'Imágenes');
+// imageCount is the heading of the section: "Images (3)", or just "Images".
+export const imageCount = (images: unknown[]): string => (images.length ? `Images (${images.length})` : 'Images');
 
 // thumbURL is the address of an item's cover thumbnail (ADR-0017); the version makes a new
 // cover a new address, so the browser can keep each one for good.

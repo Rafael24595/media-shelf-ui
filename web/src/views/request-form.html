@@ -6,18 +6,18 @@
 
 <div data-slot="general"></div>
 <div class="form">
-  <label class="k" data-slot="notifier-label">Avisar a</label>
+  <label class="k" data-slot="notifier-label">Notify</label>
   <div data-slot="notifier-row"><select data-slot="notifier"><template data-slot="option"><option data-slot="option"></option></template></select></div>
-  <label class="k">Qué se pide</label>
+  <label class="k">What is asked</label>
   <div>
     <div data-slot="what"></div>
-    <div class="help">Quien revise no cambia tus datos: deja una propuesta que apruebas en «Propuestas».</div>
+    <div class="help">The reviewer does not change your data: it leaves a proposal that you approve in “Proposals”.</div>
   </div>
-  <label class="k">Nota</label>
-  <div><textarea placeholder="Instrucciones para quien revise (opcional): de qué estantería son, qué ya has comprobado…" data-slot="note"></textarea></div>
-  <label class="k" data-slot="photos-label">Fotos</label>
+  <label class="k">Note</label>
+  <div><textarea placeholder="Instructions for the reviewer (optional): which shelf they are from, what you have already checked…" data-slot="note"></textarea></div>
+  <label class="k" data-slot="photos-label">Photos</label>
   <div class="picker" data-slot="photos-row">
-    <div class="opsbar" data-slot="photos-choice"><span class="sub" data-slot="photos-count"></span><button type="button" class="link" data-slot="photos-all">Todas</button><button type="button" class="link" data-slot="photos-none">Ninguna</button></div>
+    <div class="opsbar" data-slot="photos-choice"><span class="sub" data-slot="photos-count"></span><button type="button" class="link" data-slot="photos-all">All</button><button type="button" class="link" data-slot="photos-none">None</button></div>
     <div class="pgrid" data-slot="photos">
       <template data-slot="photo"><div class="pitem" data-slot="cell"><button type="button" class="thumb" data-slot="thumb"><img loading="lazy" data-slot="img"><span class="badge" data-slot="badge">✓</span></button><button type="button" class="pzoom" data-slot="zoom">⤢</button><div class="pname" data-slot="name"></div></div></template>
     </div>

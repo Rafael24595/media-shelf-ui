@@ -1,4 +1,4 @@
-// Fotos (/photos): photos waiting to be cataloged, with upload, and the other folders. The
+// Photos (/photos): photos waiting to be cataloged, with upload, and the other folders. The
 // markup is in photos.html (ADR-0012).
 
 import { dropTarget, openLightbox, uploadButton, uploadPhotos } from '../components/photos.js';
@@ -13,10 +13,10 @@ import { requestForm } from './proposals.js';
 
 // the folders shown, in order: [folder, title, help, open]
 const SECTIONS: [folder: string, title: string, help: string, open: boolean][] = [
-  ['pending', 'Pendientes de catalogar', 'Fotos de artículos nuevos. La app las guarda; catalogarlas es trabajo de Claude (skill media-shelf-add-from-images).', true],
-  ['review', 'Revisión', 'Fotos que responden a entradas de la cola. Asígnalas y súbelas desde la cola de revisión.', true],
-  ['pending/processed', 'Catalogadas', '', false],
-  ['review/processed', 'Revisión cerrada', '', false],
+  ['pending', 'Waiting to be cataloged', 'Photos of new items. The app keeps them; cataloging them is work for Claude (skill media-shelf-add-from-images).', true],
+  ['review', 'Review', 'Photos that answer entries of the queue. Assign and upload them from the review queue.', true],
+  ['pending/processed', 'Cataloged', '', false],
+  ['review/processed', 'Review closed', '', false],
 ];
 
 // ChoiceBar is the bar to choose the photos of the catalog request.
@@ -56,7 +56,7 @@ export function renderPhotos(): void {
           if (!choosing) { p.show('check', false); return; }
           const cell = p.slot('cell');
           p.prop('check', 'checked', !leftOut.has(n)).toggle('cell', 'out', leftOut.has(n))
-            .attr('check', 'aria-label', 'Pedir catalogación de ' + n).attr('check', 'title', 'Incluir en la catalogación')
+            .attr('check', 'aria-label', 'Ask to catalog ' + n).attr('check', 'title', 'Include in the cataloging')
             .on('check', 'change', (e) => {
               const on = checkedOf(e);
               if (on) leftOut.delete(n); else leftOut.add(n);
@@ -77,8 +77,8 @@ export function renderPhotos(): void {
   function drawPending(s: Fragment, names: string[]): void {
     const requests = openCatalogRequests();
     dropTarget(s.slot('section'), upload);
-    s.replace('upload', uploadButton('Subir fotos…', upload))
-      .on('ask', 'click', () => requestForm({ kind: 'catalog', photos: chosenPhotos(names, leftOut), title: 'Pedir catalogación', fixedPhotos: true }))
+    s.replace('upload', uploadButton('Upload photos…', upload))
+      .on('ask', 'click', () => requestForm({ kind: 'catalog', photos: chosenPhotos(names, leftOut), title: 'Ask for cataloging', fixedPhotos: true }))
       .on('choose-all', 'click', () => { leftOut.clear(); draw(); })
       .on('choose-none', 'click', () => { for (const n of names) leftOut.add(n); draw(); })
       .show('requests-row', requests.length > 0);
@@ -89,8 +89,8 @@ export function renderPhotos(): void {
   // sent) and enables marking or unmarking them all when it changes something
   function drawChoice({ chosen, ask, all, none }: ChoiceBar, names: string[]): void {
     const n = chosenPhotos(names, leftOut).length;
-    chosen.textContent = `${n} de ${names.length} elegidas`;
-    ask.textContent = `Pedir catalogación (${n})`;
+    chosen.textContent = `${n} of ${names.length} chosen`;
+    ask.textContent = `Ask for cataloging (${n})`;
     ask.disabled = n === 0;
     all.disabled = n === names.length;
     none.disabled = n === 0;

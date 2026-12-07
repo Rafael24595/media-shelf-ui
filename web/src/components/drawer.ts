@@ -8,7 +8,7 @@ import { confirmLeave, parseRoute, route, slugOf } from '../core/urls.js';
 export function openDrawer(title: string, bodyNodes: Child | Child[], footerNodes: Child | Child[]): void {
   const d = $('#drawer');
   d.replaceChildren(
-    el('header', {}, el('h2', {}, title), el('button', { 'aria-label': 'Cerrar', onclick: () => closeDrawer() }, '✕')),
+    el('header', {}, el('h2', {}, title), el('button', { 'aria-label': 'Close', onclick: () => closeDrawer() }, '✕')),
     el('div', { class: 'body' }, bodyNodes),
     el('footer', {}, footerNodes));
   d.hidden = false;

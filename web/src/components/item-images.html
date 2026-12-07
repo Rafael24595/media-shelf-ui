@@ -6,18 +6,18 @@
 
 <section class="iimages" data-slot="section">
   <div class="iimages-head">
-    <strong data-slot="title">Imágenes</strong>
+    <strong data-slot="title">Images</strong>
     <span class="spacer"></span>
     <span data-slot="upload"></span>
-    <button type="button" data-slot="find" title="Busca la portada en las fuentes configuradas para este tipo, agrupada por fuente. No se guarda nada hasta que elijas una.">Buscar portada…</button>
+    <button type="button" data-slot="find" title="Looks the cover up in the sources set for this media type, grouped by source. Nothing is saved until you pick one.">Find cover…</button>
   </div>
   <div class="iimages-list" data-slot="list">
     <template data-slot="image">
       <figure class="iimage" data-slot="fig">
-        <button type="button" class="thumb" data-slot="thumb"><img loading="lazy" decoding="async" alt="" data-slot="img"><span class="badge" data-slot="badge">Portada</span></button>
+        <button type="button" class="thumb" data-slot="thumb"><img loading="lazy" decoding="async" alt="" data-slot="img"><span class="badge" data-slot="badge">Cover</span></button>
         <figcaption>
-          <button type="button" class="link" data-slot="cover">Usar como portada</button>
-          <button type="button" class="link" data-slot="remove">Quitar</button>
+          <button type="button" class="link" data-slot="cover">Use as cover</button>
+          <button type="button" class="link" data-slot="remove">Remove</button>
         </figcaption>
       </figure>
     </template>
@@ -35,8 +35,8 @@
                 <figcaption>
                   <div class="icand-title" data-slot="title"></div>
                   <div class="meta" data-slot="note"></div>
-                  <button type="button" class="primary" data-slot="as-cover">Usar como portada</button>
-                  <button type="button" class="link" data-slot="add">Añadir sin más</button>
+                  <button type="button" class="primary" data-slot="as-cover">Use as cover</button>
+                  <button type="button" class="link" data-slot="add">Just add it</button>
                 </figcaption>
               </figure>
             </template>

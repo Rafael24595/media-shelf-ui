@@ -6,6 +6,7 @@ import { chipEditor } from './fields.js';
 import { loadPhotos } from '../core/api.js';
 import type { ErrorResponse, Photo, UploadResponse } from '../core/api-types.js';
 import { el, toast } from '../core/dom.js';
+import { plural } from '../core/labels.js';
 import { PHOTO_FOLDERS, photoExists, photoShown, photosIn, photoThumbURL, skipReason, wrapIndex, zoomPoint } from '../core/photos.js';
 import type { Shown } from '../core/photos.js';
 import { state } from '../core/state.js';
@@ -20,12 +21,12 @@ export function photoStrip(names: string[], fresh: Set<string> = new Set()): HTM
   const found = names.filter(photoExists);
   for (const n of names) {
     if (!photoExists(n)) {
-      strip.add('photos', 'missing', (m) => m.text('missing', `${n} (no encontrada)`));
+      strip.add('photos', 'missing', (m) => m.text('missing', `${n} (not found)`));
       continue;
     }
     strip.add('photos', 'photo', (p) => p
       .toggle('thumb', 'fresh', fresh.has(n))
-      .attr('thumb', 'title', n + (fresh.has(n) ? ' · nueva: se añadirá a la entrada' : ''))
+      .attr('thumb', 'title', n + (fresh.has(n) ? ' · new: it will be added to the entry' : ''))
       .on('thumb', 'click', () => openLightbox(found, found.indexOf(n)))
       .attr('img', 'src', photoThumbURL(n)).attr('img', 'alt', n)
       .show('badge', fresh.has(n)));
@@ -47,8 +48,8 @@ export function openLightbox(names: string[], index = 0, shownOf: (name: string)
   const lb = new Fragment(box);
   const img = lb.slot<HTMLImageElement>('img');
   const stage = lb.slot('stage');
-  const setHint = () => lb.text('hint', loading ? 'Cargando a tamaño completo…'
-    : box.classList.contains('zoom') ? 'Clic para ajustar a la pantalla' : 'Clic en la foto para ampliar');
+  const setHint = () => lb.text('hint', loading ? 'Loading full size…'
+    : box.classList.contains('zoom') ? 'Click to fit the screen' : 'Click the photo to zoom in');
   function show(n: number): void {
     i = wrapIndex(n, names.length);
     box.classList.remove('zoom');
@@ -56,7 +57,7 @@ export function openLightbox(names: string[], index = 0, shownOf: (name: string)
     const { thumb, full } = shownOf(name);
     loading = full;
     setHint();
-    lb.attr('img', 'src', thumb).text('caption', name).text('counter', many ? `${i + 1} de ${names.length}` : '');
+    lb.attr('img', 'src', thumb).text('caption', name).text('counter', many ? `${i + 1} of ${names.length}` : '');
     // loaded and decoded aside, so the swap does not stall on a large picture; the one of
     // the picture left behind stops loading
     stopLoading();
@@ -123,12 +124,12 @@ export function openLightbox(names: string[], index = 0, shownOf: (name: string)
 export async function uploadPhotos(chosen: FileList | File[], { folder, entry = '' }: { folder: string; entry?: string }): Promise<Photo[]> {
   const files = [...chosen];
   if (!files.length) return [];
-  if (!state.photos?.configured) { toast('Configura photos_dir para poder subir fotos.', 'err'); return []; }
+  if (!state.photos?.configured) { toast('Configure photos_dir to upload photos.', 'err'); return []; }
   const form = new FormData();
   for (const f of files) form.append('files', f, f.name);
   const q = new URLSearchParams({ folder });
   if (entry) q.set('entry', entry);
-  toast(`Subiendo ${files.length} foto(s)…`);
+  toast(`Uploading ${plural(files.length, 'photo', 'photos')}…`);
   let res: UploadResponse;
   try {
     const r = await fetch(`/api/photos?${q}`, { method: 'POST', body: form, headers: { 'X-Media-Shelf': 'upload' } });
@@ -136,12 +137,12 @@ export async function uploadPhotos(chosen: FileList | File[], { folder, entry = 
     if (!body.photos) throw new Error(body.error || r.statusText);
     res = { photos: body.photos, skipped: body.skipped ?? [] };
   } catch (err) {
-    toast('No se pudieron subir las fotos: ' + (err instanceof Error ? err.message : String(err)), 'err');
+    toast('The photos could not be uploaded: ' + (err instanceof Error ? err.message : String(err)), 'err');
     return [];
   }
   await loadPhotos();
-  if (res.photos.length) toast(`${res.photos.length} foto(s) subida(s)${entry ? ' a ' + entry : ''}`);
-  for (const s of res.skipped) toast(`${s.name || 'Fichero'} no se ha subido: ${skipReason(s.reason)}`, 'err');
+  if (res.photos.length) toast(`${plural(res.photos.length, 'photo', 'photos')} uploaded${entry ? ' to ' + entry : ''}`);
+  for (const s of res.skipped) toast(`${s.name || 'A file'} was not uploaded: ${skipReason(s.reason)}`, 'err');
   return res.photos;
 }
 
@@ -190,12 +191,12 @@ export function photoPicker(initial: string[], onChange: (names: string[]) => vo
     const found = chosen.filter(photoExists);
     for (const n of chosen) {
       picker.add('chosen', 'photo', (p) => {
-        p.attr('remove', 'aria-label', 'Quitar ' + n).on('remove', 'click', () => set(chosen.filter((x) => x !== n)));
+        p.attr('remove', 'aria-label', 'Remove ' + n).on('remove', 'click', () => set(chosen.filter((x) => x !== n)));
         if (photoExists(n)) {
           p.attr('thumb', 'title', n).on('thumb', 'click', () => openLightbox(found, found.indexOf(n)))
             .attr('img', 'src', photoThumbURL(n)).attr('img', 'alt', n).show('missing', false);
         } else {
-          p.text('missing', `${n} (no encontrada)`).show('thumb', false);
+          p.text('missing', `${n} (not found)`).show('thumb', false);
         }
       });
     }
@@ -213,17 +214,17 @@ export function photoPicker(initial: string[], onChange: (names: string[]) => vo
     inFolder.forEach((name, i) => picker.add('grid', 'photo', (p) => {
       const on = chosen.includes(name);
       p.toggle('cell', 'on', on)
-        .attr('thumb', 'title', (on ? 'Quitar ' : 'Añadir ') + name)
+        .attr('thumb', 'title', (on ? 'Remove ' : 'Add ') + name)
         .on('thumb', 'click', () => set(on ? chosen.filter((x) => x !== name) : [...chosen, name]))
         .attr('img', 'src', photoThumbURL(name)).attr('img', 'alt', name)
-        .attr('zoom', 'title', 'Ver ' + name).attr('zoom', 'aria-label', 'Ver ' + name)
+        .attr('zoom', 'title', 'View ' + name).attr('zoom', 'aria-label', 'View ' + name)
         .on('zoom', 'click', () => openLightbox(inFolder, i))
         .text('name', name)
         .show('badge', on);
     }));
   }
 
-  picker.replace('upload', uploadButton('Subir fotos…', upload));
+  picker.replace('upload', uploadButton('Upload photos…', upload));
   dropTarget(root, upload);
   drawChosen();
   drawGrid();

@@ -8,6 +8,7 @@
 import { dropTarget, openLightbox, uploadButton } from './photos.js';
 import type { CoverCandidate, CoverCandidates, ErrorResponse, Image, ImageList, ImageUploadResponse } from '../core/api-types.js';
 import { toast } from '../core/dom.js';
+import { plural } from '../core/labels.js';
 import { candidateNote, groupNote, groupTitle, imageCount, imageThumbURL, imageURL, lookupMessage, noCandidates, previewURL } from '../core/images.js';
 import { skipReason } from '../core/photos.js';
 import { Fragment, render } from '../core/template.js';
@@ -54,8 +55,8 @@ export async function itemImages(media: string, id: string): Promise<HTMLElement
       f.attr('img', 'src', imageThumbURL(media, id, im)).attr('img', 'alt', im.name)
         .attr('thumb', 'title', im.name)
         .on('thumb', 'click', () => openLightbox(images.map((x) => x.name), i, shownOf))
-        .on('cover', 'click', () => change('POST', `${base}/${encodeURIComponent(im.name)}/cover`, 'Portada cambiada'))
-        .on('remove', 'click', () => change('DELETE', `${base}/${encodeURIComponent(im.name)}`, `${im.name} quitada (se guarda en .deleted)`))
+        .on('cover', 'click', () => change('POST', `${base}/${encodeURIComponent(im.name)}/cover`, 'Cover changed'))
+        .on('remove', 'click', () => change('DELETE', `${base}/${encodeURIComponent(im.name)}`, `${im.name} removed (kept in .deleted)`))
         .show('badge', im.cover).show('cover', !im.cover);
     }));
     sec.slot('list').hidden = images.length === 0;
@@ -72,7 +73,7 @@ export async function itemImages(media: string, id: string): Promise<HTMLElement
 
   async function change(method: string, url: string, done: string): Promise<void> {
     const r = await call<unknown>(method, url);
-    if (!r.ok) { toast('No se pudo cambiar la imagen: ' + (r.body.message || r.body.error), 'err'); return; }
+    if (!r.ok) { toast('The image could not be changed: ' + (r.body.message || r.body.error), 'err'); return; }
     toast(done);
     await reload();
   }
@@ -85,19 +86,19 @@ export async function itemImages(media: string, id: string): Promise<HTMLElement
     const cover = !images.some((im) => im.cover);
     const res = await fetch(`${base}?cover=${cover}`, { method: 'POST', body: form, headers: { 'X-Media-Shelf': 'upload' } });
     const body: Partial<ImageUploadResponse & ErrorResponse> = await res.json().catch(() => ({}));
-    if (!body.images) { toast('No se pudieron subir las imágenes: ' + (body.message || body.error), 'err'); return; }
-    if (body.images.length) toast(`${body.images.length} imagen(es) añadida(s)${cover ? '; la primera es la portada' : ''}`);
-    for (const s of body.skipped || []) toast(`${s.name || 'Fichero'} no se ha subido: ${skipReason(s.reason)}`, 'err');
+    if (!body.images) { toast('The images could not be uploaded: ' + (body.message || body.error), 'err'); return; }
+    if (body.images.length) toast(`${plural(body.images.length, 'image', 'images')} added${cover ? '; the first one is the cover' : ''}`);
+    for (const s of body.skipped || []) toast(`${s.name || 'A file'} was not uploaded: ${skipReason(s.reason)}`, 'err');
     await reload();
   }
 
   async function find(): Promise<void> {
     const btn = sec.slot<HTMLButtonElement>('find');
     btn.disabled = true;
-    btn.textContent = 'Buscando…';
+    btn.textContent = 'Searching…';
     const r = await call<CoverCandidates>('GET', `/api/items/${encodeURIComponent(media)}/${encodeURIComponent(id)}/covers`);
     btn.disabled = false;
-    btn.textContent = 'Buscar portada…';
+    btn.textContent = 'Find cover…';
     hideFound();
     if (!r.ok) { toast(lookupMessage(r.status, r.body), 'err'); return; }
     const groups = r.body.groups;
@@ -108,7 +109,7 @@ export async function itemImages(media: string, id: string): Promise<HTMLElement
     const total = () => {
       const n = shown();
       sec.slot('found').hidden = n === 0;
-      sec.text('found-title', `Encontradas (${n}). No se guarda nada hasta que elijas:`);
+      sec.text('found-title', `Found (${n}). Nothing is saved until you choose:`);
     };
     for (const g of groups) {
       sec.add('groups', 'group', (copy) => {
@@ -127,7 +128,7 @@ export async function itemImages(media: string, id: string): Promise<HTMLElement
             removeOnError(f.slot('img'), f.slot('fig'), count);
             f.attr('img', 'src', previewURL(c)).attr('img', 'alt', c.title)
               .text('title', c.title).text('note', candidateNote(c))
-              .attr('link', 'title', 'Ver en ' + c.source)
+              .attr('link', 'title', 'See on ' + c.source)
               .on('as-cover', 'click', () => accept(c, true))
               .on('add', 'click', () => accept(c, false));
             if (c.page) f.href('link', c.page);
@@ -146,13 +147,13 @@ export async function itemImages(media: string, id: string): Promise<HTMLElement
 
   async function accept(candidate: CoverCandidate, cover: boolean): Promise<void> {
     const r = await call<unknown>('POST', `${base}/fetch`, { url: candidate.url, cover });
-    if (!r.ok) { toast('No se pudo descargar: ' + (r.body.message || r.body.error), 'err'); return; }
-    toast(cover ? 'Portada guardada' : 'Imagen añadida');
+    if (!r.ok) { toast('The download failed: ' + (r.body.message || r.body.error), 'err'); return; }
+    toast(cover ? 'Cover saved' : 'Image added');
     hideFound();
     await reload();
   }
 
-  sec.replace('upload', uploadButton('Subir imágenes…', upload));
+  sec.replace('upload', uploadButton('Upload images…', upload));
   // the lookup is offered only when sources are configured for the media type (ADR-0016)
   if (first.body.cover_lookup) sec.on('find', 'click', find);
   else sec.show('find', false);

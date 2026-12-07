@@ -23,38 +23,38 @@ test('in step with the remote, the bar is empty', () => {
 
 test('local changes give the publish button with their count', () => {
   const v = syncView(status({ changes: 3 }), ok);
-  assert.equal(v?.publish?.label, 'Publicar (3)');
+  assert.equal(v?.publish?.label, 'Publish (3)');
   assert.equal(v?.publish?.disabled, false);
-  assert.equal(v?.publish?.title, 'Publica 3 cambios locales en la copia remota');
-  assert.equal(syncView(status({ changes: 1 }), ok)?.publish?.title, 'Publica 1 cambio local en la copia remota');
+  assert.equal(v?.publish?.title, 'Publishes 3 local changes to the remote copy');
+  assert.equal(syncView(status({ changes: 1 }), ok)?.publish?.title, 'Publishes 1 local change to the remote copy');
 });
 
 test('validation errors block publishing', () => {
   const v = syncView(status({ changes: 2 }), report(1));
   assert.equal(v?.publish?.disabled, true);
-  assert.match(v?.publish?.title ?? '', /errores de validación/);
+  assert.match(v?.publish?.title ?? '', /validation errors/);
 });
 
 test('remote changes give the notice and, without local changes, the download button', () => {
   const v = syncView(status({ incoming: 2 }), ok);
-  assert.equal(v?.incoming?.label, '2 cambios remotos');
-  assert.deepEqual(v?.pull, { label: 'Descargar', disabled: false });
+  assert.equal(v?.incoming?.label, '2 remote changes');
+  assert.deepEqual(v?.pull, { label: 'Download', disabled: false });
   assert.equal(v?.publish, null);
-  assert.equal(syncView(status({ incoming: 1 }), ok)?.incoming?.label, '1 cambio remoto');
+  assert.equal(syncView(status({ incoming: 1 }), ok)?.incoming?.label, '1 remote change');
 });
 
 test('with changes on both sides only publishing is offered', () => {
   const v = syncView(status({ changes: 1, incoming: 2 }), ok);
   assert.equal(v?.pull, null);
-  assert.match(v?.incoming?.title ?? '', /Publica los tuyos/);
-  assert.match(v?.publish?.title ?? '', /también trae los cambios remotos/);
+  assert.match(v?.incoming?.title ?? '', /Publish yours/);
+  assert.match(v?.publish?.title ?? '', /brings the remote changes too/);
 });
 
 test('while an action runs the buttons say so and are disabled', () => {
   let v = syncView(status({ changes: 2 }), ok, 'publish');
-  assert.deepEqual(v?.publish, { label: 'Publicando…', disabled: true, title: 'Publica 2 cambios locales en la copia remota' });
+  assert.deepEqual(v?.publish, { label: 'Publishing…', disabled: true, title: 'Publishes 2 local changes to the remote copy' });
   v = syncView(status({ incoming: 1 }), ok, 'pull');
-  assert.deepEqual(v?.pull, { label: 'Descargando…', disabled: true });
+  assert.deepEqual(v?.pull, { label: 'Downloading…', disabled: true });
   v = syncView(status({ changes: 1, busy: true }), ok);
   assert.equal(v?.publish?.disabled, true, 'another tab or request is syncing');
 });
@@ -64,8 +64,8 @@ test('the last failure is passed on', () => {
 });
 
 test('published message', () => {
-  assert.equal(publishedMessage(1), 'Publicado 1 cambio');
-  assert.equal(publishedMessage(4), 'Publicados 4 cambios');
+  assert.equal(publishedMessage(1), 'Published 1 change');
+  assert.equal(publishedMessage(4), 'Published 4 changes');
 });
 
 test('a folder broken by a failed action still shows the failure', () => {
@@ -74,6 +74,6 @@ test('a folder broken by a failed action still shows the failure', () => {
 });
 
 test('failure messages say whether the attempt was undone', () => {
-  assert.match(failedMessage('publish', true), /^No se pudo publicar; se ha deshecho el intento/);
-  assert.match(failedMessage('pull', false), /^No se pudieron descargar los cambios\. Revisa la carpeta/);
+  assert.match(failedMessage('publish', true), /^Publishing failed; the attempt was undone/);
+  assert.match(failedMessage('pull', false), /^Downloading the changes failed\. Check the data folder/);
 });

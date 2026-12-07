@@ -20,13 +20,13 @@ describe('tableColumns', () => {
   });
   it('shows the platform instead for video games', () => {
     const cols = new Map(tableColumns('video_game'));
-    assert.equal(cols.get('platform'), 'Plataforma');
+    assert.equal(cols.get('platform'), 'Platform');
     assert.ok(!cols.has('formats'));
   });
   it('names the creator and consumed columns for the media type', () => {
     const cols = new Map(tableColumns('book'));
-    assert.equal(cols.get('creator'), 'Autor/a');
-    assert.equal(cols.get('consumed'), 'Leído');
+    assert.equal(cols.get('creator'), 'Author');
+    assert.equal(cols.get('consumed'), 'Read');
   });
 });
 
@@ -57,11 +57,11 @@ describe('searchFields and searchedFields', () => {
 
 describe('searchPlaceholder', () => {
   it('says where the search looks', () => {
-    assert.equal(searchPlaceholder('movie', view('movie')), 'Buscar título, creador, actor, país, etiqueta…');
-    assert.equal(searchPlaceholder('book', view('book')), 'Buscar título, creador, país, etiqueta…', 'books have no cast');
-    assert.equal(searchPlaceholder('movie', view('movie', 'in=tags&in=original_title')), 'Buscar en Etiquetas, Título original…');
+    assert.equal(searchPlaceholder('movie', view('movie')), 'Search title, creator, actor, country, tag…');
+    assert.equal(searchPlaceholder('book', view('book')), 'Search title, creator, country, tag…', 'books have no cast');
+    assert.equal(searchPlaceholder('movie', view('movie', 'in=tags&in=original_title')), 'Search in Tags, Original title…');
     const every = searchFields('movie').map((f) => 'in=' + f).join('&');
-    assert.equal(searchPlaceholder('movie', view('movie', every)), 'Buscar en todos los campos…');
+    assert.equal(searchPlaceholder('movie', view('movie', every)), 'Search every field…');
   });
 });
 
@@ -243,11 +243,11 @@ describe('activeFilters', () => {
   it('describes every filter in use, in order', () => {
     const vs = view('movie', 'q=alien&consumed=true&reviewed=false&genre=Drama&genre=Horror&missing_items=box&missing_items=disc&missing_items_match=all&incomplete=1&queued=1');
     assert.deepEqual(activeFilters('movie', vs).map((c) => c.text), [
-      '«alien»', 'Vista: sí', 'Revisado: no', 'Género: Drama o Horror', 'Le falta: caja y disco', 'Incompletos', 'En cola',
+      '“alien”', 'Watched: yes', 'Reviewed: no', 'Genre: Drama or Horror', 'Missing: box and disc', 'Incomplete', 'In the queue',
     ]);
   });
   it('says where the search looks when fields were chosen', () => {
-    assert.deepEqual(activeFilters('movie', view('movie', 'q=alien&in=original_title&in=tags')).map((c) => c.text), ['«alien» en Título original, Etiquetas']);
+    assert.deepEqual(activeFilters('movie', view('movie', 'q=alien&in=original_title&in=tags')).map((c) => c.text), ['“alien” in Original title, Tags']);
   });
   it('clears the search with the fields it looks in', () => {
     const vs = view('movie', 'q=alien&in=tags');
@@ -257,7 +257,7 @@ describe('activeFilters', () => {
   it('clears its own filter only', () => {
     const vs = view('movie', 'q=alien&genre=Drama&genre_match=all&consumed=true');
     const chips = activeFilters('movie', vs);
-    chips.find((c) => c.text.startsWith('Género'))!.clear();
+    chips.find((c) => c.text.startsWith('Genre'))!.clear();
     assert.equal(vs.lists.genre!.values.size, 0);
     assert.equal(vs.lists.genre!.all, false);
     assert.equal(vs.q, 'alien');
@@ -285,7 +285,8 @@ describe('countries (ADR-0020)', () => {
     const found = (q: string) => state.data.movie!.items
       .filter((it) => matches(it, view('movie', 'q=' + encodeURIComponent(q)), searchedFields('movie', view('movie')), () => false)).map((it) => it.id);
     assert.deepEqual(found('méxico'), ['MOV-0002']);
-    assert.deepEqual(found('Reino Unido'), ['MOV-0003']);
+    assert.deepEqual(found('United Kingdom'), ['MOV-0003']);
+    assert.deepEqual(found('Reino Unido'), ['MOV-0003'], 'by its Spanish name too');
     assert.deepEqual(found('espana'), ['MOV-0001', 'MOV-0002']);
   });
   it('filter by code, any or all of them, and say so by name', () => {
@@ -293,7 +294,7 @@ describe('countries (ADR-0020)', () => {
     const ids = (q: string) => state.data.movie!.items.filter((it) => matches(it, view('movie', q), [], () => false)).map((it) => it.id);
     assert.deepEqual(ids('countries=ES'), ['MOV-0001', 'MOV-0002']);
     assert.deepEqual(ids('countries=ES&countries=MX&countries_match=all'), ['MOV-0002']);
-    assert.deepEqual(activeFilters('movie', view('movie', 'countries=MX&countries=ES')).map((c) => c.text), ['País: México o España']);
+    assert.deepEqual(activeFilters('movie', view('movie', 'countries=MX&countries=ES')).map((c) => c.text), ['Country: Mexico or Spain']);
     assert.equal(viewQuery('movie', view('movie', 'countries=GB')), '?countries=GB', 'the URL keeps codes');
   });
 });

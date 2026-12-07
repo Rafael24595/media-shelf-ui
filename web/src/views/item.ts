@@ -31,19 +31,19 @@ export function openItem(media: string, id: string | null, opts: ItemOptions = {
   const data = loaded(media);
   const original = id ? data.items.find((x) => x.id === id) ?? null : null;
   if (id && !original) {
-    toast(`No existe ${id}`, 'err');
+    toast(`${id} does not exist`, 'err');
     history.replaceState(null, '', `/${slugOf(media)}${location.search}`);
     state.lastURL = currentURL();
     return;
   }
   const draft = itemDraft(original, opts.prefill);
   const initial = { ...draft };
-  const saveBtn = el('button', { class: 'primary', onclick: () => save(false) }, original ? 'Guardar' : 'Crear');
-  const againBtn = !original && opts.again ? el('button', { onclick: () => save(true) }, 'Crear y añadir otro') : null;
-  openDrawer(original ? `${original.id} · ${original.edition_title}` : `Nuevo · ${MEDIA_LABELS[media]}${opts.title ? ' ' + opts.title : ''}`,
+  const saveBtn = el('button', { class: 'primary', onclick: () => save(false) }, original ? 'Save' : 'Create');
+  const againBtn = !original && opts.again ? el('button', { onclick: () => save(true) }, 'Create and add another') : null;
+  openDrawer(original ? `${original.id} · ${original.edition_title}` : `New · ${MEDIA_LABELS[media]}${opts.title ? ' ' + opts.title : ''}`,
     [],
-    [saveBtn, againBtn, el('button', { onclick: () => closeDrawer() }, 'Cancelar'), el('span', { class: 'spacer' }),
-      original ? el('span', { class: 'sub' }, original.reviewed === 'true' ? '✓ revisado' : 'sin revisar') : null]);
+    [saveBtn, againBtn, el('button', { onclick: () => closeDrawer() }, 'Cancel'), el('span', { class: 'spacer' }),
+      original ? el('span', { class: 'sub' }, original.reviewed === 'true' ? '✓ reviewed' : 'not reviewed') : null]);
   const form = render('views/item').mount($('#drawer .body'));
   const general = form.slot('general');
   const errBoxes: Record<string, HTMLElement> = {};
@@ -57,7 +57,7 @@ export function openItem(media: string, id: string | null, opts: ItemOptions = {
     });
   }
   const entries = original ? openEntriesFor(original.id) : [];
-  form.text('queue-title', `Pendiente en la cola de revisión (${entries.length}):`);
+  form.text('queue-title', `Pending in the review queue (${entries.length}):`);
   for (const e of entries) form.add('queue', 'entry', (row) => row.text('link', e.id).href('link', `/queue?status=all&q=${e.id}`).text('question', e.question));
   form.show('queue', entries.length > 0);
   // images load on their own; the slot stays empty when there are none to offer
@@ -87,7 +87,7 @@ export function openItem(media: string, id: string | null, opts: ItemOptions = {
       data.version = res.version;
       if (original) Object.assign(original, res.item);
       else data.items.push(res.item);
-      toast(original ? `${res.item.id} guardado` : `${res.item.id} creado`);
+      toast(original ? `${res.item.id} saved` : `${res.item.id} created`);
       state.stale = true;
       if (!original && opts.onCreated) await opts.onCreated(res.item);
       loadReport();
@@ -103,7 +103,7 @@ export function openItem(media: string, id: string | null, opts: ItemOptions = {
           if (box) box.textContent = is.message;
           else general.append(el('div', { class: 'notice err' }, is.message));
         }
-        if (!general.childNodes.length) general.append(el('div', { class: 'notice err' }, 'Revisa los campos marcados.'));
+        if (!general.childNodes.length) general.append(el('div', { class: 'notice err' }, 'Check the marked fields.'));
       }
     }
   }

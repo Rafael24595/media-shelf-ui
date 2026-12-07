@@ -1,11 +1,11 @@
-<!-- Resumen: totals per collection, review queue, missing pieces, genres, photos and
+<!-- Summary: totals per collection, review queue, missing pieces, genres, photos and
      proposals. Filled by home.js; every figure links to its filtered view. -->
 
-<h1>Resumen de la colección</h1>
+<h1>Collection summary</h1>
 
 <div class="kpis">
   <div><div class="sub">Total</div><div class="big" data-slot="total"></div></div>
-  <div><div class="sub">Revisados</div><div class="big" data-slot="reviewed"></div></div>
+  <div><div class="sub">Reviewed</div><div class="big" data-slot="reviewed"></div></div>
 </div>
 
 <div class="grid" data-slot="collections">
@@ -15,8 +15,8 @@
       <a class="big" data-slot="count"></a>
       <div class="kpis">
         <a class="kpi" data-slot="consumed"><div class="sub" data-slot="consumed-label"></div><span data-slot="consumed-value"></span></a>
-        <a class="kpi" data-slot="reviewed"><div class="sub">Revisado</div><span data-slot="reviewed-value"></span></a>
-        <a class="kpi" data-slot="incomplete"><div class="sub">Incompletos</div><span data-slot="incomplete-value"></span></a>
+        <a class="kpi" data-slot="reviewed"><div class="sub">Reviewed</div><span data-slot="reviewed-value"></span></a>
+        <a class="kpi" data-slot="incomplete"><div class="sub">Incomplete</div><span data-slot="incomplete-value"></span></a>
       </div>
       <div class="bar ok"><span data-slot="reviewed-bar"></span></div>
       <div class="rows" data-slot="formats">
@@ -24,22 +24,22 @@
           <a class="rowlink" data-slot="label"></a><span class="n" data-slot="count"></span>
         </template>
       </div>
-      <div class="sub" data-slot="empty">Sin elementos todavía</div>
+      <div class="sub" data-slot="empty">Nothing yet</div>
     </div>
   </template>
 </div>
 
 <div class="grid section">
   <div class="card" data-slot="proposals">
-    <h3><a href="/proposals">Propuestas</a></h3>
+    <h3><a href="/proposals">Proposals</a></h3>
     <a class="big" href="/proposals" data-slot="proposals-count"></a>
-    <div class="sub">pendientes de tu aprobación</div>
+    <div class="sub">awaiting your approval</div>
   </div>
 
   <div class="card">
-    <h3><a href="/queue">Cola de revisión</a></h3>
+    <h3><a href="/queue">Review queue</a></h3>
     <a class="big" href="/queue" data-slot="queue-count"></a>
-    <div class="sub">entradas abiertas</div>
+    <div class="sub">open entries</div>
     <div class="rows" style="margin-top:12px" data-slot="reasons">
       <template data-slot="reason">
         <a class="rowlink" data-slot="label"></a><span class="n" data-slot="count"></span>
@@ -48,7 +48,7 @@
   </div>
 
   <div class="card">
-    <h3>Piezas que faltan</h3>
+    <h3>Missing pieces</h3>
     <div class="rows" data-slot="missing">
       <template data-slot="value">
         <a class="rowlink" data-slot="label"></a><span class="n" data-slot="count"></span>
@@ -57,11 +57,11 @@
         <span><span data-slot="label"></span><span class="permedia" data-slot="media"><template data-slot="media-link"><a data-slot="link"></a></template></span></span><span class="n" data-slot="count"></span>
       </template>
     </div>
-    <div class="sub" data-slot="missing-empty">Ningún ejemplar marcado como incompleto todavía.</div>
+    <div class="sub" data-slot="missing-empty">No copy marked as incomplete yet.</div>
   </div>
 
   <div class="card">
-    <h3>Géneros más frecuentes</h3>
+    <h3>Most common genres</h3>
     <div class="rows" data-slot="genres">
       <template data-slot="value">
         <a class="rowlink" data-slot="label"></a><span class="n" data-slot="count"></span>
@@ -73,11 +73,11 @@
   </div>
 
   <div class="card" data-slot="photos">
-    <h3><a href="/photos">Fotos</a></h3>
+    <h3><a href="/photos">Photos</a></h3>
     <a class="big" href="/photos" data-slot="photos-pending"></a>
-    <div class="sub">pendientes de catalogar</div>
+    <div class="sub">waiting to be cataloged</div>
     <div class="rows" style="margin-top:12px">
-      <a class="rowlink" href="/queue">En revisión</a><span class="n" data-slot="photos-review"></span>
+      <a class="rowlink" href="/queue">In review</a><span class="n" data-slot="photos-review"></span>
     </div>
   </div>
 </div>

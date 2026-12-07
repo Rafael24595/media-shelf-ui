@@ -40,8 +40,8 @@ export interface Chip {
 // List filters (formats, platforms, genres, tags, countries…) accept several values. Within one filter the
 // values are combined with OR ("any") or AND ("all"); different filters are combined with AND.
 export const LIST_FILTERS: [field: string, title: string][] = [
-  ['formats', 'Formato'], ['platform', 'Plataforma'], ['genre', 'Género'], ['tags', 'Etiqueta'],
-  ['missing_items', 'Le falta'], ['countries', 'País'],
+  ['formats', 'Format'], ['platform', 'Platform'], ['genre', 'Genre'], ['tags', 'Tag'],
+  ['missing_items', 'Missing'], ['countries', 'Country'],
 ];
 
 export const PAGE_SIZES = [50, 100, 250, 500];
@@ -63,9 +63,9 @@ export const searchFields = (media: string): string[] => columns(media).filter((
 // searchPlaceholder says where the search box looks: the usual fields, every one, or the
 // chosen ones.
 export function searchPlaceholder(media: string, vs: ListView): string {
-  if (!vs.searchIn.size) return searchFields(media).includes('actors') ? 'Buscar título, creador, actor, país, etiqueta…' : 'Buscar título, creador, país, etiqueta…';
-  if (vs.searchIn.size === searchFields(media).length) return 'Buscar en todos los campos…';
-  return `Buscar en ${[...vs.searchIn].map((f) => label(media, f)).join(', ')}…`;
+  if (!vs.searchIn.size) return searchFields(media).includes('actors') ? 'Search title, creator, actor, country, tag…' : 'Search title, creator, country, tag…';
+  if (vs.searchIn.size === searchFields(media).length) return 'Search every field…';
+  return `Search in ${[...vs.searchIn].map((f) => label(media, f)).join(', ')}…`;
 }
 
 // searchedFields are the columns the search looks in: those chosen, or the usual ones.
@@ -79,8 +79,8 @@ export function searchedFields(media: string, vs: ListView): string[] {
 export function tableColumns(media: string): [key: string, title: string][] {
   const format = formatField(media);
   return [
-    ['id', 'Id'], ['edition_title', 'Título'], ['creator', label(media, 'creator')], ['release_date', 'Año'],
-    [format, format === 'formats' ? 'Formatos' : 'Plataforma'], ['consumed', CONSUMED_LABEL[media] || 'Consumido'],
+    ['id', 'Id'], ['edition_title', 'Title'], ['creator', label(media, 'creator')], ['release_date', 'Year'],
+    [format, format === 'formats' ? 'Formats' : 'Platform'], ['consumed', CONSUMED_LABEL[media] || 'Consumed'],
     ['reviewed', 'Rev.'],
   ];
 }
@@ -206,21 +206,21 @@ export function pageOf(rows: Item[], id: string, size: number): number {
 // activeFilters describes the filters in use, one chip each: its text and how to clear it.
 export function activeFilters(media: string, vs: ListView): Chip[] {
   const chips: Chip[] = [];
-  const yesNo = (v: string) => (v === 'true' ? 'sí' : 'no');
+  const yesNo = (v: string) => (v === 'true' ? 'yes' : 'no');
   if (vs.q) {
-    const where = vs.searchIn.size ? ` en ${[...vs.searchIn].map((f) => label(media, f)).join(', ')}` : '';
-    chips.push({ text: `«${vs.q}»${where}`, clear: () => { vs.q = ''; vs.searchIn.clear(); } });
+    const where = vs.searchIn.size ? ` in ${[...vs.searchIn].map((f) => label(media, f)).join(', ')}` : '';
+    chips.push({ text: `“${vs.q}”${where}`, clear: () => { vs.q = ''; vs.searchIn.clear(); } });
   }
   if (vs.consumed) chips.push({ text: `${CONSUMED_LABEL[media]}: ${yesNo(vs.consumed)}`, clear: () => (vs.consumed = '') });
-  if (vs.reviewed) chips.push({ text: `Revisado: ${yesNo(vs.reviewed)}`, clear: () => (vs.reviewed = '') });
+  if (vs.reviewed) chips.push({ text: `Reviewed: ${yesNo(vs.reviewed)}`, clear: () => (vs.reviewed = '') });
   for (const [field, title] of listFields(media)) {
     const f = vs.lists[field];
     if (!f?.values.size) continue;
-    const values = [...f.values].map((v) => valueLabel(field, v)).join(f.all ? ' y ' : ' o ');
+    const values = [...f.values].map((v) => valueLabel(field, v)).join(f.all ? ' and ' : ' or ');
     chips.push({ text: `${title}: ${values}`, clear: () => { f.values.clear(); f.all = false; } });
   }
-  if (vs.incomplete) chips.push({ text: 'Incompletos', clear: () => (vs.incomplete = false) });
-  if (vs.queued) chips.push({ text: 'En cola', clear: () => (vs.queued = false) });
+  if (vs.incomplete) chips.push({ text: 'Incomplete', clear: () => (vs.incomplete = false) });
+  if (vs.queued) chips.push({ text: 'In the queue', clear: () => (vs.queued = false) });
   return chips;
 }
 

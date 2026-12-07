@@ -1,37 +1,37 @@
-<!-- Validación (/validate): configuration in use and the full validation report. Shown with
-     "Comprobando…" until validate.js has the report; then the three parts appear. -->
+<!-- Validation (/validate): configuration in use and the full validation report. Shown with
+     "Checking…" until validate.js has the report; then the three parts appear. -->
 
-<h1>Validación</h1>
-<div class="sub" data-slot="checking">Comprobando…</div>
+<h1>Validation</h1>
+<div class="sub" data-slot="checking">Checking…</div>
 
 <div class="card" style="margin-bottom:16px" hidden data-slot="config">
-  <h3>Configuración</h3>
+  <h3>Configuration</h3>
   <div class="rows">
-    <span>Datos</span><span class="mono" data-slot="data_dir"></span>
-    <span>Esquema</span><span class="mono" data-slot="schema_file"></span>
-    <span>Fotos</span><span class="mono" data-slot="photos_dir"></span>
-    <span>Imágenes</span><span class="mono" data-slot="images_dir"></span>
-    <span>Fichero de configuración</span><span class="mono" data-slot="config_file"></span>
-    <span>Versión</span><span class="mono" data-slot="version"></span>
-    <span>Versión del esquema / de los datos</span><span class="mono" data-slot="schema_versions"></span>
+    <span>Data</span><span class="mono" data-slot="data_dir"></span>
+    <span>Schema</span><span class="mono" data-slot="schema_file"></span>
+    <span>Photos</span><span class="mono" data-slot="photos_dir"></span>
+    <span>Images</span><span class="mono" data-slot="images_dir"></span>
+    <span>Configuration file</span><span class="mono" data-slot="config_file"></span>
+    <span>Version</span><span class="mono" data-slot="version"></span>
+    <span>Schema / data version</span><span class="mono" data-slot="schema_versions"></span>
   </div>
 </div>
 
 <div class="toolbar" hidden data-slot="summary">
   <span data-slot="totals"></span>
   <span class="spacer"></span>
-  <button data-slot="again">Volver a comprobar</button>
+  <button data-slot="again">Check again</button>
 </div>
 
 <div class="grid" hidden data-slot="issues">
   <div class="card">
     <h3 data-slot="errors-title"></h3>
     <div class="issues" data-slot="errors"><template data-slot="issue"><div data-slot="text"></div></template></div>
-    <div class="sub" data-slot="no-errors">Ninguno.</div>
+    <div class="sub" data-slot="no-errors">None.</div>
   </div>
   <div class="card">
     <h3 data-slot="warnings-title"></h3>
     <div class="issues" data-slot="warnings"><template data-slot="issue"><div data-slot="text"></div></template></div>
-    <div class="sub" data-slot="no-warnings">Ninguno.</div>
+    <div class="sub" data-slot="no-warnings">None.</div>
   </div>
 </div>

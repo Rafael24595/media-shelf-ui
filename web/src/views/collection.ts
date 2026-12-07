@@ -10,7 +10,7 @@ import { api, loadMedia, loadThumbs } from '../core/api.js';
 import type { Item, ReviewedResponse } from '../core/api-types.js';
 import { $, checkedOf, countBy, list, sameSet, toast, valueOf, year } from '../core/dom.js';
 import { countryOption } from '../core/countries.js';
-import { CONSUMED_LABEL, label, MEDIA_LABELS, valueLabel } from '../core/labels.js';
+import { CONSUMED_LABEL, label, MEDIA_LABELS, plural, valueLabel } from '../core/labels.js';
 import {
   activeFilters, clearFilters, filtered, listFields, pageOf, pageSizes, paging, parseView,
   searchedFields, searchFields, searchPlaceholder, selection, tableColumns, viewQuery, type ListFilter,
@@ -42,7 +42,7 @@ export function renderCollection(media: string, focusId: string | null = null): 
   // one (ADR-0005)
   const refresh = () => { vs.page = 0; drawTable(); };
 
-  const consumedLabel = CONSUMED_LABEL[media] || 'Consumido';
+  const consumedLabel = CONSUMED_LABEL[media] || 'Consumed';
   page.text('title', MEDIA_LABELS[media] || media)
     .prop('search', 'value', vs.q).on('search', 'input', (e) => { vs.q = valueOf(e); refresh(); })
     .attr('consumed', 'aria-label', consumedLabel).text('consumed-label', consumedLabel)
@@ -68,7 +68,7 @@ export function renderCollection(media: string, focusId: string | null = null): 
     page.attr('search', 'placeholder', searchPlaceholder(media, vs));
     refresh();
   };
-  const searchIn = multiSelect('Buscar en', searchFields(media).map((f): [string, ''] => [f, '']), searching, onSearchIn,
+  const searchIn = multiSelect('Search in', searchFields(media).map((f): [string, ''] => [f, '']), searching, onSearchIn,
     (f) => label(media, f), { modes: false, selectAll: true, defaults: usual });
   page.attr('search', 'placeholder', searchPlaceholder(media, vs));
   page.replace('search-in', searchIn);
@@ -105,7 +105,7 @@ export function renderCollection(media: string, focusId: string | null = null): 
     if (!chips.length) return;
     for (const { text, clear } of chips) {
       page.add('active', 'chip', (chip) => chip.text('text', text)
-        .attr('remove', 'aria-label', 'Quitar filtro ' + text)
+        .attr('remove', 'aria-label', 'Remove filter ' + text)
         .on('remove', 'click', () => { clear(); apply(); }));
     }
     page.add('active', 'clear-all', (b) => b.on('clear', 'click', () => { clearFilters(vs); apply(); }));
@@ -114,14 +114,14 @@ export function renderCollection(media: string, focusId: string | null = null): 
   function drawSelection(): void {
     page.clear('selbar').prop('selbar', 'hidden', sel.size === 0);
     if (!sel.size) return;
-    page.add('selbar', 'selection', (s) => s.text('count', `${sel.size} seleccionados`)
+    page.add('selbar', 'selection', (s) => s.text('count', `${sel.size} selected`)
       .on('mark', 'click', () => bulkReviewed(media, true))
       .on('unmark', 'click', () => bulkReviewed(media, false))
       .on('unselect', 'click', () => { sel.clear(); drawTable(); }));
   }
 
   function drawPager(total: number, p: ReturnType<typeof paging>): void {
-    page.text('total', total === items.length ? `${total} en total` : `${total} de ${items.length}`)
+    page.text('total', total === items.length ? `${total} in total` : `${total} of ${items.length}`)
       .text('range', total ? ` · ${p.from}–${p.to}` : '')
       .clear('size');
     for (const n of pageSizes(vs.size)) {
@@ -161,7 +161,7 @@ export function renderCollection(media: string, focusId: string | null = null): 
       .show('reviewed-yes', it.reviewed === 'true').show('reviewed-no', it.reviewed !== 'true')
       .attr('incomplete', 'title', 'Le falta: ' + list(it.missing_items).map((x) => valueLabel('missing_items', x)).join(', '))
       .show('incomplete', Boolean(it.missing_items))
-      .text('queue', `cola ${queued}`).show('queue', queued > 0);
+      .text('queue', `queue ${queued}`).show('queue', queued > 0);
     for (const f of list(it[format])) row.add('formats', 'format', (chip) => chip.text('value', f));
     // the cover preview (ADR-0017): over the title, or on reaching the row's link by keyboard
     coverPreview(row.slot('title-box'), it.id, it.edition_title ?? '');
@@ -201,8 +201,8 @@ export function renderCollection(media: string, focusId: string | null = null): 
       });
     } else {
       page.add('table-wrap', 'empty', (e) => e.text('message', items.length
-        ? 'Ningún elemento coincide con los filtros.'
-        : 'Todavía no hay elementos. Usa «+ Añadir».'));
+        ? 'Nothing matches the filters.'
+        : 'Nothing here yet. Use “+ Add”.'));
     }
     drawPager(rows.length, p);
     drawSelection();
@@ -225,14 +225,14 @@ export function renderCollection(media: string, focusId: string | null = null): 
 export async function bulkReviewed(media: string, value: boolean): Promise<void> {
   const sel = selection(media);
   const ids = [...sel];
-  if (value && !confirm(`¿Confirmas que has comprobado los datos de ${ids.length} elementos contra tus ejemplares?`)) return;
+  if (value && !confirm(`Have you checked the data of ${plural(ids.length, 'item', 'items')} against your copies?`)) return;
   try {
     const file = loaded(media);
     const res = await api<ReviewedResponse>('POST', `/api/items/${media}/reviewed`, { ids, value }, file.version);
     file.version = res.version;
     for (const it of file.items) if (sel.has(it.id)) it.reviewed = String(value);
     sel.clear();
-    toast(`${res.changed} elementos actualizados`);
+    toast(`${plural(res.changed, 'item', 'items')} updated`);
     state.stale = true;
     route();
     loadReport();

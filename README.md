@@ -128,7 +128,7 @@ configuration file's folder. The file is looked for in this order (first match w
 
 `-data`, `-schema`, `-photos` and `-addr` override the file, so scripts can run without one.
 `media-shelf-ui config` shows the settings in use and where they come from; the UI shows them
-in the Validación screen. `config.json` holds personal paths and is not committed; see
+in the Validation screen. `config.json` holds personal paths and is not committed; see
 `config.example.json`.
 
 ### Validation
@@ -141,13 +141,13 @@ code 1 when there are errors; `-json` prints a machine-readable report.
 
 | Screen | Purpose |
 |---|---|
-| Resumen | Totals per media type, consumed and reviewed percentages, formats/platforms, missing pieces, open review-queue entries by reason, top genres. Every figure opens its list with only that filter applied. |
-| Películas / Videojuegos / Libros / Series | Searchable, sortable table; «Buscar en» chooses the columns the search looks in (by default id, titles, creator, actors, countries, tags, genres and notes; a country is found by its code or its Spanish name). Filters combine: format, platform, genre, tag, missing pieces and country accept several values each (matching *any* or *all* of them), and different filters are combined with AND; active filters are listed as removable chips. The column headers and the pager (result count, first/last, direct page number, page size) stay visible while scrolling. Click a row to open its form (countries are typed by name or code and shown by name, ADR-0020); select rows to mark them as reviewed in bulk. "+ Añadir" creates a row with the next id. |
+| Summary | Totals per media type, consumed and reviewed percentages, formats/platforms, missing pieces, open review-queue entries by reason, top genres. Every figure opens its list with only that filter applied. |
+| Movies / Video games / Books / Series | Searchable, sortable table; “Search in” chooses the columns the search looks in (by default id, titles, creator, actors, countries, tags, genres and notes; a country is found by its code or its name, in English or Spanish). Filters combine: format, platform, genre, tag, missing pieces and country accept several values each (matching *any* or *all* of them), and different filters are combined with AND; active filters are listed as removable chips. The column headers and the pager (result count, first/last, direct page number, page size) stay visible while scrolling. Click a row to open its form (countries are typed by name or code and shown by name, ADR-0020); select rows to mark them as reviewed in bulk. "+ Add" creates a row with the next id. |
 | Item form | Every column of the schema with the right control (vocabulary checkboxes, chips for free lists, condition scale…). Shows the open review-queue entries that mention the item. Validation errors appear next to the field. |
-| Cola de revisión | Open/closed entries filtered by status, reason and media type, with links to the related rows and thumbnails of their photos (full screen with zoom). Edit open entries (photos chosen from a thumbnail grid or uploaded); upload photos to an entry from its card (button or drag and drop); add rows from an entry (several in a row for box sets), linked to it automatically; mark the related rows of a `needs_check` entry as reviewed and resolve it in one step; resolve or discard with a resolution text; reopen closed ones; add new entries. Photos in `review/` named after an entry (`REV-0003_back.jpg`) appear on it; the others are listed as unassigned, to assign them to an entry (ADR-0006). |
-| Fotos | Photos waiting to be cataloged (`pending/`), with upload by button or drag and drop, and the other photo folders. Only with `photos_dir` (ADR-0007). Tick the pending photos to catalog (all by default, «Marcar todas» to tick them again); the button sends those. A review request from the queue sends the entry's photos unless you leave some out in its form. |
-| Propuestas | Review requests and the proposals reviewers wrote for them (contract `media-shelf-request/1`, media-shelf ADR-0011): each operation with its reason, evidence and a before/after diff; apply the selected ones (conflicts and invalid ones are flagged and cannot be applied) or reject the proposal; history with the result of each operation. Shown when there are requests (ADR-0008). While a request waits for its reviewer, the page checks every 5 seconds and shows the proposal when it arrives; one whose reviewer stopped beating (`heartbeat_at`, 5 minutes) or, for a reviewer that does not beat, left with it for longer than the command notifiers' `timeout_seconds`, is shown as stalled and can be marked failed, to retry or delete it (media-shelf ADR-0016). |
-| Validación | Configuration in use and full validation report (click the status badge in the top bar). |
+| Review queue | Open/closed entries filtered by status, reason and media type, with links to the related rows and thumbnails of their photos (full screen with zoom). Edit open entries (photos chosen from a thumbnail grid or uploaded); upload photos to an entry from its card (button or drag and drop); add rows from an entry (several in a row for box sets), linked to it automatically; mark the related rows of a `needs_check` entry as reviewed and resolve it in one step; resolve or discard with a resolution text; reopen closed ones; add new entries. Photos in `review/` named after an entry (`REV-0003_back.jpg`) appear on it; the others are listed as unassigned, to assign them to an entry (ADR-0006). |
+| Photos | Photos waiting to be cataloged (`pending/`), with upload by button or drag and drop, and the other photo folders. Only with `photos_dir` (ADR-0007). Tick the pending photos to catalog (all by default, “Select all” to tick them again); the button sends those. A review request from the queue sends the entry's photos unless you leave some out in its form. |
+| Proposals | Review requests and the proposals reviewers wrote for them (contract `media-shelf-request/1`, media-shelf ADR-0011): each operation with its reason, evidence and a before/after diff; apply the selected ones (conflicts and invalid ones are flagged and cannot be applied) or reject the proposal; history with the result of each operation. Shown when there are requests (ADR-0008). While a request waits for its reviewer, the page checks every 5 seconds and shows the proposal when it arrives; one whose reviewer stopped beating (`heartbeat_at`, 5 minutes) or, for a reviewer that does not beat, left with it for longer than the command notifiers' `timeout_seconds`, is shown as stalled and can be marked failed, to retry or delete it (media-shelf ADR-0016). |
+| Validation | Configuration in use and full validation report (click the status badge in the top bar). |
 
 Every view has its own address (ADR-0005), so reload, Back/Forward, bookmarks and opening in
 a new tab keep it: search, filters, order, page and page size are in the query string, and an
@@ -164,8 +164,8 @@ open item is in the path.
 Parameters left out take their default value and invalid ones are ignored. Leaving an item
 form with unsaved changes asks for confirmation.
 
-The interface text is Spanish (the owner's language); code, comments and documentation are
-English.
+Everything is in English: the interface, code, comments and documentation (ADR-0021). The
+data keeps its own language rules (media-shelf `docs/csv-schema.md`).
 
 ## Build
 

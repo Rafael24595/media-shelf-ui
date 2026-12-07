@@ -99,8 +99,8 @@ export const unreviewedRelated = (e: Item): string[] =>
 // reviewAndResolveLabel is the text of the button that marks those rows reviewed and resolves.
 export function reviewAndResolveLabel(ids: string[]): string {
   return ids.length === 1
-    ? `Marcar ${ids[0]} como revisada y resolver`
-    : `Marcar ${ids.length} filas como revisadas y resolver`;
+    ? `Mark ${ids[0]} reviewed and resolve`
+    : `Mark ${ids.length} rows reviewed and resolve`;
 }
 
 // groupByMedia splits existing item ids by their media type.

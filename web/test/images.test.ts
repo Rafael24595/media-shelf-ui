@@ -48,25 +48,25 @@ test('groups: title, note and nothing to choose', () => {
   assert.equal(groupTitle(tmdb), 'TMDB (2)');
   assert.equal(groupTitle(tmdb, 1), 'TMDB (1)', 'counts what is shown');
   assert.equal(groupNote(tmdb), '');
-  assert.equal(groupNote(tmdb, 0), 'sin resultados', 'every image failed to load');
+  assert.equal(groupNote(tmdb, 0), 'no results', 'every image failed to load');
   const failed: CoverGroup = { source: 'TMDB', candidates: [], error: 'answered 401' };
   assert.equal(groupTitle(failed), 'TMDB');
-  assert.equal(groupNote(failed), 'no se pudo consultar: answered 401');
+  assert.equal(groupNote(failed), 'could not be queried: answered 401');
   const empty: CoverGroup = { source: 'Wikipedia', candidates: [] };
   assert.equal(noCandidates([failed, tmdb]), '');
-  assert.equal(noCandidates([empty]), 'No se ha encontrado ninguna portada');
-  assert.equal(noCandidates([failed, empty]), 'No se ha encontrado ninguna portada (TMDB: answered 401)');
-  assert.match(noCandidates([]), /ninguna fuente/);
+  assert.equal(noCandidates([empty]), 'No cover found');
+  assert.equal(noCandidates([failed, empty]), 'No cover found (TMDB: answered 401)');
+  assert.match(noCandidates([]), /No cover source/);
 });
 
 test('lookup messages', () => {
-  assert.equal(lookupMessage(502, { error: 'cover lookup failed', message: 'Wikipedia: timeout' }), 'No se pudo consultar ninguna fuente: Wikipedia: timeout');
+  assert.equal(lookupMessage(502, { error: 'cover lookup failed', message: 'Wikipedia: timeout' }), 'No source could be queried: Wikipedia: timeout');
   assert.match(lookupMessage(404, {}), /images_dir/);
 });
 
 test('image count', () => {
-  assert.equal(imageCount([]), 'Imágenes');
-  assert.equal(imageCount([{}, {}]), 'Imágenes (2)');
+  assert.equal(imageCount([]), 'Images');
+  assert.equal(imageCount([{}, {}]), 'Images (2)');
 });
 
 test('thumbnail addresses carry their version', () => {

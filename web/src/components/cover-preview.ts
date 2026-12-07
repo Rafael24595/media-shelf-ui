@@ -49,7 +49,7 @@ function showPreview(anchor: HTMLElement, id: string, title: string): void {
     shown.src = img.src;
     shown.width = w;
     shown.height = h;
-    b.setAttribute('aria-label', 'Carátula de ' + title);
+    b.setAttribute('aria-label', 'Cover of ' + title);
     const at = previewPlace(anchor.getBoundingClientRect(), w, h, window.innerWidth, window.innerHeight);
     b.style.left = `${at.left}px`;
     b.style.top = `${at.top}px`;

@@ -1,30 +1,30 @@
-<!-- Cola de revisión (/queue): toolbar, review photos not assigned to an entry, and the
+<!-- Review queue (/queue): toolbar, review photos not assigned to an entry, and the
      entries. Filled and redrawn by queue.js; the photo strips and upload buttons are built
      by components/photos.js where their placeholders are. -->
 
-<h1>Cola de revisión</h1>
+<h1>Review queue</h1>
 
 <div class="toolbar">
-  <input type="search" placeholder="Buscar…" data-slot="search">
-  <select data-slot="status"><option value="">Todos los estados</option><template data-slot="option"><option data-slot="option"></option></template></select>
-  <select data-slot="reason"><option value="">Todos los motivos</option><template data-slot="option"><option data-slot="option"></option></template></select>
-  <select data-slot="media"><option value="">Todos los tipos</option><template data-slot="option"><option data-slot="option"></option></template></select>
+  <input type="search" placeholder="Search…" data-slot="search">
+  <select data-slot="status"><option value="">All statuses</option><template data-slot="option"><option data-slot="option"></option></template></select>
+  <select data-slot="reason"><option value="">All reasons</option><template data-slot="option"><option data-slot="option"></option></template></select>
+  <select data-slot="media"><option value="">All types</option><template data-slot="option"><option data-slot="option"></option></template></select>
   <span class="spacer"></span>
-  <button class="primary" data-slot="new">+ Nueva entrada</button>
+  <button class="primary" data-slot="new">+ New entry</button>
 </div>
 
 <div data-slot="unassigned">
   <template data-slot="panel">
     <div class="unassigned">
       <h3 data-slot="title"></h3>
-      <div class="help">Fotos de .source/review/ que ninguna entrada menciona. Asígnalas a su entrada, o pide a Claude que las identifique (agente media-reviewer).</div>
+      <div class="help">Photos in .source/review/ that no entry mentions. Assign them to their entry, or ask Claude to identify them (media-reviewer agent).</div>
       <div class="ugrid" data-slot="photos">
         <template data-slot="photo">
           <div class="ucard">
             <div data-slot="strip"></div>
             <div class="mono sub" data-slot="name"></div>
-            <select data-slot="entry"><option value="">Elige una entrada…</option><template data-slot="option"><option data-slot="option"></option></template></select>
-            <button data-slot="assign">Asignar</button>
+            <select data-slot="entry"><option value="">Choose an entry…</option><template data-slot="option"><option data-slot="option"></option></template></select>
+            <button data-slot="assign">Assign</button>
           </div>
         </template>
       </div>
@@ -42,35 +42,35 @@
         <span class="chip" data-slot="media"></span>
         <span class="sub" data-slot="dates"></span>
         <span class="spacer"></span>
-        <button class="link" data-slot="edit">Editar</button>
+        <button class="link" data-slot="edit">Edit</button>
       </div>
       <div data-slot="description"></div>
       <div class="q" data-slot="question"></div>
-      <div class="meta" data-slot="candidates-row">Candidatos: <span data-slot="candidates"></span></div>
-      <div class="meta" data-slot="related-row">Relacionado: <span data-slot="related"><template data-slot="item"><a class="chip" data-slot="link"></a></template><template data-slot="missing"><span class="chip err" data-slot="id"></span></template></span></div>
-      <div class="meta" data-slot="location-row">Ubicación: <span data-slot="location"></span></div>
+      <div class="meta" data-slot="candidates-row">Candidates: <span data-slot="candidates"></span></div>
+      <div class="meta" data-slot="related-row">Related: <span data-slot="related"><template data-slot="item"><a class="chip" data-slot="link"></a></template><template data-slot="missing"><span class="chip err" data-slot="id"></span></template></span></div>
+      <div class="meta" data-slot="location-row">Location: <span data-slot="location"></span></div>
       <div data-slot="strip"></div>
-      <div class="meta" data-slot="notes-row">Notas: <span data-slot="notes"></span></div>
-      <div class="meta" data-slot="resolution-row">Resolución: <span data-slot="resolution-text"></span></div>
+      <div class="meta" data-slot="notes-row">Notes: <span data-slot="notes"></span></div>
+      <div class="meta" data-slot="resolution-row">Resolution: <span data-slot="resolution-text"></span></div>
 
       <!-- a closed entry -->
-      <div class="actions" data-slot="closed"><button data-slot="reopen">Reabrir</button></div>
+      <div class="actions" data-slot="closed"><button data-slot="reopen">Reopen</button></div>
 
       <!-- an open entry -->
       <div class="actions" data-slot="tools">
         <span data-slot="upload"></span>
-        <button title="Avisa a quien revisa para que proponga la resolución" data-slot="request">Pedir revisión</button>
-        <button title="Crea una fila nueva y la enlaza a esta entrada" data-slot="add-row"></button>
-        <button title="Marca como revisadas las filas relacionadas y resuelve la entrada" data-slot="review-resolve"></button>
+        <button title="Asks the reviewer to propose the resolution" data-slot="request">Ask for review</button>
+        <button title="Creates a new row and links it to this entry" data-slot="add-row"></button>
+        <button title="Marks the related rows as reviewed and resolves the entry" data-slot="review-resolve"></button>
       </div>
-      <textarea placeholder="Resolución: qué has comprobado o decidido, y qué filas cambian…" data-slot="resolution"></textarea>
+      <textarea placeholder="Resolution: what you checked or decided, and which rows change…" data-slot="resolution"></textarea>
       <div class="actions" data-slot="close">
-        <button class="primary" data-slot="resolve">Resolver</button>
-        <button data-slot="discard">Descartar</button>
+        <button class="primary" data-slot="resolve">Resolve</button>
+        <button data-slot="discard">Discard</button>
       </div>
     </div>
   </template>
   <template data-slot="empty">
-    <div class="empty">No hay entradas con estos filtros.</div>
+    <div class="empty">No entries match these filters.</div>
   </template>
 </div>

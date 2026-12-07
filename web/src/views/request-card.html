@@ -12,27 +12,27 @@
     <template data-slot="notification"><span class="chip" data-slot="chip"></span></template>
     <span class="sub" data-slot="claimed"></span>
     <span class="spacer" data-slot="spacer"></span>
-    <button class="link danger" title="Borra el encargo y su historial (los cambios aplicados se quedan en los datos)" data-slot="delete">Borrar</button>
+    <button class="link danger" title="Deletes the request and its history (the changes applied stay in the data)" data-slot="delete">Delete</button>
   </div>
   <div class="activity-note" data-slot="activity-note"></div>
-  <div class="notice err" data-slot="problem-row">Fichero no válido: <span data-slot="problem"></span></div>
-  <div class="meta" data-slot="note-row">Nota: <span data-slot="note"></span></div>
-  <div class="meta" data-slot="entries-row">Entradas: <span data-slot="entries"><template data-slot="entry"><a class="chip" data-slot="entry"></a></template></span></div>
+  <div class="notice err" data-slot="problem-row">Invalid file: <span data-slot="problem"></span></div>
+  <div class="meta" data-slot="note-row">Note: <span data-slot="note"></span></div>
+  <div class="meta" data-slot="entries-row">Entries: <span data-slot="entries"><template data-slot="entry"><a class="chip" data-slot="entry"></a></template></span></div>
   <div data-slot="photos"></div>
   <div class="notice err" data-slot="failure"></div>
-  <div class="meta" data-slot="superseded-row">Reintentado como <a data-slot="superseded"></a></div>
+  <div class="meta" data-slot="superseded-row">Retried as <a data-slot="superseded"></a></div>
   <div class="actions" data-slot="retry-row">
-    <button class="primary" data-slot="retry">Reintentar</button>
-    <span class="sub" data-slot="no-notifier">Configura un notificador para poder reintentarlo.</span>
+    <button class="primary" data-slot="retry">Retry</button>
+    <span class="sub" data-slot="no-notifier">Configure a notifier to retry it.</span>
   </div>
   <div class="summary" data-slot="summary-row"><span data-slot="summary"></span><span class="sub" data-slot="by"></span></div>
 
   <!-- a proposal to decide on: checked against the current data, then drawn here -->
   <div class="ops" data-slot="live">
-    <div class="sub" data-slot="checking">Comprobando contra los datos actuales…</div>
+    <div class="sub" data-slot="checking">Checking against the current data…</div>
     <template data-slot="error"><div class="notice err" data-slot="message"></div></template>
     <template data-slot="bar">
-      <div class="opsbar"><strong data-slot="count"></strong><button type="button" class="link" data-slot="all">Marcar todas</button><button type="button" class="link" data-slot="none">Ninguna</button></div>
+      <div class="opsbar"><strong data-slot="count"></strong><button type="button" class="link" data-slot="all">Select all</button><button type="button" class="link" data-slot="none">None</button></div>
     </template>
     <template data-slot="op">
       <label class="op" data-slot="row">
@@ -46,8 +46,8 @@
       </label>
     </template>
     <template data-slot="footer">
-      <textarea placeholder="Comentario para quien revisó (opcional)" data-slot="review-note"></textarea>
-      <div class="actions"><button class="primary" data-slot="apply"></button><button data-slot="reject">Rechazar propuesta</button></div>
+      <textarea placeholder="Comment for the reviewer (optional)" data-slot="review-note"></textarea>
+      <div class="actions"><button class="primary" data-slot="apply"></button><button data-slot="reject">Reject proposal</button></div>
     </template>
   </div>
 
@@ -57,6 +57,6 @@
     <template data-slot="op"><div class="op"><div class="opbody"><span data-slot="operation"></span></div><span class="chip" data-slot="result"></span></div></template>
   </details>
 
-  <div class="meta" data-slot="comment-row">Comentario: <span data-slot="comment"></span></div>
-  <div class="actions" data-slot="cancel-row"><button data-slot="abandon">Marcar como fallido</button><button data-slot="cancel">Cancelar encargo</button></div>
+  <div class="meta" data-slot="comment-row">Comment: <span data-slot="comment"></span></div>
+  <div class="actions" data-slot="cancel-row"><button data-slot="abandon">Mark as failed</button><button data-slot="cancel">Cancel request</button></div>
 </div>

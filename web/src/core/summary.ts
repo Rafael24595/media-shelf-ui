@@ -1,4 +1,4 @@
-// Figures of the summary view (Resumen): totals per collection, open review entries by
+// Figures of the summary view (Summary): totals per collection, open review entries by
 // reason, values of a list field counted across media types, and photo counts. Pure
 // calculations over the loaded data; views/home.ts turns them into links and text.
 

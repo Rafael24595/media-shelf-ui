@@ -82,7 +82,7 @@ js/
                    the sync bar (sync, sync-bar), item images (images, item-images),
                    the cover preview of the tables (cover-preview, ADR-0017),
                    write-error handling
-  core/            no UI of its own: state, labels (all Spanish text), DOM helpers, API
+  core/            no UI of its own: state, labels, DOM helpers, API
                    access and loaders, data-model questions, URLs, templates, and the
                    logic of each screen without the DOM (summary, listview, queue,
                    proposals, photos, item, sync, images)
@@ -117,13 +117,13 @@ registered from `router.ts` (`setRenderer`).
 ### Conventions
 
 - **Drawing a view again keeps the owner's work.** Data is reloaded when the tab becomes
-  visible again (and by polling in Propuestas while a request waits for its reviewer); the
+  visible again (and by polling in Proposals while a request waits for its reviewer); the
   view is drawn again only if `dataSignature()` (`core/model.ts`) changed, keeping the
   scroll. Text being written and boxes being ticked survive it: register the control with
   `keep(control, "<id>/<what>")` (`core/drafts.ts`) and call `forget(id)` once that thing is
   done; choices that belong to no single control (photos left out of a catalog request)
   live in `core/state.ts`.
-- **Text the owner sees is Spanish**: names of fields, statuses and media types in
+- **Text the owner sees is English** (ADR-0021): names of fields, statuses and media types in
   `core/labels.ts`, and how a list value is shown in `valueLabel` there (missing pieces,
   and countries by the browser's names, `core/countries.ts`, ADR-0020); fixed text in the templates; sentences built from data in the `core/`
   module of their screen (tested there) or in the view when used once. Code, comments and

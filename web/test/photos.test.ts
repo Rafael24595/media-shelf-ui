@@ -51,8 +51,8 @@ describe('openCatalogRequests', () => {
 
 describe('skipReason', () => {
   it('explains the reasons the server gives', () => {
-    assert.equal(skipReason('x.txt: not a JPEG, PNG, WebP or GIF image'), 'no es una imagen JPEG, PNG, WebP o GIF');
-    assert.equal(skipReason('big.jpg is larger than 25 MB'), 'pesa más de 25 MB');
+    assert.equal(skipReason('x.txt: not a JPEG, PNG, WebP or GIF image'), 'not a JPEG, PNG, WebP or GIF image');
+    assert.equal(skipReason('big.jpg is larger than 25 MB'), 'larger than 25 MB');
     assert.equal(skipReason('disk full'), 'disk full');
   });
 });

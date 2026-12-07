@@ -30,13 +30,13 @@ export interface State {
   schema: Schema | null;
   data: Record<string, Loaded>; // media -> its file, once loaded
   queue: Loaded | null;         // the review queue
-  report: Report | null;        // validation report (status badge, Validación)
+  report: Report | null;        // validation report (status badge, Validation)
   photos: Photos | null;
   requests: Requests | null;
   thumbs: Record<string, string> | null; // id -> version of its cover thumbnail, from /api/thumbs (ADR-0017)
   view: Record<string, ListView>; // media -> list state parsed from the URL
   selected: Record<string, Set<string>>; // media -> ids selected (not part of the URL)
-  photosLeftOut: Set<string>;   // pending photos left out of the next catalog request (Fotos)
+  photosLeftOut: Set<string>;   // pending photos left out of the next catalog request (Photos)
   lastQuery: Record<string, string>; // media -> last list query string, so the nav returns to the same view
   renderedKey: string | null;   // parseRoute().key of what #view shows; the drawer is not part of it
   stale: boolean;               // data changed: the next route() renders again even with the same key

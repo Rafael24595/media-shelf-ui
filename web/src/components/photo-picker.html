@@ -4,16 +4,16 @@
 
 <div class="picker" data-slot="picker">
   <div class="photos" data-slot="chosen">
-    <template data-slot="photo"><span class="pchosen"><button type="button" class="thumb" data-slot="thumb"><img loading="lazy" data-slot="img"></button><span class="chip err" data-slot="missing"></span><button type="button" class="premove" title="Quitar" data-slot="remove">×</button></span></template>
-    <template data-slot="none"><span class="sub">Ninguna foto.</span></template>
+    <template data-slot="photo"><span class="pchosen"><button type="button" class="thumb" data-slot="thumb"><img loading="lazy" data-slot="img"></button><span class="chip err" data-slot="missing"></span><button type="button" class="premove" title="Remove" data-slot="remove">×</button></span></template>
+    <template data-slot="none"><span class="sub">No photos.</span></template>
   </div>
   <details class="pmore">
-    <summary>Añadir fotos existentes</summary>
+    <summary>Add existing photos</summary>
     <div class="ptabs" data-slot="tabs"><template data-slot="tab"><button type="button" data-slot="tab"></button></template></div>
     <div class="pgrid" data-slot="grid">
       <template data-slot="photo"><div class="pitem" data-slot="cell"><button type="button" class="thumb" data-slot="thumb"><img loading="lazy" data-slot="img"><span class="badge" data-slot="badge">✓</span></button><button type="button" class="pzoom" data-slot="zoom">⤢</button><div class="pname" data-slot="name"></div></div></template>
-      <template data-slot="empty"><span class="sub">No hay fotos en esta carpeta.</span></template>
+      <template data-slot="empty"><span class="sub">No photos in this folder.</span></template>
     </div>
   </details>
-  <div class="pupload"><span data-slot="upload"></span><span class="sub">o arrástralas aquí. Se guardan en .source/review/.</span></div>
+  <div class="pupload"><span data-slot="upload"></span><span class="sub">or drop them here. They are saved in .source/review/.</span></div>
 </div>

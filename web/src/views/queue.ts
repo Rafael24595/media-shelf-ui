@@ -1,4 +1,4 @@
-// Cola de revisión (/queue): entries with their photos, editing, adding rows from an entry,
+// Review queue (/queue): entries with their photos, editing, adding rows from an entry,
 // resolving, and photos in review/ not assigned yet. The markup is in queue.html and
 // queue-entry.html (ADR-0012); filters, photo matching and the form's draft are in
 // core/queue.ts.
@@ -12,7 +12,7 @@ import { api, loadMedia, loadPhotos, loadQueue } from '../core/api.js';
 import type { Fields, Item, ItemResponse, ReviewedResponse } from '../core/api-types.js';
 import { $, el, list, toast, valueOf } from '../core/dom.js';
 import { forget, keep } from '../core/drafts.js';
-import { MEDIA_LABELS, MEDIA_SINGULAR, REASON_LABELS, STATUS_LABELS } from '../core/labels.js';
+import { MEDIA_LABELS, MEDIA_SINGULAR, plural, REASON_LABELS, STATUS_LABELS } from '../core/labels.js';
 import { canNotify, loaded, mediaKeys, queueFile, schema } from '../core/model.js';
 import {
   changedFields, entryDraft, entryOption, entryPhotos, filterEntries, focusEntry, freshPhotos, groupByMedia,
@@ -61,17 +61,17 @@ export function renderQueue(): void {
     if (!names.length) return;
     const open = items.filter((e) => e.status === 'open');
     page.add('unassigned', 'panel', (panel) => {
-      panel.text('title', `Fotos de revisión sin asignar (${names.length})`);
+      panel.text('title', `Review photos not assigned (${names.length})`);
       for (const n of names) {
         panel.add('photos', 'photo', (photo) => {
           const pick = photo.slot<HTMLSelectElement>('entry');
           const strip = photoStrip([n]);
-          photo.replace('strip', ...(strip ? [strip] : [])).text('name', n).attr('entry', 'aria-label', 'Entrada para ' + n);
+          photo.replace('strip', ...(strip ? [strip] : [])).text('name', n).attr('entry', 'aria-label', 'Entry for ' + n);
           options(photo, 'entry', open.map((e): [string, string] => [e.id, entryOption(e)]), '');
           photo.on('assign', 'click', async () => {
             const e = items.find((x) => x.id === pick.value);
-            if (!e) { toast('Elige la entrada a la que pertenece la foto.', 'err'); return; }
-            if (await patchEntry(e, { photo: [...list(e.photo), n].join('|') })) toast(`${n} asignada a ${e.id}`);
+            if (!e) { toast('Choose the entry the photo belongs to.', 'err'); return; }
+            if (await patchEntry(e, { photo: [...list(e.photo), n].join('|') })) toast(`${n} assigned to ${e.id}`);
           });
         });
       }
@@ -88,7 +88,7 @@ export function renderQueue(): void {
       .text('status', (e.status && STATUS_LABELS[e.status]) || e.status).toggle('status', isOpen ? 'warn' : 'ok', true)
       .text('reason', (e.reason && REASON_LABELS[e.reason]) || e.reason).attr('reason', 'title', (e.reason && reasons[e.reason]) ?? '')
       .text('media', (e.media_type && MEDIA_LABELS[e.media_type]) || e.media_type).show('media', Boolean(e.media_type))
-      .text('dates', `creada ${e.created}${e.resolved ? ' · cerrada ' + e.resolved : ''}`)
+      .text('dates', `created ${e.created}${e.resolved ? ' · closed ' + e.resolved : ''}`)
       .on('edit', 'click', () => entryForm(e)).show('edit', isOpen) // on() first: show() may remove it
       .text('description', e.description)
       .text('question', e.question)
@@ -113,19 +113,19 @@ export function renderQueue(): void {
     const resolution = card.slot<HTMLTextAreaElement>('resolution');
     const unreviewed = unreviewedRelated(e);
     const canAdd = Boolean(e.media_type && schema().media_types[e.media_type]);
-    card.replace('upload', ...(state.photos?.configured ? [uploadButton('Subir fotos', redrawAfterUpload)] : []))
+    card.replace('upload', ...(state.photos?.configured ? [uploadButton('Upload photos', redrawAfterUpload)] : []))
       .on('request', 'click', () => requestForm({
-        kind: 'review', entries: [e.id], title: `Pedir revisión de ${e.id}`,
+        kind: 'review', entries: [e.id], title: `Ask for a review of ${e.id}`,
         photos: [...list(e.photo), ...fresh].filter((n) => state.photos?.byName.has(n)),
       }))
-      .text('add-row', `+ Añadir ${((e.media_type && MEDIA_SINGULAR[e.media_type]) || e.media_type || '').toLowerCase()}`)
+      .text('add-row', `+ Add ${((e.media_type && MEDIA_SINGULAR[e.media_type]) || e.media_type || '').toLowerCase()}`)
       .on('add-row', 'click', () => addFromEntry(e))
       .text('review-resolve', reviewAndResolveLabel(unreviewed))
       .on('review-resolve', 'click', () => reviewAndResolve(e, unreviewed, resolution.value))
       .prop('resolution', 'value', e.resolution || '')
       .on('resolve', 'click', () => updateEntry(e, { status: 'resolved', resolution: resolution.value, photo: entryPhotos(e).join('|') }))
       .on('discard', 'click', () => {
-        if (!confirm(`¿Descartar ${e.id}? Se cierra sin cambiar ningún dato (se puede reabrir).`)) return;
+        if (!confirm(`Discard ${e.id}? It is closed without changing any data (it can be reopened).`)) return;
         updateEntry(e, { status: 'discarded', resolution: resolution.value, photo: entryPhotos(e).join('|') });
       })
       // last: show() removes what is not shown
@@ -145,7 +145,7 @@ export function renderQueue(): void {
       Object.assign(e, res.item);
       if (res.moved?.length) {
         await loadPhotos();
-        toast(`${res.moved.length} foto(s) movida(s) a review/processed`);
+        toast(`${plural(res.moved.length, 'photo', 'photos')} moved to review/processed`);
       }
       renderNav('queue');
       draw();
@@ -159,7 +159,7 @@ export function renderQueue(): void {
   }
   async function updateEntry(e: Item, fields: Fields): Promise<void> {
     if (fields.status && fields.status !== 'open' && !(fields.resolution ?? '').trim()) {
-      toast('Escribe la resolución antes de cerrar la entrada.', 'err');
+      toast('Write the resolution before closing the entry.', 'err');
       return;
     }
     if (await patchEntry(e, fields)) {
@@ -172,19 +172,19 @@ export function renderQueue(): void {
   // added to the entry's related_ids (several in a row for box sets).
   function addFromEntry(e: Item): void {
     openItem(e.media_type ?? '', null, {
-      title: `(desde ${e.id})`,
+      title: `(from ${e.id})`,
       again: true,
       onCreated: async (item) => {
         const ok = await patchEntry(e, { related_ids: [...list(e.related_ids), item.id].join('|') });
-        if (ok) toast(`${item.id} creado y enlazado a ${e.id}`);
-        else toast(`${item.id} creado, pero no se pudo enlazar a ${e.id}: añádelo con «Editar».`, 'err');
+        if (ok) toast(`${item.id} created and linked to ${e.id}`);
+        else toast(`${item.id} created, but it could not be linked to ${e.id}: add it with “Edit”.`, 'err');
       },
     });
   }
 
   async function reviewAndResolve(e: Item, ids: string[], text: string): Promise<void> {
-    if (!text.trim()) { toast('Escribe la resolución (qué has comprobado) antes de resolver.', 'err'); return; }
-    if (!confirm(`¿Has comprobado ${ids.join(', ')} contra tu ejemplar? Se marcarán como revisadas y ${e.id} se resolverá.`)) return;
+    if (!text.trim()) { toast('Write the resolution (what you checked) before resolving.', 'err'); return; }
+    if (!confirm(`Have you checked ${ids.join(', ')} against your copy? They will be marked as reviewed and ${e.id} will be resolved.`)) return;
     for (const [media, list_] of Object.entries(groupByMedia(ids))) {
       try {
         const file = loaded(media);
@@ -203,9 +203,9 @@ export function renderQueue(): void {
   function entryForm(e: Item | null): void {
     const draft = entryDraft(e);
     const initial = { ...draft };
-    openDrawer(e ? `Editar ${e.id}` : 'Nueva entrada de revisión', [], [
-      el('button', { class: 'primary', onclick: () => save() }, e ? 'Guardar' : 'Crear'),
-      el('button', { onclick: () => closeDrawer() }, 'Cancelar')]);
+    openDrawer(e ? `Edit ${e.id}` : 'New review entry', [], [
+      el('button', { class: 'primary', onclick: () => save() }, e ? 'Save' : 'Create'),
+      el('button', { onclick: () => closeDrawer() }, 'Cancel')]);
     const form = render('views/queue-entry').mount($('#drawer .body'));
     const general = form.slot('general');
     options(form, 'reason', Object.keys(reasons).map((r): [string, string] => [r, REASON_LABELS[r] || r]), draft.reason ?? '');
@@ -227,14 +227,14 @@ export function renderQueue(): void {
             const res = await api<ItemResponse>('PATCH', `/api/queue/${e.id}`, { fields: changed }, queue.version);
             queue.version = res.version;
             Object.assign(e, res.item);
-            toast(`${e.id} guardada`);
+            toast(`${e.id} saved`);
           }
         } else {
           const queue = queueFile();
           const res = await api<ItemResponse>('POST', '/api/queue', { fields: draft }, queue.version);
           queue.version = res.version;
           queue.items.push(res.item);
-          toast(`${res.item.id} creada`);
+          toast(`${res.item.id} created`);
         }
         state.stale = true;
         closeDrawer({ force: true });
