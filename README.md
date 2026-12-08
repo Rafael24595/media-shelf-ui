@@ -1,4 +1,4 @@
-# media-shelf-ui
+# <img src="web/static/favicon.svg" width="32" height="32" alt=""> media-shelf-ui
 
 Local web interface and validator for a **media-shelf** inventory
 (movies, video games, books, technical books and series kept as CSV files).

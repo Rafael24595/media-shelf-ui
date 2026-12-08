@@ -97,6 +97,8 @@ css/
   proposals.css    requests, operations and their diffs
   themes/          one file per theme besides light, which is the base (ADR-0024); the
                    server links them all and lists them on <html>
+logo.svg           the mark (ADR-0026), drawn in the top bar with <use>
+favicon.svg        the tab icon: the same mark on a blue square
 ```
 
 **Dependencies go one way:** `core` ← `components` ← `views` ← `router` ← `main`.

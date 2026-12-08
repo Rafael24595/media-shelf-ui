@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- the tab icon (ADR-0026): the mark of logo.svg, in white on the accent of the light theme -->
+  <rect width="32" height="32" rx="7" fill="#3b5bdb"/>
+  <g transform="translate(3.5 3) scale(.78)" color="#ffffff">
+  <g id="mark" fill="currentColor" fill-rule="evenodd">
+    <rect x="2.5" y="27" width="27" height="2.5" rx="1"/>
+    <path d="M6 5h6.5v21H6zM6 9h6.5v1.8H6zM6 20.5h6.5v1.8H6z"/>
+    <path d="M13.8 13h4.4v13h-4.4z"/>
+    <path d="M19.5 5H26v21h-6.5zM22.75 18.2a1.9 1.9 0 1 0 0.01 0z"/>
+  </g>
+  </g>
+</svg>
