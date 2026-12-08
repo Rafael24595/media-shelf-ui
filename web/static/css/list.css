@@ -7,44 +7,25 @@
 /* toolbar */
 .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
 .toolbar .spacer { flex: 1; }
-/* the focused control's ring reaches the band the sticky table header paints above itself:
-   lift it over the header (it stays below the top bar) */
-.toolbar :focus { position: relative; z-index: 3; }
 input[type=search], input[type=text], input[type=number], select, textarea {
   background: var(--panel); border: 1px solid var(--line); border-radius: var(--control-radius); padding: 6px 9px; min-height: 32px;
 }
 input[type=search] { min-width: 260px; }
 .selection { background: var(--accent-soft); color: var(--accent); padding: 4px 10px; border-radius: var(--control-radius); display: flex; gap: 8px; align-items: center; }
 /* table */
-/* The list is a card: the header row sticks below the top bar and the pager above the bottom
-   of the window, each with a gap filled with the page background so the rows scrolling under
-   them do not show. No overflow on .tablewrap (it would stop position: sticky); the card's
-   borders are drawn on the cells, so the stuck header keeps its own rounded frame. */
-.tablewrap { --gap: 10px; --stick-top: calc(52px + var(--gap)); }
+/* The list is a card: the header row sticks right below the top bar and the pager to the
+   bottom of the window, with nothing between them and the edge, so no band has to hide the rows
+   scrolling under them (such bands showed in themes whose page is not one colour, and missed a
+   pixel at some zoom levels). No overflow on .tablewrap (it would stop position: sticky); the
+   card's borders are drawn on the cells, so the stuck header keeps its own frame. */
+.tablewrap { --stick-top: 52px; }
 .tablewrap table { width: 100%; border-collapse: separate; border-spacing: 0; }
 .tablewrap td { background: var(--panel); }
 .tablewrap tbody tr:hover td { background: var(--bg); }
 .tablewrap tbody tr.selected td { background: var(--accent-soft); }
 .tablewrap th { top: var(--stick-top); border-top: 1px solid var(--line); }
-.tablewrap th::before {
-  content: ''; position: absolute; left: -1px; right: -1px; top: calc(-1px - var(--gap)); height: var(--gap);
-  background: var(--bg);
-}
 .tablewrap th:first-child { border-left: 1px solid var(--line); border-top-left-radius: var(--radius); }
 .tablewrap th:last-child { border-right: 1px solid var(--line); border-top-right-radius: var(--radius); }
-/* the outside of each rounded corner is painted with the page background, so rows scrolling
-   under the stuck header or pager do not show through it */
-.tablewrap th:first-child::after, .tablewrap th:last-child::after, .pager::before {
-  content: ''; position: absolute; pointer-events: none;
-  --r: var(--radius); --o: transparent calc(var(--r) - .5px), var(--bg) var(--r);
-}
-.tablewrap th:first-child::after { left: -1px; top: -1px; width: var(--r); height: var(--r); background: radial-gradient(circle at 100% 100%, var(--o)); }
-.tablewrap th:last-child::after { right: -1px; top: -1px; width: var(--r); height: var(--r); background: radial-gradient(circle at 0 100%, var(--o)); }
-.pager::before {
-  left: -1px; right: -1px; bottom: -1px; height: var(--r);
-  background: radial-gradient(circle at 100% 0, var(--o)) left / var(--r) var(--r) no-repeat,
-              radial-gradient(circle at 0 0, var(--o)) right / var(--r) var(--r) no-repeat;
-}
 .tablewrap td:first-child { border-left: 1px solid var(--line); }
 .tablewrap td:last-child { border-right: 1px solid var(--line); }
 .tablewrap tbody tr:last-of-type td { border-bottom: none; } /* not last-child: the row <template> comes last */
@@ -60,17 +41,12 @@ tbody tr.selected { background: var(--accent-soft); }
 td.id { font-family: var(--font-mono); font-size: 12px; color: var(--muted); white-space: nowrap; }
 td .orig { display: block; font-size: 12px; color: var(--muted); }
 td.check, th.check { width: 32px; text-align: center; cursor: default; }
-/* the pager sticks above the bottom of the window while the table is in view (see .tablewrap) */
+/* the pager sticks to the bottom of the window while the table is in view (see .tablewrap) */
 .pager {
-  --gap: 10px;
-  position: sticky; bottom: var(--gap); z-index: 5;
+  position: sticky; bottom: 0; z-index: 5;
   display: flex; gap: 8px; align-items: center; justify-content: flex-end; padding: 8px 12px;
   color: var(--muted); background: var(--panel); border: 1px solid var(--line);
   border-radius: 0 0 var(--radius) var(--radius); box-shadow: 0 -6px 16px -10px rgba(16, 24, 40, .35);
-}
-.pager::after {
-  content: ''; position: absolute; left: -1px; right: -1px; top: calc(100% + 1px); height: var(--gap);
-  background: var(--bg);
 }
 .pager .count { color: var(--text); font-weight: 600; }
 .empty { padding: 40px; text-align: center; color: var(--muted); }
