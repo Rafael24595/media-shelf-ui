@@ -9,12 +9,23 @@
 }
 .brand { font-weight: 700; color: var(--text); font-size: 16px; }
 .brand:hover { text-decoration: none; }
-#nav { display: flex; gap: 4px; flex: 1; overflow-x: auto; scrollbar-width: thin; } /* scrolls only in narrow windows: a thin bar, whatever the theme */
-#nav a {
-  padding: 6px 10px; border-radius: var(--control-radius); color: var(--muted); white-space: nowrap;
+/* the links that do not fit go to the More menu (views/nav.ts, ADR-0025), so the bar never scrolls */
+#nav { display: flex; gap: 4px; flex: 1; min-width: 0; overflow: hidden; }
+#nav > :is(a, .more) {
+  flex: none; padding: 6px 10px; border-radius: var(--control-radius); color: var(--muted); white-space: nowrap;
 }
-#nav a:hover { background: var(--bg); text-decoration: none; color: var(--text); }
-#nav a.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+#nav > :is(a, .more):hover { background: var(--bg); text-decoration: none; color: var(--text); }
+#nav > :is(a, .more).active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+#nav > .more { font: inherit; background: none; border: none; box-shadow: none; min-height: 0; cursor: pointer; }
+#nav > .more::after { content: " \25BE"; font-size: 11px; }
+/* the More menu, placed below its button in the top bar */
+.nav-menu {
+  position: absolute; z-index: 15; min-width: 200px; padding: 4px; display: flex; flex-direction: column;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
+}
+.nav-menu a { display: flex; justify-content: space-between; gap: 12px; padding: 6px 10px; border-radius: var(--control-radius); color: var(--text); white-space: nowrap; }
+.nav-menu a:hover { background: var(--bg); text-decoration: none; }
+.nav-menu a.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .count { font-size: 12px; opacity: .75; margin-left: 4px; }
 .status { font-size: 12px; padding: 4px 10px; border-radius: 999px; white-space: nowrap; cursor: pointer; }
 .status.ok { background: var(--ok-soft); color: var(--ok); }

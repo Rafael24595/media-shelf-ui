@@ -72,17 +72,16 @@
     radial-gradient(circle at 50% 110%, #8ae6ff 0%, #2d90de 45%, #0c4787 80%);
   box-shadow: 0 0 0 1px rgba(0, 0, 0, .65), inset 0 0 0 1px rgba(255, 255, 255, .35), 0 0 10px rgba(110, 200, 255, .65);
 }
-[data-theme="win7"] #nav a { color: #ffffff; text-shadow: 0 0 5px rgba(0, 0, 0, .8); border: 1px solid transparent; }
-[data-theme="win7"] #nav a:hover, [data-theme="win7"] #nav a.active {
+[data-theme="win7"] #nav > :is(a, .more) { color: #ffffff; text-shadow: 0 0 5px rgba(0, 0, 0, .8); border: 1px solid transparent; }
+[data-theme="win7"] #nav > :is(a, .more):hover, [data-theme="win7"] #nav > :is(a, .more).active {
   color: #ffffff; border-color: rgba(0, 0, 0, .55);
   background: linear-gradient(rgba(255, 255, 255, .28), rgba(255, 255, 255, .1) 50%, rgba(255, 255, 255, .02) 51%, rgba(255, 255, 255, .14));
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .3);
 }
-[data-theme="win7"] #nav a.active {
+[data-theme="win7"] #nav > :is(a, .more).active {
   font-weight: 400;
   background: linear-gradient(rgba(255, 255, 255, .42), rgba(255, 255, 255, .2) 50%, rgba(255, 255, 255, .08) 51%, rgba(170, 220, 255, .3));
 }
-[data-theme="win7"] #nav { scrollbar-color: rgba(255, 255, 255, .45) transparent; }
 [data-theme="win7"] .status.ok, [data-theme="win7"] .status.bad { background: rgba(255, 255, 255, .88); }
 [data-theme="win7"] .sync { color: #ffffff; }
 
@@ -162,6 +161,13 @@
 [data-theme="win7"] .bar { background: linear-gradient(#f3f3f3, #dcdcdc); border: 1px solid #b2b2b2; border-radius: 2px; }
 [data-theme="win7"] .bar > span { background: linear-gradient(#b9f5b1 0%, #57d54c 45%, #10b024 50%, #19a52e 100%); }
 [data-theme="win7"] .toast { background: rgba(16, 38, 66, .88); color: #ffffff; backdrop-filter: var(--glass); }
+
+/* the More menu: a light menu with a blue rounded selection */
+[data-theme="win7"] .nav-menu { background: #f0f0f0; border: 1px solid #979797; border-radius: 0; padding: 2px; box-shadow: 3px 3px 4px rgba(0, 0, 0, .3); }
+[data-theme="win7"] .nav-menu a { border: 1px solid transparent; border-radius: 3px; color: #000000; }
+[data-theme="win7"] .nav-menu a:hover, [data-theme="win7"] .nav-menu a.active {
+  background: linear-gradient(#f1f7fe, #dbeafc); border-color: #a8d8eb; color: #000000; font-weight: 400;
+}
 
 /* scroll bars: grey glossy thumb with a grip, blue under the pointer, arrows without a button
    until the pointer is over them. Chrome and Edge draw them; Firefox only takes the colours

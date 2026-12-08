@@ -37,7 +37,7 @@
 [data-theme="amber"] button:not(.primary) { background: transparent; border-color: var(--line); }
 [data-theme="amber"] button:not(.primary):hover { border-color: var(--text); background: var(--accent-soft); }
 [data-theme="amber"] button.primary { text-shadow: none; }
-[data-theme="amber"] #nav a.active { background: var(--text); color: var(--bg); text-shadow: none; }
+[data-theme="amber"] #nav > :is(a, .more).active { background: var(--text); color: var(--bg); text-shadow: none; }
 [data-theme="amber"] .chip { border-style: dashed; }
 [data-theme="amber"] img { filter: saturate(.6); }
 @media (prefers-reduced-motion: reduce) { [data-theme="amber"] .brand::after { animation: none; } }

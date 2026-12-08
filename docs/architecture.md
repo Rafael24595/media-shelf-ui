@@ -74,7 +74,8 @@ js/
   main.ts          start: load schema and data, global listeners, first render
   router.ts        which view to draw for the current URL
   views/           one screen per file (home, collection, item, queue, wishlist, photos,
-                   proposals, validate) plus the navigation bar (nav); a view may keep its
+                   proposals, validate) plus the navigation bar (nav, with its More menu,
+                   ADR-0025); a view may keep its
                    markup in a sibling .html template, and parts drawn on their own have one
                    too (queue-entry, wishlist-entry, request-card, operation, request-form)
   components/      pieces used by several views: drawer, form fields, photos (with their
@@ -85,7 +86,7 @@ js/
   core/            no UI of its own: state, labels, DOM helpers, API
                    access and loaders, data-model questions, URLs, templates, and the
                    logic of each screen without the DOM (summary, listview, queue,
-                   wishlist, proposals, photos, item, sync, images)
+                   wishlist, proposals, photos, item, sync, images, navfit)
 css/
   base.css         design tokens (the light theme), typography, buttons, chips, notices, toasts
   layout.css       top bar, navigation, cards and summary figures

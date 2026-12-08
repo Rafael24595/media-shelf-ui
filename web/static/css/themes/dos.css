@@ -26,10 +26,10 @@
 }
 [data-theme="dos"] .topbar { background: #00aaaa; border-bottom: none; }
 [data-theme="dos"] .brand { color: #000000; }
-[data-theme="dos"] #nav a, [data-theme="dos"] #nav a .count { color: #000000; opacity: 1; }
-[data-theme="dos"] #nav a:hover { background: #55ffff; color: #000000; }
-[data-theme="dos"] #nav a.active { background: #000000; color: #ffffff; }
-[data-theme="dos"] #nav a.active .count { color: #ffffff; }
+[data-theme="dos"] #nav > :is(a, .more), [data-theme="dos"] #nav > :is(a, .more) .count { color: #000000; opacity: 1; }
+[data-theme="dos"] #nav > :is(a, .more):hover { background: #55ffff; color: #000000; }
+[data-theme="dos"] #nav > :is(a, .more).active { background: #000000; color: #ffffff; }
+[data-theme="dos"] #nav > :is(a, .more).active .count { color: #ffffff; }
 [data-theme="dos"] h1, [data-theme="dos"] h3, [data-theme="dos"] .section-title { color: #ffff55; }
 [data-theme="dos"] .section-title { border-bottom: 3px double var(--line); }
 [data-theme="dos"] .card, [data-theme="dos"] .qcard, [data-theme="dos"] .unassigned { border: 3px double var(--line); }

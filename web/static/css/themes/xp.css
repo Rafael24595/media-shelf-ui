@@ -27,9 +27,9 @@
 [data-theme="xp"] body { background: var(--bg); }
 [data-theme="xp"] .topbar { background: var(--titlebar); border-bottom: 1px solid #0831a0; }
 [data-theme="xp"] .brand { color: #ffffff; font-style: italic; text-shadow: 1px 1px 1px #0a246a; }
-[data-theme="xp"] #nav a { color: #ffffff; }
-[data-theme="xp"] #nav a:hover { background: rgba(255, 255, 255, .18); color: #ffffff; }
-[data-theme="xp"] #nav a.active { background: rgba(255, 255, 255, .28); color: #ffffff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .5); }
+[data-theme="xp"] #nav > :is(a, .more) { color: #ffffff; }
+[data-theme="xp"] #nav > :is(a, .more):hover { background: rgba(255, 255, 255, .18); color: #ffffff; }
+[data-theme="xp"] #nav > :is(a, .more).active { background: rgba(255, 255, 255, .28); color: #ffffff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .5); }
 [data-theme="xp"] .card, [data-theme="xp"] .qcard, [data-theme="xp"] .unassigned {
   border: 3px solid #0b47c0; border-top-width: 0; padding-top: 0; overflow: hidden;
 }

@@ -24,9 +24,9 @@
 }
 [data-theme="ubuntu"] .topbar { background: #2c001e; border-bottom: none; }
 [data-theme="ubuntu"] .brand { color: #ffffff; }
-[data-theme="ubuntu"] #nav a { color: rgba(255, 255, 255, .72); }
-[data-theme="ubuntu"] #nav a:hover { background: rgba(255, 255, 255, .1); color: #ffffff; }
-[data-theme="ubuntu"] #nav a.active { background: var(--accent); color: #ffffff; }
+[data-theme="ubuntu"] #nav > :is(a, .more) { color: rgba(255, 255, 255, .72); }
+[data-theme="ubuntu"] #nav > :is(a, .more):hover { background: rgba(255, 255, 255, .1); color: #ffffff; }
+[data-theme="ubuntu"] #nav > :is(a, .more).active { background: var(--accent); color: #ffffff; }
 [data-theme="ubuntu"] .theme-picker { background: #4a1e3e; color: #ffffff; border-color: #5e2750; }
 [data-theme="ubuntu"] .card, [data-theme="ubuntu"] .qcard { box-shadow: 0 1px 3px rgba(0, 0, 0, .08); }
 [data-theme="ubuntu"] button:hover:not(:disabled) { background: #f0efed; border-color: #c0bfbc; }

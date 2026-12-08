@@ -33,7 +33,8 @@ describe('the theme files', () => {
       const selectors = [...text.matchAll(/(?:^|[{}])\s*([^{}@]+)\{/g)].map((m) => (m[1] ?? '').trim());
       for (const sel of selectors) {
         if (/^(\d+%|from|to)$/.test(sel)) continue; // keyframes
-        for (const part of sel.split(',')) assert.match(part.trim(), new RegExp(`^(:root)?\\[data-theme="${theme}"\\]`), `${theme}.css: ${part.trim()}`);
+        // the commas of a selector list, not those inside :is(…)
+        for (const part of sel.split(/,(?![^(]*\))/)) assert.match(part.trim(), new RegExp(`^(:root)?\\[data-theme="${theme}"\\]`), `${theme}.css: ${part.trim()}`);
       }
     }
   });

@@ -1,5 +1,6 @@
 // Entry point: loads the schema and the data, wires the router and the global listeners
-// (links, Back/Forward, unsaved changes, Esc), the theme selector, and renders the first view.
+// (links, Back/Forward, unsaved changes, Esc), the theme selector and the top bar's More menu,
+// and renders the first view.
 
 import { closeDrawer } from './components/drawer.js';
 import { loadReport } from './components/status.js';
@@ -13,11 +14,13 @@ import { startThemes } from './core/theme.js';
 import { loadTemplates } from './core/template.js';
 import { legacyHash, navigate, route, setRenderer } from './core/urls.js';
 import { renderRoute } from './router.js';
+import { startNav } from './views/nav.js';
 
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawer(); });
 
 async function start(): Promise<void> {
   startThemes($<HTMLSelectElement>('#theme'));
+  startNav();
   try {
     await Promise.all([loadSchema(), loadTemplates(
       'views/home',

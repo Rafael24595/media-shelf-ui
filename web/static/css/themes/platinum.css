@@ -44,7 +44,7 @@
   box-shadow: inset 1px 1px #ffffff, 0 0 0 2px #eeeeee, 0 0 0 3px #555555; font-weight: 700;
 }
 [data-theme="platinum"] button.link { background: none; border: none; box-shadow: none; }
-[data-theme="platinum"] #nav a.active { background: var(--accent-soft); color: #000000; }
+[data-theme="platinum"] #nav > :is(a, .more).active { background: var(--accent-soft); color: #000000; }
 [data-theme="platinum"] .drawer { border-left: 1px solid #555555; }
 [data-theme="platinum"] .drawer header { background: var(--pinstripes); }
 [data-theme="platinum"] .drawer header h2 { background: #eeeeee; flex: 0 1 auto; margin: 0 auto; padding: 0 8px; }

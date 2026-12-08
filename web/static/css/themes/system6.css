@@ -28,9 +28,9 @@
 [data-theme="system6"] body { background: repeating-conic-gradient(#000000 0 25%, #ffffff 0 50%) 0 0 / 2px 2px; }
 [data-theme="system6"] main { background: #ffffff; border: 1px solid #000000; box-shadow: 2px 2px 0 #000000; margin-top: 14px; margin-bottom: 14px; }
 [data-theme="system6"] .topbar { background: #ffffff; border-bottom: 1px solid #000000; }
-[data-theme="system6"] #nav a { color: #000000; border-radius: 0; }
-[data-theme="system6"] #nav a:hover { background: #e2e2e2; }
-[data-theme="system6"] #nav a.active { background: #000000; color: #ffffff; }
+[data-theme="system6"] #nav > :is(a, .more) { color: #000000; border-radius: 0; }
+[data-theme="system6"] #nav > :is(a, .more):hover { background: #e2e2e2; }
+[data-theme="system6"] #nav > :is(a, .more).active { background: #000000; color: #ffffff; }
 [data-theme="system6"] a { color: #000000; }
 [data-theme="system6"] .card, [data-theme="system6"] .qcard, [data-theme="system6"] .unassigned { border: 1px solid #000000; box-shadow: var(--shadow); padding-top: 0; }
 [data-theme="system6"] .card h3, [data-theme="system6"] .qcard .head, [data-theme="system6"] .unassigned h3 {

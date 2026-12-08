@@ -37,7 +37,7 @@
 [data-theme="terminal"] button:not(.primary) { background: transparent; border-color: var(--line); }
 [data-theme="terminal"] button:not(.primary):hover { border-color: var(--text); background: var(--accent-soft); }
 [data-theme="terminal"] button.primary { text-shadow: none; }
-[data-theme="terminal"] #nav a.active { background: var(--text); color: var(--bg); text-shadow: none; }
+[data-theme="terminal"] #nav > :is(a, .more).active { background: var(--text); color: var(--bg); text-shadow: none; }
 [data-theme="terminal"] .chip { border-style: dashed; }
 [data-theme="terminal"] img { filter: saturate(.6); }
 @media (prefers-reduced-motion: reduce) { [data-theme="terminal"] .brand::after { animation: none; } }
