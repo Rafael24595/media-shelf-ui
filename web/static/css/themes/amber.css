@@ -1,0 +1,43 @@
+/* Amber (ADR-0024): the Terminal theme in amber phosphor instead of green: everything
+   monospaced, a faint glow and scanlines. */
+
+:root[data-theme="amber"] {
+  color-scheme: dark;
+  --bg: #0a0700;
+  --panel: #120c03;
+  --text: #ffb000;
+  --muted: #b37a00;
+  --line: #5a3d00;
+  --accent: #ffd27a;
+  --accent-soft: #3d2a00;
+  --ok: #ffd27a;
+  --ok-soft: #2e2100;
+  --warn: #ff8c1a;
+  --warn-soft: #331a00;
+  --err: #ff5a36;
+  --err-soft: #330d05;
+  --shadow: 0 0 18px rgba(255, 176, 0, .18);
+  --font-mono: "Cascadia Mono", Consolas, "DejaVu Sans Mono", ui-monospace, monospace;
+  --font: 13px/1.5 var(--font-mono);
+  --radius: 2px;
+  --control-radius: 0;
+  --on-accent: #1a1000;
+  --overlay: rgba(0, 0, 0, .6);
+}
+[data-theme="amber"] body { text-shadow: 0 0 2px rgba(255, 176, 0, .45); }
+/* scanlines over everything but clicks */
+[data-theme="amber"] body::after {
+  content: ''; position: fixed; inset: 0; z-index: 100; pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .18) 0 1px, transparent 1px 3px);
+}
+[data-theme="amber"] h3, [data-theme="amber"] .section-title { letter-spacing: .08em; }
+[data-theme="amber"] .brand::before { content: '> '; }
+[data-theme="amber"] .brand::after { content: '_'; animation: amber-blink 1s steps(1) infinite; }
+@keyframes amber-blink { 50% { opacity: 0; } }
+[data-theme="amber"] button:not(.primary) { background: transparent; border-color: var(--line); }
+[data-theme="amber"] button:not(.primary):hover { border-color: var(--text); background: var(--accent-soft); }
+[data-theme="amber"] button.primary { text-shadow: none; }
+[data-theme="amber"] #nav a.active { background: var(--text); color: var(--bg); text-shadow: none; }
+[data-theme="amber"] .chip { border-style: dashed; }
+[data-theme="amber"] img { filter: saturate(.6); }
+@media (prefers-reduced-motion: reduce) { [data-theme="amber"] .brand::after { animation: none; } }

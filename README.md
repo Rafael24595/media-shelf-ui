@@ -46,9 +46,17 @@ media-shelf-ui version
   "photos_dir": "E:\\path\\to\\media-shelf-data\\.source",
   "addr": "127.0.0.1:8737",
   "open_browser": true,
-  "log_dir": "E:\\path\\to\\media-shelf-ui\\logs"
+  "log_dir": "E:\\path\\to\\media-shelf-ui\\logs",
+  "theme": "system"
 }
 ```
+
+`theme` is the interface's look when the browser has not chosen one (ADR-0024): `system`
+(light or dark as the operating system says, the default), `light`, `dark`, `win95`, `xp`,
+`win7`, `aero`, `system6`, `platinum`, `ubuntu`, `dos`, `terminal`, `amber`, `gameboy`,
+`solarized-light`, `solarized-dark`, `sepia` or `contrast`. The selector in the top bar
+changes it at once and the browser remembers its choice; the configured theme is marked ★
+there, and choosing it goes back to following this setting.
 
 Optionally, `notifiers` lists the reviewers that can be asked for a catalog or a review
 (ADR-0008). Each one is a command (run without a shell; `{request}` becomes the request

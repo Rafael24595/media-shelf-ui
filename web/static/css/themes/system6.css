@@ -1,0 +1,94 @@
+/* Mac System 6 (ADR-0024): one bit, black on white: a dithered grey desktop, striped title
+   bars, one-pixel shadows, inverted selections and rounded buttons. ChicagoFLF or Geneva are
+   used when the computer has them. */
+
+:root[data-theme="system6"] {
+  color-scheme: light;
+  --bg: #ffffff;
+  --panel: #ffffff;
+  --text: #000000;
+  --muted: #444444;
+  --line: #000000;
+  --accent: #000000;
+  --accent-soft: #e2e2e2;
+  --ok: #000000;
+  --ok-soft: #ffffff;
+  --warn: #000000;
+  --warn-soft: #ffffff;
+  --err: #000000;
+  --err-soft: #ffffff;
+  --shadow: 2px 2px 0 #000000;
+  --font: 13px/1.4 ChicagoFLF, Chicago, Geneva, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: Monaco, "Courier New", monospace;
+  --radius: 0;
+  --control-radius: 6px;
+  --overlay: transparent;
+  --stripes: repeating-linear-gradient(#000000 0 1px, #ffffff 1px 2px);
+}
+[data-theme="system6"] body { background: repeating-conic-gradient(#000000 0 25%, #ffffff 0 50%) 0 0 / 2px 2px; }
+[data-theme="system6"] main { background: #ffffff; border: 1px solid #000000; box-shadow: 2px 2px 0 #000000; margin-top: 14px; margin-bottom: 14px; }
+[data-theme="system6"] .topbar { background: #ffffff; border-bottom: 1px solid #000000; }
+[data-theme="system6"] #nav a { color: #000000; border-radius: 0; }
+[data-theme="system6"] #nav a:hover { background: #e2e2e2; }
+[data-theme="system6"] #nav a.active { background: #000000; color: #ffffff; }
+[data-theme="system6"] a { color: #000000; }
+[data-theme="system6"] .card, [data-theme="system6"] .qcard, [data-theme="system6"] .unassigned { border: 1px solid #000000; box-shadow: var(--shadow); padding-top: 0; }
+[data-theme="system6"] .card h3, [data-theme="system6"] .qcard .head, [data-theme="system6"] .unassigned h3 {
+  margin: 0 -16px 12px; padding: 4px 6px; border-bottom: 1px solid #000000;
+  color: #000000; text-transform: none; letter-spacing: 0;
+}
+/* the card's title sits on white between stripes */
+[data-theme="system6"] .card h3, [data-theme="system6"] .unassigned h3 { display: flex; align-items: center; gap: 8px; }
+[data-theme="system6"] .unassigned h3 { margin: 0 -14px 10px; }
+[data-theme="system6"] .card h3::before, [data-theme="system6"] .card h3::after,
+[data-theme="system6"] .unassigned h3::before, [data-theme="system6"] .unassigned h3::after { content: ''; flex: 1; height: 11px; background: var(--stripes); }
+[data-theme="system6"] .card h3 a { text-decoration: none; }
+[data-theme="system6"] .qcard .head { margin: 0 -14px 10px; background: var(--stripes); }
+[data-theme="system6"] .qcard .head > * { background: #ffffff; padding: 0 4px; }
+[data-theme="system6"] .chip, [data-theme="system6"] .chip.ok, [data-theme="system6"] .chip.warn, [data-theme="system6"] .chip.err { border: 1px solid #000000; background: #ffffff; color: #000000; border-radius: 0; }
+[data-theme="system6"] .chip.err { font-weight: 700; }
+[data-theme="system6"] button { background: #ffffff; border: 1px solid #000000; color: #000000; }
+[data-theme="system6"] button:active:not(:disabled) { background: #000000; color: #ffffff; }
+[data-theme="system6"] button.primary { background: #ffffff; color: #000000; box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #000000; }
+[data-theme="system6"] button.link { border: none; background: none; box-shadow: none; text-decoration: underline; }
+[data-theme="system6"] input[type=search], [data-theme="system6"] input[type=text], [data-theme="system6"] input[type=number],
+[data-theme="system6"] select, [data-theme="system6"] textarea, [data-theme="system6"] .chipedit { border: 1px solid #000000; border-radius: 0; }
+[data-theme="system6"] .notice { border: 1px solid #000000; }
+[data-theme="system6"] .drawer { border-left: 1px solid #000000; box-shadow: -2px 0 0 #000000; }
+[data-theme="system6"] .drawer header { background: var(--stripes); }
+[data-theme="system6"] .drawer header h2 { background: #ffffff; flex: 0 1 auto; margin: 0 auto; padding: 0 8px; }
+[data-theme="system6"] .drawer header button { background: #ffffff; }
+[data-theme="system6"] .tablewrap th { border-bottom: 2px solid #000000; }
+[data-theme="system6"] .tablewrap tbody tr:hover td { background: #e2e2e2; }
+[data-theme="system6"] .tablewrap tbody tr.selected td, [data-theme="system6"] .tablewrap tbody tr.current td { background: #000000; color: #ffffff; box-shadow: none; }
+[data-theme="system6"] .tablewrap tbody tr.selected td *, [data-theme="system6"] .tablewrap tbody tr.current td * { color: #ffffff; }
+[data-theme="system6"] .bar { background: #ffffff; border: 1px solid #000000; border-radius: 0; }
+[data-theme="system6"] .bar > span { background: repeating-conic-gradient(#000000 0 25%, #ffffff 0 50%) 0 0 / 2px 2px; }
+[data-theme="system6"] .toast { background: #ffffff; color: #000000; border: 1px solid #000000; box-shadow: var(--shadow); }
+
+/* a closed photo section is only its title bar */
+[data-theme="system6"] .psection:not([open]) { padding-bottom: 0; }
+[data-theme="system6"] .psection:not([open]) summary h3 { margin-bottom: 0; }
+
+/* scroll bars: a white thumb and outlined arrows on a dithered grey track. Chrome and Edge draw
+   them; Firefox only takes the colours (scrollbar-color, reset here so the rest applies). */
+:root[data-theme="system6"] { --scroll-thumb: #ffffff; --scroll-track: #888888; }
+@supports selector(::-webkit-scrollbar) {
+  :root[data-theme="system6"] {
+    scrollbar-color: auto;
+    --arrow-up: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' shape-rendering='crispEdges'%3E%3Cpath d='M3.5 9.5h3v3h3v-3h3L8 4.5z' fill='white' stroke='black'/%3E%3C/svg%3E");
+    --arrow-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' shape-rendering='crispEdges'%3E%3Cpath d='M3.5 6.5h3v-3h3v3h3L8 11.5z' fill='white' stroke='black'/%3E%3C/svg%3E");
+    --arrow-left: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' shape-rendering='crispEdges'%3E%3Cpath d='M9.5 3.5v3h3v3h-3v3L4.5 8z' fill='white' stroke='black'/%3E%3C/svg%3E");
+    --arrow-right: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' shape-rendering='crispEdges'%3E%3Cpath d='M6.5 3.5v3h-3v3h3v3L11.5 8z' fill='white' stroke='black'/%3E%3C/svg%3E");
+  }
+  [data-theme="system6"] ::-webkit-scrollbar { width: 16px; height: 16px; }
+  [data-theme="system6"] ::-webkit-scrollbar-track { background: repeating-conic-gradient(#000000 0 25%, #ffffff 0 50%) 0 0 / 2px 2px; box-shadow: inset 0 0 0 1px #000000; }
+  [data-theme="system6"] ::-webkit-scrollbar-thumb { background: #ffffff; border: 1px solid #000000; }
+  [data-theme="system6"] ::-webkit-scrollbar-corner { background: #ffffff; box-shadow: inset 1px 1px #000000; }
+  [data-theme="system6"] ::-webkit-scrollbar-button:single-button { display: block; width: 16px; height: 16px; background: #ffffff no-repeat center; border: 1px solid #000000; }
+  [data-theme="system6"] ::-webkit-scrollbar-button:single-button:active { background-color: #000000; }
+  [data-theme="system6"] ::-webkit-scrollbar-button:vertical:decrement { background-image: var(--arrow-up); }
+  [data-theme="system6"] ::-webkit-scrollbar-button:vertical:increment { background-image: var(--arrow-down); }
+  [data-theme="system6"] ::-webkit-scrollbar-button:horizontal:decrement { background-image: var(--arrow-left); }
+  [data-theme="system6"] ::-webkit-scrollbar-button:horizontal:increment { background-image: var(--arrow-right); }
+}

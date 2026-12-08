@@ -1,0 +1,22 @@
+/* Sepia (ADR-0024): cream paper and brown ink with a book's serif, for reading in warm light
+   or at night. */
+
+:root[data-theme="sepia"] {
+  color-scheme: light;
+  --bg: #efe4cb;
+  --panel: #faf3e3;
+  --text: #3b2e20;
+  --muted: #7a6650;
+  --line: #e0d1b2;
+  --accent: #8e4a1c;
+  --accent-soft: #f0dcc2;
+  --ok: #4d7426;
+  --ok-soft: #e3ebcf;
+  --warn: #9a5f12;
+  --warn-soft: #f5e2bf;
+  --err: #a2352a;
+  --err-soft: #f4d6cd;
+  --shadow: 0 6px 24px rgba(80, 50, 20, .16);
+  --font: 15px/1.5 "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --on-accent: #faf3e3;
+}

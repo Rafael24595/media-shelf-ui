@@ -1,0 +1,22 @@
+/* Solarized light (ADR-0024): Ethan Schoonover's palette, meant for long reading with little
+   strain: warm cream surfaces and muted accents. */
+
+:root[data-theme="solarized-light"] {
+  color-scheme: light;
+  --bg: #eee8d5;
+  --panel: #fdf6e3;
+  --text: #586e75;
+  --muted: #839496;
+  --line: #ddd6c1;
+  --accent: #268bd2;
+  --accent-soft: rgba(38, 139, 210, .14);
+  --ok: #859900;
+  --ok-soft: rgba(133, 153, 0, .15);
+  --warn: #b58900;
+  --warn-soft: rgba(181, 137, 0, .16);
+  --err: #dc322f;
+  --err-soft: rgba(220, 50, 47, .13);
+  --shadow: 0 6px 24px rgba(0, 43, 54, .14);
+  --on-accent: #fdf6e3;
+}
+[data-theme="solarized-light"] h1, [data-theme="solarized-light"] .brand, [data-theme="solarized-light"] .big { color: #073642; }

@@ -1,0 +1,22 @@
+/* Solarized dark (ADR-0024): Ethan Schoonover's palette on its deep blue-green base, meant
+   for long reading with little strain. */
+
+:root[data-theme="solarized-dark"] {
+  color-scheme: dark;
+  --bg: #002b36;
+  --panel: #073642;
+  --text: #93a1a1;
+  --muted: #6f8a90;
+  --line: #0e4552;
+  --accent: #268bd2;
+  --accent-soft: rgba(38, 139, 210, .2);
+  --ok: #859900;
+  --ok-soft: rgba(133, 153, 0, .2);
+  --warn: #b58900;
+  --warn-soft: rgba(181, 137, 0, .2);
+  --err: #dc322f;
+  --err-soft: rgba(220, 50, 47, .2);
+  --shadow: 0 6px 24px rgba(0, 0, 0, .5);
+  --on-accent: #fdf6e3;
+}
+[data-theme="solarized-dark"] h1, [data-theme="solarized-dark"] .brand, [data-theme="solarized-dark"] .big { color: #eee8d5; }

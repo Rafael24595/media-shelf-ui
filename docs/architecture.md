@@ -87,13 +87,15 @@ js/
                    logic of each screen without the DOM (summary, listview, queue,
                    wishlist, proposals, photos, item, sync, images)
 css/
-  base.css         colors (light and dark), typography, buttons, chips, notices, toasts
+  base.css         design tokens (the light theme), typography, buttons, chips, notices, toasts
   layout.css       top bar, navigation, cards and summary figures
   list.css         collection lists: toolbar, filters, table, pager
   drawer.css       side drawer and its forms
   queue.css        review-queue and wishlist cards
   photos.css       thumbnails, viewer, picker, uploads
   proposals.css    requests, operations and their diffs
+  themes/          one file per theme besides light, which is the base (ADR-0024); the
+                   server links them all and lists them on <html>
 ```
 
 **Dependencies go one way:** `core` ← `components` ← `views` ← `router` ← `main`.

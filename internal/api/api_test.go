@@ -20,7 +20,7 @@ func TestAppShell(t *testing.T) {
 		"index.html": {Data: []byte("<!doctype html>shell")},
 		"app.js":     {Data: []byte("// js")},
 	}
-	h := appShell(static)
+	h := appShell(static, "")
 	cases := []struct {
 		path   string
 		status int

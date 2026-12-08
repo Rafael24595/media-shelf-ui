@@ -69,6 +69,7 @@ type Options struct {
 	Sync      *remote.Remote    // publishing and downloading the data (nil: none, ADR-0014)
 	Images    *images.Gallery   // item images (nil or not configured: none, ADR-0015)
 	Covers    *covers.Finder    // cover lookup in the configured sources (nil: none, ADR-0015, ADR-0016)
+	Theme     string            // the default theme of the page ("": system, ADR-0024)
 }
 
 // New returns the router serving the API and the web UI. Requests live in the photo folder
@@ -130,7 +131,7 @@ func New(st *store.Store, ph *photos.Library, static fs.FS, info Info, opts Opti
 		RouteDocument(http.MethodPost, requireHeader(s.syncCheck), "/api/sync/check", docSyncCheck).
 		RouteDocument(http.MethodPost, requireHeader(s.syncPublish), "/api/sync/publish", docSyncPublish).
 		RouteDocument(http.MethodPost, requireHeader(s.syncPull), "/api/sync/pull", docSyncPull).
-		Route(http.MethodGet, serve(appShell(static)), "/")
+		Route(http.MethodGet, serve(appShell(static, opts.Theme)), "/")
 }
 
 func (s *server) infoGet(_ http.ResponseWriter, _ *http.Request, _ *router.Context) result.Result {

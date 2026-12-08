@@ -51,6 +51,11 @@ type Config struct {
 	// interface offers no cover lookup at all.
 	Covers *Covers `json:"covers,omitempty"`
 
+	// Theme is the interface's theme when the browser has not chosen one (ADR-0024): system,
+	// light or one of the files in web/static/css/themes/ (dark, win95, xp, aero…). Empty:
+	// system.
+	Theme string `json:"theme,omitempty"`
+
 	Source string `json:"-"` // file the settings were read from ("" when only flags)
 }
 

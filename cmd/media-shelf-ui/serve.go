@@ -87,7 +87,7 @@ func runServe(args []string) int {
 		syncer = remote.New(*c.Sync)
 	}
 	library, gallery := photos.New(c.PhotosDir), images.New(c.ImagesDir)
-	route := api.New(st, library, ui, api.Info{Version: version, DataDir: c.DataDir, SchemaFile: c.SchemaFile, PhotosDir: c.PhotosDir, ImagesDir: c.ImagesDir, ConfigFile: c.Source}, api.Options{Notifiers: c.Notifiers, Sync: syncer, Images: gallery, Covers: finder})
+	route := api.New(st, library, ui, api.Info{Version: version, DataDir: c.DataDir, SchemaFile: c.SchemaFile, PhotosDir: c.PhotosDir, ImagesDir: c.ImagesDir, ConfigFile: c.Source}, api.Options{Notifiers: c.Notifiers, Sync: syncer, Images: gallery, Covers: finder, Theme: c.Theme})
 
 	log.Messagef("media-shelf-ui %s", version)
 	log.Messagef("data:   %s", c.DataDir)

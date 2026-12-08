@@ -1,0 +1,103 @@
+/* Windows 95 (ADR-0024): grey bevelled windows, navy title bars, square corners. The fonts
+   are the computer's (Tahoma, MS Sans Serif); nothing is copied but colours and borders. */
+
+:root[data-theme="win95"] {
+  color-scheme: light;
+  --bg: #c0c0c0;
+  --panel: #c0c0c0;
+  --text: #000000;
+  --muted: #404040;
+  --line: #808080;
+  --accent: #000080;
+  --accent-soft: #a6b8d8;
+  --ok: #006400;
+  --ok-soft: #c8dcc8;
+  --warn: #7a4a00;
+  --warn-soft: #e8dcb8;
+  --err: #a00000;
+  --err-soft: #e6c4c4;
+  --shadow: 2px 2px 0 #000000;
+  --font: 13px/1.4 Tahoma, "MS Sans Serif", "Microsoft Sans Serif", Arial, sans-serif;
+  --font-mono: "Courier New", Courier, monospace;
+  --radius: 0;
+  --control-radius: 0;
+  --on-accent: #ffffff;
+  --overlay: transparent;
+  /* the bevels: raised (buttons, windows) and sunken (fields, pressed) */
+  --raised: inset -1px -1px #0a0a0a, inset 1px 1px #ffffff, inset -2px -2px #808080, inset 2px 2px #dfdfdf;
+  --sunken: inset -1px -1px #ffffff, inset 1px 1px #0a0a0a, inset -2px -2px #dfdfdf, inset 2px 2px #808080;
+  --title: linear-gradient(90deg, #000080, #1084d0);
+}
+[data-theme="win95"] body { background: #008080; }
+[data-theme="win95"] main { background: var(--panel); box-shadow: var(--raised); padding: 18px 20px; margin-top: 12px; margin-bottom: 12px; }
+[data-theme="win95"] .topbar { box-shadow: var(--raised); border: none; }
+[data-theme="win95"] .brand { color: var(--text); }
+[data-theme="win95"] #nav a { color: var(--text); border-radius: 0; }
+[data-theme="win95"] #nav a:hover { background: transparent; box-shadow: var(--raised); }
+[data-theme="win95"] #nav a.active { background: var(--panel); color: var(--text); box-shadow: var(--sunken); }
+[data-theme="win95"] button, [data-theme="win95"] button.primary {
+  background: var(--panel); color: var(--text); border: none; box-shadow: var(--raised); border-radius: 0;
+}
+[data-theme="win95"] button.primary { outline: 1px solid #000000; outline-offset: -1px; font-weight: 700; }
+[data-theme="win95"] button:hover { filter: none; }
+[data-theme="win95"] button:active:not(:disabled) { box-shadow: var(--sunken); }
+[data-theme="win95"] button.link { box-shadow: none; background: none; color: var(--accent); }
+[data-theme="win95"] input[type=search], [data-theme="win95"] input[type=text], [data-theme="win95"] input[type=number],
+[data-theme="win95"] select, [data-theme="win95"] textarea, [data-theme="win95"] .chipedit {
+  background: #ffffff; border: none; box-shadow: var(--sunken); border-radius: 0;
+}
+[data-theme="win95"] .card, [data-theme="win95"] .qcard, [data-theme="win95"] .unassigned {
+  background: var(--panel); border: none; box-shadow: var(--raised); padding-top: 0;
+}
+[data-theme="win95"] .card h3, [data-theme="win95"] .qcard .head, [data-theme="win95"] .unassigned h3 {
+  background: var(--title); color: #ffffff; margin: 3px -13px 12px; padding: 3px 8px;
+  text-transform: none; letter-spacing: 0; font-weight: 700;
+}
+[data-theme="win95"] .qcard .head, [data-theme="win95"] .unassigned h3 { margin: 3px -11px 10px; }
+[data-theme="win95"] .qcard .head .sub, [data-theme="win95"] .qcard .head .link { color: #ffffff; }
+[data-theme="win95"] .qcard .head .chip:not(.ok):not(.warn):not(.err) { color: var(--text); }
+[data-theme="win95"] .card h3 a { color: #ffffff; }
+[data-theme="win95"] .chip { background: #ffffff; border: none; box-shadow: var(--sunken); border-radius: 0; padding: 1px 6px; }
+[data-theme="win95"] .status { border-radius: 0; box-shadow: var(--sunken); }
+[data-theme="win95"] .section-title { color: var(--text); border-bottom: 2px groove #ffffff; }
+[data-theme="win95"] .bar { background: #ffffff; box-shadow: var(--sunken); border-radius: 0; height: 12px; }
+[data-theme="win95"] .bar > span { background: repeating-linear-gradient(90deg, var(--accent) 0 8px, transparent 8px 10px); }
+[data-theme="win95"] .drawer { border: none; box-shadow: var(--raised), var(--shadow); }
+[data-theme="win95"] .drawer header { background: var(--title); color: #ffffff; margin: 3px 3px 0; padding: 4px 8px; border: none; }
+[data-theme="win95"] .drawer header button { min-height: 22px; padding: 0 6px; }
+[data-theme="win95"] .tablewrap td { background: #ffffff; }
+[data-theme="win95"] .tablewrap th { background: var(--panel); box-shadow: var(--raised); }
+[data-theme="win95"] .tablewrap tbody tr:hover td { background: #e8e8e8; }
+[data-theme="win95"] .tablewrap tbody tr.selected td, [data-theme="win95"] .tablewrap tbody tr.current td { background: var(--accent); color: #ffffff; }
+[data-theme="win95"] .tablewrap tbody tr.selected td *, [data-theme="win95"] .tablewrap tbody tr.current td * { color: #ffffff; }
+[data-theme="win95"] .op { background: #ffffff; box-shadow: var(--sunken); border: none; }
+[data-theme="win95"] .toast { background: #ffffe1; color: #000000; border: 1px solid #000000; box-shadow: none; }
+
+/* a closed photo section is only its title bar */
+[data-theme="win95"] .psection:not([open]) { padding-bottom: 3px; }
+[data-theme="win95"] .psection:not([open]) summary h3 { margin-bottom: 0; }
+
+/* scroll bars: a bevelled thumb and arrow buttons on a dithered track. Chrome and Edge draw
+   them; Firefox only takes the colours (scrollbar-color, reset here so the rest applies). */
+:root[data-theme="win95"] { --scroll-thumb: #c0c0c0; --scroll-track: #dfdfdf; }
+@supports selector(::-webkit-scrollbar) {
+  :root[data-theme="win95"] {
+    scrollbar-color: auto;
+    --arrow-up: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' shape-rendering='crispEdges'%3E%3Cpath d='M4 10h7L7.5 6.5z' fill='black'/%3E%3C/svg%3E");
+    --arrow-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' shape-rendering='crispEdges'%3E%3Cpath d='M4 6h7L7.5 9.5z' fill='black'/%3E%3C/svg%3E");
+    --arrow-left: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' shape-rendering='crispEdges'%3E%3Cpath d='M10 4v7L6.5 7.5z' fill='black'/%3E%3C/svg%3E");
+    --arrow-right: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' shape-rendering='crispEdges'%3E%3Cpath d='M6 4v7L9.5 7.5z' fill='black'/%3E%3C/svg%3E");
+  }
+  [data-theme="win95"] ::-webkit-scrollbar { width: 16px; height: 16px; }
+  [data-theme="win95"] ::-webkit-scrollbar-track { background: repeating-conic-gradient(#c0c0c0 0 25%, #ffffff 0 50%) 0 0 / 2px 2px; }
+  [data-theme="win95"] ::-webkit-scrollbar-thumb { background: #c0c0c0; box-shadow: var(--raised); }
+  [data-theme="win95"] ::-webkit-scrollbar-corner { background: #c0c0c0; }
+  [data-theme="win95"] ::-webkit-scrollbar-button:single-button {
+    display: block; width: 16px; height: 16px; background: #c0c0c0 no-repeat center; box-shadow: var(--raised);
+  }
+  [data-theme="win95"] ::-webkit-scrollbar-button:single-button:active { box-shadow: inset 0 0 0 1px #808080; background-position: 1px 1px; }
+  [data-theme="win95"] ::-webkit-scrollbar-button:vertical:decrement { background-image: var(--arrow-up); }
+  [data-theme="win95"] ::-webkit-scrollbar-button:vertical:increment { background-image: var(--arrow-down); }
+  [data-theme="win95"] ::-webkit-scrollbar-button:horizontal:decrement { background-image: var(--arrow-left); }
+  [data-theme="win95"] ::-webkit-scrollbar-button:horizontal:increment { background-image: var(--arrow-right); }
+}

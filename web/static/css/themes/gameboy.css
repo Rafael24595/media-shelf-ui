@@ -1,0 +1,48 @@
+/* Game Boy (ADR-0024): the four greens of the original screen, thick dark borders, square
+   corners and a monospaced font. */
+
+:root[data-theme="gameboy"] {
+  color-scheme: light;
+  --bg: #9bbc0f;
+  --panel: #8bac0f;
+  --text: #0f380f;
+  --muted: #306230;
+  --line: #306230;
+  --accent: #0f380f;
+  --accent-soft: #9bbc0f;
+  --ok: #0f380f;
+  --ok-soft: #9bbc0f;
+  --warn: #0f380f;
+  --warn-soft: #9bbc0f;
+  --err: #0f380f;
+  --err-soft: #9bbc0f;
+  --shadow: 4px 4px 0 #306230;
+  --font: 13px/1.5 "Courier New", Consolas, ui-monospace, monospace;
+  --font-mono: "Courier New", Consolas, ui-monospace, monospace;
+  --radius: 0;
+  --control-radius: 0;
+  --on-accent: #9bbc0f;
+  --overlay: rgba(15, 56, 15, .35);
+}
+[data-theme="gameboy"] body { font-weight: 700; }
+[data-theme="gameboy"] .topbar { background: #306230; border-bottom: 3px solid #0f380f; }
+[data-theme="gameboy"] .brand, [data-theme="gameboy"] #nav a { color: #9bbc0f; }
+[data-theme="gameboy"] #nav a:hover { background: #0f380f; color: #9bbc0f; }
+[data-theme="gameboy"] #nav a.active { background: #9bbc0f; color: #0f380f; }
+[data-theme="gameboy"] .card, [data-theme="gameboy"] .qcard, [data-theme="gameboy"] .unassigned, [data-theme="gameboy"] .op { border: 3px solid #0f380f; }
+[data-theme="gameboy"] button { background: #9bbc0f; border: 2px solid #0f380f; box-shadow: 2px 2px 0 #0f380f; }
+[data-theme="gameboy"] button.primary { background: #0f380f; color: #9bbc0f; }
+[data-theme="gameboy"] button:active:not(:disabled) { box-shadow: none; transform: translate(2px, 2px); }
+[data-theme="gameboy"] button.link { background: none; border: none; box-shadow: none; text-decoration: underline; }
+[data-theme="gameboy"] input[type=search], [data-theme="gameboy"] input[type=text], [data-theme="gameboy"] input[type=number],
+[data-theme="gameboy"] select, [data-theme="gameboy"] textarea, [data-theme="gameboy"] .chipedit { background: #9bbc0f; border: 2px solid #0f380f; }
+[data-theme="gameboy"] .chip { border: 2px solid #0f380f; }
+[data-theme="gameboy"] .chip.err { text-decoration: underline; }
+[data-theme="gameboy"] .tablewrap th { background: #306230; color: #9bbc0f; }
+[data-theme="gameboy"] .tablewrap tbody tr:hover td { background: #9bbc0f; }
+[data-theme="gameboy"] .tablewrap tbody tr.selected td, [data-theme="gameboy"] .tablewrap tbody tr.current td { background: #0f380f; color: #9bbc0f; box-shadow: none; }
+[data-theme="gameboy"] .tablewrap tbody tr.selected td *, [data-theme="gameboy"] .tablewrap tbody tr.current td * { color: #9bbc0f; }
+[data-theme="gameboy"] .drawer { border-left: 4px solid #0f380f; }
+[data-theme="gameboy"] .drawer header { background: #306230; color: #9bbc0f; }
+[data-theme="gameboy"] .bar { background: #9bbc0f; border: 2px solid #0f380f; height: 12px; }
+[data-theme="gameboy"] .toast { background: #0f380f; color: #9bbc0f; }

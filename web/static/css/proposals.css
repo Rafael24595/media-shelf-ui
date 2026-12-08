@@ -5,7 +5,7 @@
 .ops { margin-top: 10px; display: grid; gap: 6px; }
 .ops > summary { cursor: pointer; color: var(--accent); font-size: 13px; }
 .opsbar { display: flex; gap: 10px; align-items: center; }
-.op { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; background: var(--bg); }
+.op { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--line); border-radius: var(--control-radius); padding: 8px 10px; background: var(--bg); }
 label.op { cursor: pointer; }
 .op.bad { opacity: .85; border-color: var(--err); }
 .op input[type=checkbox] { margin-top: 3px; }
@@ -42,7 +42,7 @@ label.op { cursor: pointer; }
 }
 .activity-note { font-size: 12px; color: var(--muted); }
 /* a request nobody is working on any more (reviewerActivity "stalled") */
-.activity-note.stalled { color: var(--warn); background: var(--warn-soft); padding: 4px 8px; border-radius: 6px; }
+.activity-note.stalled { color: var(--warn); background: var(--warn-soft); padding: 4px 8px; border-radius: var(--control-radius); }
 /* the line under the title while the page checks for proposals (pollText) */
 .poll-line { margin: -8px 0 14px; font-size: 12px; color: var(--muted); }
 .poll-line:empty { display: none; }

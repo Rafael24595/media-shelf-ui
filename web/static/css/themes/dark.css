@@ -1,0 +1,19 @@
+/* Dark (ADR-0024): the light theme's palette, dark. */
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #14161b;
+  --panel: #1c1f26;
+  --text: #e6e8ec;
+  --muted: #98a0ae;
+  --line: #2c313b;
+  --accent: #7c95f5;
+  --accent-soft: #232b45;
+  --ok: #63c27b;
+  --ok-soft: #1c2e22;
+  --warn: #f0a24b;
+  --warn-soft: #33281a;
+  --err: #f07171;
+  --err-soft: #3a1f22;
+  --shadow: 0 6px 24px rgba(0, 0, 0, .5);
+}

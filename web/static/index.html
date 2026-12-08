@@ -12,6 +12,18 @@
   <link rel="stylesheet" href="/css/queue.css">
   <link rel="stylesheet" href="/css/photos.css">
   <link rel="stylesheet" href="/css/proposals.css">
+  <!-- themes -->
+  <script>
+    // The theme before the page is drawn (ADR-0024): the browser's choice, or the configured
+    // default; system is light or dark as the operating system says. core/theme.ts does the rest.
+    (function () {
+      var root = document.documentElement, choice = null;
+      try { choice = localStorage.getItem('media-shelf.theme'); } catch (e) { /* storage blocked */ }
+      if (!choice || (' ' + root.getAttribute('data-themes') + ' ').indexOf(' ' + choice + ' ') < 0) choice = root.getAttribute('data-theme-default') || 'system';
+      if (choice === 'system') choice = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      root.setAttribute('data-theme', choice);
+    })();
+  </script>
 </head>
 <body>
   <header class="topbar">
@@ -19,6 +31,7 @@
     <nav id="nav"></nav>
     <span id="sync"></span>
     <span id="status" class="status" title="Validation status"></span>
+    <select id="theme" class="theme-picker" title="Theme" aria-label="Theme"></select>
   </header>
   <main id="view" tabindex="-1"></main>
   <aside id="drawer" class="drawer" hidden aria-label="Item"></aside>

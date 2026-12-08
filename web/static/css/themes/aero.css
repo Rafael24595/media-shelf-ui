@@ -1,0 +1,57 @@
+/* Aero (ADR-0024): glass panels over a sky gradient, glossy buttons, soft shadows. The blur
+   is only on the top bar, cards and drawer: it is costly on large areas. */
+
+:root[data-theme="aero"] {
+  color-scheme: light;
+  --bg: #dce9f6;
+  --panel: rgba(255, 255, 255, .78);
+  --text: #102336;
+  --muted: #4a6077;
+  --line: rgba(64, 104, 148, .28);
+  --accent: #1a66c9;
+  --accent-soft: rgba(26, 102, 201, .14);
+  --ok: #217a33;
+  --ok-soft: rgba(33, 122, 51, .14);
+  --warn: #a35400;
+  --warn-soft: rgba(230, 140, 20, .18);
+  --err: #b8222a;
+  --err-soft: rgba(200, 40, 50, .14);
+  --shadow: 0 10px 30px rgba(10, 40, 80, .28);
+  --font: 14px/1.45 "Segoe UI", system-ui, sans-serif;
+  --radius: 8px;
+  --control-radius: 4px;
+  --glass: blur(14px) saturate(1.4);
+  --gloss: linear-gradient(#ffffff 0%, #eef3f9 49%, #dfe8f2 50%, #ecf2f8 100%);
+}
+[data-theme="aero"] body { background: linear-gradient(160deg, #2a6aa3 0%, #6fa8d8 45%, #b9d8ef 100%) fixed; }
+[data-theme="aero"] .topbar {
+  background: linear-gradient(rgba(255, 255, 255, .55), rgba(255, 255, 255, .25)); backdrop-filter: var(--glass);
+  border-bottom: 1px solid rgba(255, 255, 255, .6); box-shadow: 0 1px 0 rgba(0, 0, 0, .12);
+}
+[data-theme="aero"] main > h1, [data-theme="aero"] main > .section-title { color: #ffffff; text-shadow: 0 1px 3px rgba(0, 0, 0, .45); }
+[data-theme="aero"] main > .section-title { border-bottom-color: rgba(255, 255, 255, .5); }
+[data-theme="aero"] main > .kpis, [data-theme="aero"] main > .kpis .sub { color: #ffffff; text-shadow: 0 1px 2px rgba(0, 0, 0, .4); }
+[data-theme="aero"] .card, [data-theme="aero"] .qcard, [data-theme="aero"] .unassigned {
+  backdrop-filter: var(--glass); border: 1px solid rgba(255, 255, 255, .7);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 4px 14px rgba(10, 40, 80, .18);
+}
+[data-theme="aero"] .drawer { backdrop-filter: var(--glass); background: rgba(240, 246, 252, .88); border-left: 1px solid rgba(255, 255, 255, .8); }
+[data-theme="aero"] .drawer header { background: linear-gradient(rgba(255, 255, 255, .7), rgba(220, 233, 246, .5)); }
+[data-theme="aero"] button {
+  background: var(--gloss); border: 1px solid #8ea6c1; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .7);
+}
+[data-theme="aero"] button:hover { border-color: #3c7fb1; background: linear-gradient(#f2f9fe 0%, #e3f1fb 49%, #c8e5f8 50%, #bfe0f6 100%); }
+[data-theme="aero"] button.primary {
+  background: linear-gradient(#5aa0ea 0%, #2c78d4 49%, #1a62c0 50%, #2f80d8 100%); border-color: #164f9a; color: #ffffff;
+  text-shadow: 0 -1px 0 rgba(0, 0, 0, .3);
+}
+[data-theme="aero"] button.link { background: none; border: none; box-shadow: none; }
+[data-theme="aero"] #nav a.active { background: rgba(255, 255, 255, .7); box-shadow: inset 0 0 0 1px rgba(60, 127, 177, .5); }
+[data-theme="aero"] #nav a:hover { background: rgba(255, 255, 255, .45); }
+[data-theme="aero"] .tablewrap td { background: rgba(255, 255, 255, .92); }
+[data-theme="aero"] .tablewrap tbody tr:hover td { background: #eaf3fc; }
+[data-theme="aero"] .tablewrap th { background: linear-gradient(#ffffff, #e6eef7); }
+/* the pager sticks over the rows: it must hide them */
+[data-theme="aero"] .pager { background: #eef4fa; }
+[data-theme="aero"] .bar > span { background: linear-gradient(#7fd06f, #2ea12a); }
+[data-theme="aero"] .toast { background: rgba(16, 35, 54, .88); color: #ffffff; backdrop-filter: var(--glass); }

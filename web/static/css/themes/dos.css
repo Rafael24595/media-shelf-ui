@@ -1,0 +1,52 @@
+/* MS-DOS (ADR-0024): the blue panels of Norton Commander, cyan and yellow text, a cyan menu
+   bar, double-line frames and black drop shadows; everything monospaced. */
+
+:root[data-theme="dos"] {
+  color-scheme: dark;
+  --bg: #0000aa;
+  --panel: #0000aa;
+  --text: #55ffff;
+  --muted: #00aaaa;
+  --line: #55ffff;
+  --accent: #ffff55;
+  --accent-soft: #00aaaa;
+  --ok: #55ff55;
+  --ok-soft: #005500;
+  --warn: #ffff55;
+  --warn-soft: #555500;
+  --err: #ff5555;
+  --err-soft: #550000;
+  --shadow: 8px 8px 0 #000000;
+  --font-mono: "Perfect DOS VGA 437", "Px437 IBM VGA 8x16", Consolas, "Lucida Console", monospace;
+  --font: 14px/1.45 var(--font-mono);
+  --radius: 0;
+  --control-radius: 0;
+  --on-accent: #000000;
+  --overlay: rgba(0, 0, 0, .45);
+}
+[data-theme="dos"] .topbar { background: #00aaaa; border-bottom: none; }
+[data-theme="dos"] .brand { color: #000000; }
+[data-theme="dos"] #nav a, [data-theme="dos"] #nav a .count { color: #000000; opacity: 1; }
+[data-theme="dos"] #nav a:hover { background: #55ffff; color: #000000; }
+[data-theme="dos"] #nav a.active { background: #000000; color: #ffffff; }
+[data-theme="dos"] #nav a.active .count { color: #ffffff; }
+[data-theme="dos"] h1, [data-theme="dos"] h3, [data-theme="dos"] .section-title { color: #ffff55; }
+[data-theme="dos"] .section-title { border-bottom: 3px double var(--line); }
+[data-theme="dos"] .card, [data-theme="dos"] .qcard, [data-theme="dos"] .unassigned { border: 3px double var(--line); }
+[data-theme="dos"] button { background: #aaaaaa; color: #000000; border: none; box-shadow: 2px 2px 0 #000000; }
+[data-theme="dos"] button:hover:not(:disabled) { background: #ffffff; }
+[data-theme="dos"] button.primary { background: #00aaaa; color: #000000; }
+[data-theme="dos"] button.link { background: none; box-shadow: none; color: var(--accent); }
+[data-theme="dos"] input[type=search], [data-theme="dos"] input[type=text], [data-theme="dos"] input[type=number],
+[data-theme="dos"] select, [data-theme="dos"] textarea, [data-theme="dos"] .chipedit { background: #00aaaa; color: #000000; border: none; }
+[data-theme="dos"] ::placeholder { color: #005555; }
+[data-theme="dos"] .chip:not(.ok):not(.warn):not(.err) { color: var(--text); }
+[data-theme="dos"] .drawer { border-left: 3px double var(--line); }
+[data-theme="dos"] .drawer header h2 { color: #ffff55; }
+[data-theme="dos"] .tablewrap th { color: #ffff55; }
+[data-theme="dos"] .tablewrap tbody tr:hover td { background: #000088; }
+[data-theme="dos"] .tablewrap tbody tr.selected td, [data-theme="dos"] .tablewrap tbody tr.current td { background: #00aaaa; color: #000000; box-shadow: none; }
+[data-theme="dos"] .tablewrap tbody tr.selected td *, [data-theme="dos"] .tablewrap tbody tr.current td * { color: #000000; }
+[data-theme="dos"] .bar { background: #000088; border-radius: 0; }
+[data-theme="dos"] .bar > span { background: repeating-linear-gradient(90deg, #55ffff 0 6px, #00aaaa 6px 8px); }
+[data-theme="dos"] .toast { background: #aaaaaa; color: #000000; box-shadow: 6px 6px 0 #000000; }

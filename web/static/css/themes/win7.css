@@ -1,0 +1,212 @@
+/* Windows 7 (ADR-0024). Cards and the drawer are windows: a tinted glass frame with
+   light streaks and a dark outline round a white client area, titles in black with a white
+   glow. The top bar is a dark glass taskbar with a round orb (no logo); buttons and drop-down
+   lists are grey and glossy, light blue under the pointer; the close button is red. Segoe UI is
+   the computer's; nothing is copied but colours, gradients and borders. The blur is only on
+   the top bar, cards and drawer: it is costly on large areas. */
+
+:root[data-theme="win7"] {
+  color-scheme: light;
+  --bg: #f0f0f0;
+  --panel: #ffffff;
+  --text: #1e1e1e;
+  --muted: #5b6a7c;
+  --line: #d5dce5;
+  --accent: #0066cc;
+  --accent-soft: #d5e7fa;
+  --ok: #1f7a2c;
+  --ok-soft: #dff2dc;
+  --warn: #9a5400;
+  --warn-soft: #fbeccf;
+  --err: #b8222a;
+  --err-soft: #f8dcdc;
+  --shadow: 0 6px 22px rgba(0, 0, 0, .45);
+  --font: 13px/1.45 "Segoe UI", system-ui, sans-serif;
+  --radius: 6px;
+  --control-radius: 3px;
+  --glass: blur(10px) saturate(1.5);
+  /* the frame of a window: a pale tint, a lighter top and two soft streaks of light */
+  --frame:
+    linear-gradient(112deg, transparent 18%, rgba(255, 255, 255, .28) 24%, transparent 30%, transparent 36%, rgba(255, 255, 255, .2) 39%, transparent 43%),
+    linear-gradient(rgba(255, 255, 255, .55), rgba(215, 232, 250, .38) 30px, rgba(175, 208, 240, .48));
+  --frame-edge: inset 0 0 0 1px rgba(255, 255, 255, .55);
+  --title-glow: 0 0 9px #ffffff, 0 0 9px #ffffff, 0 0 3px #ffffff;
+  /* the white client area inside a frame 7px wide, below a 30px title */
+  --client:
+    linear-gradient(#ffffff, #ffffff) 7px 30px / calc(100% - 14px) calc(100% - 37px) no-repeat,
+    linear-gradient(rgba(0, 0, 0, .38), rgba(0, 0, 0, .38)) 6px 29px / calc(100% - 12px) calc(100% - 35px) no-repeat;
+  --button: linear-gradient(#f2f2f2 0%, #ebebeb 50%, #dddddd 51%, #cfcfcf 100%);
+  --button-hot: linear-gradient(#eaf6fd 0%, #d9f0fc 50%, #bee6fd 51%, #a7d9f5 100%);
+  --button-down: linear-gradient(#e5f4fc 0%, #c4e5f6 50%, #98d1ef 51%, #68b3db 100%);
+  --row-hot: linear-gradient(#fafbfd, #ebf3fd);
+  --row-on: linear-gradient(#e4effc, #c9defa);
+}
+
+/* the desktop: a deep blue with soft light (no wallpaper is copied) */
+[data-theme="win7"] body {
+  background:
+    radial-gradient(ellipse 70% 50% at 78% 105%, rgba(120, 205, 255, .55), transparent 70%),
+    radial-gradient(ellipse 60% 45% at 8% 0%, rgba(60, 140, 220, .6), transparent 70%),
+    linear-gradient(165deg, #0b2f5e 0%, #15599c 55%, #2384cf 100%) fixed;
+}
+[data-theme="win7"] main > h1, [data-theme="win7"] main > .section-title, [data-theme="win7"] main > .sub,
+[data-theme="win7"] main > p, [data-theme="win7"] main > .kpis, [data-theme="win7"] main > .kpis .sub {
+  color: #ffffff; text-shadow: 0 1px 3px rgba(0, 0, 0, .6);
+}
+[data-theme="win7"] .toolbar > label { color: #ffffff; text-shadow: 0 1px 3px rgba(0, 0, 0, .6); }
+[data-theme="win7"] main > .section-title { border-bottom-color: rgba(255, 255, 255, .45); }
+
+/* the taskbar */
+[data-theme="win7"] .topbar {
+  background:
+    linear-gradient(rgba(255, 255, 255, .2), rgba(255, 255, 255, .07) 50%, rgba(0, 0, 0, .06) 51%, rgba(0, 0, 0, .2)),
+    rgba(16, 38, 66, .62);
+  backdrop-filter: var(--glass);
+  border-bottom: 1px solid rgba(0, 0, 0, .75); box-shadow: inset 0 1px rgba(255, 255, 255, .3), 0 1px rgba(255, 255, 255, .2);
+}
+[data-theme="win7"] .brand { color: #ffffff; text-shadow: 0 0 6px rgba(0, 0, 0, .7); display: inline-flex; align-items: center; gap: 9px; }
+[data-theme="win7"] .brand::before {
+  content: ""; width: 28px; height: 28px; border-radius: 50%; flex: none;
+  background:
+    radial-gradient(ellipse 70% 45% at 50% 22%, rgba(255, 255, 255, .85), rgba(255, 255, 255, 0) 70%),
+    radial-gradient(circle at 50% 110%, #8ae6ff 0%, #2d90de 45%, #0c4787 80%);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .65), inset 0 0 0 1px rgba(255, 255, 255, .35), 0 0 10px rgba(110, 200, 255, .65);
+}
+[data-theme="win7"] #nav a { color: #ffffff; text-shadow: 0 0 5px rgba(0, 0, 0, .8); border: 1px solid transparent; }
+[data-theme="win7"] #nav a:hover, [data-theme="win7"] #nav a.active {
+  color: #ffffff; border-color: rgba(0, 0, 0, .55);
+  background: linear-gradient(rgba(255, 255, 255, .28), rgba(255, 255, 255, .1) 50%, rgba(255, 255, 255, .02) 51%, rgba(255, 255, 255, .14));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .3);
+}
+[data-theme="win7"] #nav a.active {
+  font-weight: 400;
+  background: linear-gradient(rgba(255, 255, 255, .42), rgba(255, 255, 255, .2) 50%, rgba(255, 255, 255, .08) 51%, rgba(170, 220, 255, .3));
+}
+[data-theme="win7"] #nav { scrollbar-color: rgba(255, 255, 255, .45) transparent; }
+[data-theme="win7"] .status.ok, [data-theme="win7"] .status.bad { background: rgba(255, 255, 255, .88); }
+[data-theme="win7"] .sync { color: #ffffff; }
+
+/* windows: cards, review cards and photo sections */
+[data-theme="win7"] .card, [data-theme="win7"] .qcard, [data-theme="win7"] .unassigned {
+  background: var(--client), var(--frame);
+  backdrop-filter: var(--glass);
+  border: 1px solid rgba(0, 0, 0, .6); border-radius: 7px;
+  box-shadow: var(--frame-edge), 0 5px 18px rgba(0, 0, 0, .42);
+  padding: 0 21px 19px;
+}
+[data-theme="win7"] .card h3, [data-theme="win7"] .qcard .head, [data-theme="win7"] .unassigned h3 {
+  margin: 0 -21px 14px; padding: 0 12px; min-height: 30px; line-height: 30px;
+  color: #000000; font-size: 13px; font-weight: 400; text-transform: none; letter-spacing: 0; text-shadow: var(--title-glow);
+}
+[data-theme="win7"] .card h3 a { color: #000000; }
+[data-theme="win7"] .qcard .head .chip { text-shadow: none; }
+[data-theme="win7"] .qcard .head .sub { color: #333333; }
+[data-theme="win7"] .psection:not([open]) { padding-bottom: 6px; background: var(--frame); } /* only the title */
+[data-theme="win7"] .psection:not([open]) summary h3 { margin-bottom: 0; }
+
+/* the drawer: a window down the right side */
+[data-theme="win7"] .drawer {
+  background: var(--frame); backdrop-filter: var(--glass);
+  border-left: 1px solid rgba(0, 0, 0, .65); box-shadow: var(--frame-edge), -6px 0 26px rgba(0, 0, 0, .45);
+}
+[data-theme="win7"] .drawer header { border-bottom: none; padding: 9px 10px 9px 16px; }
+[data-theme="win7"] .drawer header h2 { color: #000000; font-size: 15px; font-weight: 400; text-shadow: var(--title-glow); }
+[data-theme="win7"] .drawer .body { background: #ffffff; margin: 0 7px; border: 1px solid rgba(0, 0, 0, .4); border-bottom: none; }
+[data-theme="win7"] .drawer footer { background: #f0f0f0; margin: 0 7px 7px; border: 1px solid rgba(0, 0, 0, .4); border-top-color: #dfdfdf; }
+[data-theme="win7"] .drawer header button[aria-label="Close"] {
+  min-height: 20px; height: 20px; width: 46px; padding: 0; line-height: 18px; color: #ffffff; font-weight: 700;
+  border: 1px solid rgba(60, 10, 0, .75); border-radius: 4px;
+  background: linear-gradient(#e9a99b 0%, #d88874 45%, #c3472c 50%, #d1694a 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .45); text-shadow: 0 0 3px rgba(0, 0, 0, .6);
+}
+[data-theme="win7"] .drawer header button[aria-label="Close"]:hover { background: linear-gradient(#f5bcae 0%, #ea8f77 45%, #d6401e 50%, #ec7a4e 100%); }
+
+/* controls */
+[data-theme="win7"] button, [data-theme="win7"] select {
+  background: var(--button); border: 1px solid #707070; border-radius: 3px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .75); color: #000000;
+}
+[data-theme="win7"] button:hover, [data-theme="win7"] select:hover { background: var(--button-hot); border-color: #3c7fb1; }
+[data-theme="win7"] button:active { background: var(--button-down); border-color: #2c628b; box-shadow: inset 1px 1px 2px rgba(0, 0, 0, .25); }
+/* the default button: the blue edge of the one Enter presses */
+[data-theme="win7"] button.primary { border-color: #3c7fb1; box-shadow: inset 0 0 0 1px #7fd0f9, inset 0 0 0 2px rgba(255, 255, 255, .5); color: #000000; }
+[data-theme="win7"] button.primary:hover { background: var(--button-hot); filter: none; }
+[data-theme="win7"] button.danger { color: var(--err); }
+[data-theme="win7"] button.link { background: none; border: none; box-shadow: none; }
+[data-theme="win7"] button:focus-visible { outline: 1px dotted #000000; outline-offset: -4px; }
+[data-theme="win7"] input[type=search], [data-theme="win7"] input[type=text], [data-theme="win7"] input[type=number],
+[data-theme="win7"] textarea, [data-theme="win7"] .chipedit {
+  background: #ffffff; border-radius: 2px; border-color: #abadb3 #dbdfe6 #e3e9ef #e2e3ea;
+}
+[data-theme="win7"] input:hover, [data-theme="win7"] textarea:hover, [data-theme="win7"] .chipedit:hover { border-color: #5794bf #b7d5ea #c7e2f1 #c5daed; }
+[data-theme="win7"] input:focus, [data-theme="win7"] select:focus, [data-theme="win7"] textarea:focus, [data-theme="win7"] .chipedit:focus-within {
+  outline: none; border-color: #3d7bad #a4c9e3 #b7d9ed #b5cfe7;
+}
+[data-theme="win7"] .chipedit input:focus { border: none; }
+[data-theme="win7"] .selection { background: var(--row-on); border: 1px solid #7da2ce; color: var(--text); }
+
+/* lists: a white list view with a light header and blue rounded hover and selection */
+[data-theme="win7"] .tablewrap td { background: #ffffff; }
+[data-theme="win7"] .tablewrap th {
+  background: linear-gradient(#ffffff, #ffffff 50%, #f3f5f8); color: #4c607a; font-weight: 400;
+  box-shadow: inset -1px 0 #e3e8ef;
+}
+[data-theme="win7"] .tablewrap th:hover { background: linear-gradient(#f3f9fd, #e3f1fb); }
+[data-theme="win7"] .tablewrap tbody tr:hover td { background: var(--row-hot); box-shadow: inset 0 1px #b8d6fb, inset 0 -1px #b8d6fb; }
+[data-theme="win7"] .tablewrap tbody tr.current td, [data-theme="win7"] .tablewrap tbody tr.selected td {
+  background: var(--row-on); box-shadow: inset 0 1px #7da2ce, inset 0 -1px #7da2ce;
+}
+[data-theme="win7"] .tablewrap tbody tr.current td:first-child { box-shadow: inset 0 1px #7da2ce, inset 0 -1px #7da2ce, inset 1px 0 #7da2ce; }
+/* the pager is the status bar; it sticks over the rows and must hide them */
+[data-theme="win7"] .pager { background: linear-gradient(#f5f8fb, #e6edf5); color: #333333; }
+[data-theme="win7"] .bar { background: linear-gradient(#f3f3f3, #dcdcdc); border: 1px solid #b2b2b2; border-radius: 2px; }
+[data-theme="win7"] .bar > span { background: linear-gradient(#b9f5b1 0%, #57d54c 45%, #10b024 50%, #19a52e 100%); }
+[data-theme="win7"] .toast { background: rgba(16, 38, 66, .88); color: #ffffff; backdrop-filter: var(--glass); }
+
+/* scroll bars: grey glossy thumb with a grip, blue under the pointer, arrows without a button
+   until the pointer is over them. Chrome and Edge draw them; Firefox only takes the colours
+   (scrollbar-color, reset here so the rest applies). */
+:root[data-theme="win7"] { --scroll-thumb: #cdcdcd; --scroll-track: #f0f0f0; }
+@supports selector(::-webkit-scrollbar) {
+  :root[data-theme="win7"] {
+    scrollbar-color: auto;
+    --arrow-up: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Cpath d='M4.5 10h7L8 6.5z' fill='%234d4d4d'/%3E%3C/svg%3E");
+    --arrow-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Cpath d='M4.5 6.5h7L8 10z' fill='%234d4d4d'/%3E%3C/svg%3E");
+    --arrow-left: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Cpath d='M10 4.5v7L6.5 8z' fill='%234d4d4d'/%3E%3C/svg%3E");
+    --arrow-right: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Cpath d='M6.5 4.5v7L10 8z' fill='%234d4d4d'/%3E%3C/svg%3E");
+  }
+  [data-theme="win7"] ::-webkit-scrollbar { width: 17px; height: 17px; }
+  [data-theme="win7"] ::-webkit-scrollbar-track:vertical { background: linear-gradient(90deg, #e3e3e3, #f0f0f0 20%, #f0f0f0 80%, #e3e3e3); }
+  [data-theme="win7"] ::-webkit-scrollbar-track:horizontal { background: linear-gradient(#e3e3e3, #f0f0f0 20%, #f0f0f0 80%, #e3e3e3); }
+  [data-theme="win7"] ::-webkit-scrollbar-thumb { border: 1px solid #979797; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .7); }
+  [data-theme="win7"] ::-webkit-scrollbar-thumb:vertical {
+    background:
+      repeating-linear-gradient(#8f8f8f 0 1px, #f7f7f7 1px 2px, transparent 2px 3px) center / 7px 8px no-repeat,
+      linear-gradient(90deg, #f3f3f3 0%, #e8e8e8 45%, #d6d6d6 50%, #d9d9d9 100%);
+  }
+  [data-theme="win7"] ::-webkit-scrollbar-thumb:horizontal {
+    background:
+      repeating-linear-gradient(90deg, #8f8f8f 0 1px, #f7f7f7 1px 2px, transparent 2px 3px) center / 8px 7px no-repeat,
+      linear-gradient(#f3f3f3 0%, #e8e8e8 45%, #d6d6d6 50%, #d9d9d9 100%);
+  }
+  [data-theme="win7"] ::-webkit-scrollbar-thumb:hover { border-color: #3c7fb1; background-color: #bfe4f8; }
+  [data-theme="win7"] ::-webkit-scrollbar-thumb:vertical:hover {
+    background:
+      repeating-linear-gradient(#3c7fb1 0 1px, #f2faff 1px 2px, transparent 2px 3px) center / 7px 8px no-repeat,
+      linear-gradient(90deg, #e3f4fc 0%, #d6eef9 45%, #a9dbf6 50%, #a4d9f5 100%);
+  }
+  [data-theme="win7"] ::-webkit-scrollbar-thumb:horizontal:hover {
+    background:
+      repeating-linear-gradient(90deg, #3c7fb1 0 1px, #f2faff 1px 2px, transparent 2px 3px) center / 8px 7px no-repeat,
+      linear-gradient(#e3f4fc 0%, #d6eef9 45%, #a9dbf6 50%, #a4d9f5 100%);
+  }
+  [data-theme="win7"] ::-webkit-scrollbar-corner { background: #f0f0f0; }
+  [data-theme="win7"] ::-webkit-scrollbar-button:single-button {
+    display: block; width: 17px; height: 17px; background: no-repeat center; border: 1px solid transparent; border-radius: 3px;
+  }
+  [data-theme="win7"] ::-webkit-scrollbar-button:single-button:hover { border-color: #3c7fb1; background-color: #d9f0fc; }
+  [data-theme="win7"] ::-webkit-scrollbar-button:vertical:decrement { background-image: var(--arrow-up); }
+  [data-theme="win7"] ::-webkit-scrollbar-button:vertical:increment { background-image: var(--arrow-down); }
+  [data-theme="win7"] ::-webkit-scrollbar-button:horizontal:decrement { background-image: var(--arrow-left); }
+  [data-theme="win7"] ::-webkit-scrollbar-button:horizontal:increment { background-image: var(--arrow-right); }
+}

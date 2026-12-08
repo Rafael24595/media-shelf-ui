@@ -11,10 +11,10 @@
    lift it over the header (it stays below the top bar) */
 .toolbar :focus { position: relative; z-index: 3; }
 input[type=search], input[type=text], input[type=number], select, textarea {
-  background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 9px; min-height: 32px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--control-radius); padding: 6px 9px; min-height: 32px;
 }
 input[type=search] { min-width: 260px; }
-.selection { background: var(--accent-soft); color: var(--accent); padding: 4px 10px; border-radius: 6px; display: flex; gap: 8px; align-items: center; }
+.selection { background: var(--accent-soft); color: var(--accent); padding: 4px 10px; border-radius: var(--control-radius); display: flex; gap: 8px; align-items: center; }
 /* table */
 /* The list is a card: the header row sticks below the top bar and the pager above the bottom
    of the window, each with a gap filled with the page background so the rows scrolling under
@@ -57,7 +57,7 @@ th .arrow { opacity: .6; }
 tbody tr { cursor: pointer; }
 tbody tr:hover { background: var(--bg); }
 tbody tr.selected { background: var(--accent-soft); }
-td.id { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--muted); white-space: nowrap; }
+td.id { font-family: var(--font-mono); font-size: 12px; color: var(--muted); white-space: nowrap; }
 td .orig { display: block; font-size: 12px; color: var(--muted); }
 td.check, th.check { width: 32px; text-align: center; cursor: default; }
 /* the pager sticks above the bottom of the window while the table is in view (see .tablewrap) */
@@ -78,7 +78,7 @@ td.check, th.check { width: 32px; text-align: center; cursor: default; }
 .ms { position: relative; }
 .ms-btn { display: inline-flex; gap: 6px; align-items: center; }
 .ms-btn.on, select.on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
-.ms-n { background: var(--accent); color: #fff; border-radius: 999px; font-size: 11px; padding: 0 6px; line-height: 17px; }
+.ms-n { background: var(--accent); color: var(--on-accent); border-radius: 999px; font-size: 11px; padding: 0 6px; line-height: 17px; }
 .ms-caret { opacity: .6; font-size: 11px; }
 .ms-panel {
   position: absolute; top: calc(100% + 4px); left: 0; z-index: 15; min-width: 230px; max-width: 320px;
@@ -105,6 +105,6 @@ td.check, th.check { width: 32px; text-align: center; cursor: default; }
 /* cover icon and preview (ADR-0017) */
 .ttl .cover-icon { display: inline-flex; vertical-align: -1px; margin-left: 6px; color: var(--muted); }
 .ttl .cover-icon[hidden] { display: none; }
-.cover-preview { position: fixed; z-index: 50; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 24px rgba(0, 0, 0, .18); pointer-events: none; }
+.cover-preview { position: fixed; z-index: 50; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--control-radius); box-shadow: 0 6px 24px rgba(0, 0, 0, .18); pointer-events: none; }
 .cover-preview[hidden] { display: none; }
 .cover-preview img { display: block; border-radius: 3px; }

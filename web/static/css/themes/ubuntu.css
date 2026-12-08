@@ -1,0 +1,36 @@
+/* Ubuntu (ADR-0024): the Yaru look, an aubergine top bar, orange as the accent and clean,
+   lightly rounded surfaces. The Ubuntu font is used when the computer has it. */
+
+:root[data-theme="ubuntu"] {
+  color-scheme: light;
+  --bg: #f6f5f4;
+  --panel: #ffffff;
+  --text: #3d3d3d;
+  --muted: #77767b;
+  --line: #deddda;
+  --accent: #e95420;
+  --accent-soft: #fbe3d9;
+  --ok: #26a269;
+  --ok-soft: #dff3e8;
+  --warn: #b5650a;
+  --warn-soft: #fdefd9;
+  --err: #c7162b;
+  --err-soft: #fadde1;
+  --shadow: 0 8px 28px rgba(44, 0, 30, .18);
+  --font: 14px/1.45 Ubuntu, "Ubuntu Sans", Cantarell, system-ui, sans-serif;
+  --font-mono: "Ubuntu Mono", "Ubuntu Sans Mono", ui-monospace, Consolas, monospace;
+  --radius: 10px;
+  --control-radius: 6px;
+}
+[data-theme="ubuntu"] .topbar { background: #2c001e; border-bottom: none; }
+[data-theme="ubuntu"] .brand { color: #ffffff; }
+[data-theme="ubuntu"] #nav a { color: rgba(255, 255, 255, .72); }
+[data-theme="ubuntu"] #nav a:hover { background: rgba(255, 255, 255, .1); color: #ffffff; }
+[data-theme="ubuntu"] #nav a.active { background: var(--accent); color: #ffffff; }
+[data-theme="ubuntu"] .theme-picker { background: #4a1e3e; color: #ffffff; border-color: #5e2750; }
+[data-theme="ubuntu"] .card, [data-theme="ubuntu"] .qcard { box-shadow: 0 1px 3px rgba(0, 0, 0, .08); }
+[data-theme="ubuntu"] button:hover:not(:disabled) { background: #f0efed; border-color: #c0bfbc; }
+[data-theme="ubuntu"] button.primary:hover:not(:disabled) { background: #f06a3a; border-color: #f06a3a; filter: none; }
+[data-theme="ubuntu"] button.link:hover { background: none; }
+[data-theme="ubuntu"] .drawer header { background: #f6f5f4; }
+[data-theme="ubuntu"] .toast { background: #2c001e; color: #ffffff; }
