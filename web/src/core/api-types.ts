@@ -85,6 +85,7 @@ export interface ItemResponse {
   item: Item;
   version: string;
   moved?: string[]; // photos moved to review/processed/, for a queue entry
+  unbound?: Record<string, string>; // photos no longer named after the entry: old -> new (ADR-0029)
 }
 
 // WishlistResponse is GET /api/wishlist (wishlistResponse): the wishes and, for each wanted
@@ -179,6 +180,7 @@ export interface SkippedFile {
 export interface UploadResponse {
   photos: Photo[];
   skipped: SkippedFile[];
+  reused?: string[]; // photos already there with the same bytes, returned instead of a copy (ADR-0029)
 }
 
 // --- item images and covers (internal/images, internal/covers) ---

@@ -37,7 +37,7 @@ func (s *server) createQueue(w http.ResponseWriter, r *http.Request, _ *router.C
 }
 
 func (s *server) updateQueue(w http.ResponseWriter, r *http.Request, _ *router.Context) result.Result {
-	var body fieldsBody
+	var body queuePatchBody
 	if err := decode(r, &body); err != nil {
 		return failure(err)
 	}
@@ -45,9 +45,58 @@ func (s *server) updateQueue(w http.ResponseWriter, r *http.Request, _ *router.C
 	if err != nil {
 		return failure(err)
 	}
+	unbound, v := s.unbindPhotos(item, body.Unbind, v)
 	moved := s.settlePhotos(item)
 	withVersion(w, v)
-	return result.JsonOk(queueItemResponse{Item: item, Version: v, Moved: moved})
+	return result.JsonOk(queueItemResponse{Item: item, Version: v, Moved: moved, Unbound: unbound})
+}
+
+// unbindPhotos renames the photos named after an entry that its column no longer lists, so
+// that no entry has them (ADR-0029), and follows the new names in the entries that list them.
+// It returns the old and new names and the file version after the last write.
+func (s *server) unbindPhotos(item store.Item, names []string, version string) (map[string]string, string) {
+	unbound := map[string]string{}
+	for _, name := range names {
+		if !namedAfter(item["id"], name) || containsName(item["photo"], name) {
+			continue
+		}
+		p, err := s.ph.Unbind(name, item["id"])
+		if err != nil {
+			log.Warningf("photo %s stays bound to %s: %v", name, item["id"], err)
+			continue
+		}
+		unbound[name] = p.Name
+		version = s.renamePhoto(name, p.Name, version)
+	}
+	return unbound, version
+}
+
+// renamePhoto replaces a photo's name in the photo column of every entry that lists it.
+func (s *server) renamePhoto(from, to, version string) string {
+	q, err := s.st.Queue()
+	if err != nil {
+		log.Warningf("photo %s renamed to %s, but the queue could not be read: %v", from, to, err)
+		return version
+	}
+	version = q.Version
+	for _, e := range q.Items {
+		if !containsName(e["photo"], from) {
+			continue
+		}
+		names := strings.Split(e["photo"], "|")
+		for i, n := range names {
+			if n == from {
+				names[i] = to
+			}
+		}
+		_, v, err := s.st.UpdateQueue(e["id"], version, map[string]string{"photo": strings.Join(names, "|")})
+		if err != nil {
+			log.Warningf("photo %s renamed to %s, but %s still lists the old name: %v", from, to, e["id"], err)
+			continue
+		}
+		version = v
+	}
+	return version
 }
 
 // settlePhotos moves the review photos of a closed entry to review/processed/ when no open

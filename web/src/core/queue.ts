@@ -160,6 +160,11 @@ export function entryDraft(e: Item | null | undefined): Fields {
   return draft;
 }
 
+// photosToUnbind are the photos named after an entry that its edited photo list (draft) no
+// longer has: the server renames them so that they stop being its own (ADR-0029).
+export const photosToUnbind = (e: Item, draft: string): string[] =>
+  entryPhotos(e).filter((n) => entryOfPhoto(n) === e.id && !list(draft).includes(n));
+
 // changedFields are the fields of the draft that differ from the entry (ignoring the spaces
 // around them).
 export const changedFields = (draft: Fields, e: Item): Fields =>

@@ -16,6 +16,7 @@
 package photos
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -242,6 +243,114 @@ func (l *Library) Save(folder, base string, r io.Reader) (Photo, error) {
 		return Photo{}, err
 	}
 	return Photo{Name: name, Folder: folder, Size: info.Size(), Modified: info.ModTime()}, nil
+}
+
+// SaveUnique is Save, but when a photo with the same bytes is already directly in folder it
+// keeps that one: the copy just written is removed and the photo there is returned, with
+// reused true (ADR-0029). The same picture uploaded again is not stored twice.
+func (l *Library) SaveUnique(folder, base string, r io.Reader) (Photo, bool, error) {
+	p, err := l.Save(folder, base, r)
+	if err != nil {
+		return p, false, err
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	list, err := l.List()
+	if err != nil {
+		return p, false, err
+	}
+	dir := filepath.Join(l.root, filepath.FromSlash(folder))
+	saved := filepath.Join(dir, p.Name)
+	for _, o := range list {
+		if o.Folder != folder || o.Name == p.Name || o.Size != p.Size {
+			continue
+		}
+		same, err := sameBytes(saved, filepath.Join(dir, o.Name))
+		if err != nil {
+			return p, false, err
+		}
+		if same {
+			if err := os.Remove(saved); err != nil {
+				return p, false, err
+			}
+			return o, true, nil
+		}
+	}
+	return p, false, nil
+}
+
+// sameBytes tells whether two files hold the same bytes.
+func sameBytes(a, b string) (bool, error) {
+	fa, err := os.Open(a)
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = fa.Close() }()
+	fb, err := os.Open(b)
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = fb.Close() }()
+	ba, bb := make([]byte, 64*1024), make([]byte, 64*1024)
+	for {
+		na, ea := io.ReadFull(fa, ba)
+		nb, eb := io.ReadFull(fb, bb)
+		if na != nb || !bytes.Equal(ba[:na], bb[:nb]) {
+			return false, nil
+		}
+		if ea == io.EOF || ea == io.ErrUnexpectedEOF {
+			return eb == io.EOF || eb == io.ErrUnexpectedEOF, nil
+		}
+		if ea != nil {
+			return false, ea
+		}
+		if eb != nil {
+			return false, eb
+		}
+	}
+}
+
+// Unbind renames a photo directly in review/ that is named after an entry (REV-0003_box.jpg)
+// so that it is no longer that entry's (box.jpg, or box-2.jpg when taken): it goes back to
+// the photos no entry has (ADR-0029). It returns the photo under its new name.
+func (l *Library) Unbind(name, entry string) (Photo, error) {
+	rest, ok := strings.CutPrefix(name, entry)
+	if !l.Configured() || !ValidName(name) || entry == "" || !ok || (rest != "" && rest[0] >= '0' && rest[0] <= '9') {
+		return Photo{}, fmt.Errorf("%s is not named after %s", name, entry)
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	dir := filepath.Join(l.root, filepath.FromSlash(ReviewFolder))
+	src := filepath.Join(dir, name)
+	if _, err := os.Stat(src); err != nil {
+		return Photo{}, ErrNotFound
+	}
+	ext := filepath.Ext(name)
+	base := strings.Trim(strings.TrimSuffix(rest, ext), "._-")
+	if base == "" {
+		base = "photo"
+	}
+	list, err := l.List()
+	if err != nil {
+		return Photo{}, err
+	}
+	used := map[string]bool{}
+	for _, p := range list {
+		used[strings.ToLower(p.Name)] = true
+	}
+	to := base + ext
+	for i := 2; used[strings.ToLower(to)]; i++ {
+		to = fmt.Sprintf("%s-%d%s", base, i, ext)
+	}
+	dst := filepath.Join(dir, to)
+	if err := os.Rename(src, dst); err != nil {
+		return Photo{}, err
+	}
+	info, err := os.Stat(dst)
+	if err != nil {
+		return Photo{}, err
+	}
+	return Photo{Name: to, Folder: ReviewFolder, Size: info.Size(), Modified: info.ModTime()}, nil
 }
 
 // Thumb returns the file of a photo's thumbnail (ADR-0019), making it when it is missing or

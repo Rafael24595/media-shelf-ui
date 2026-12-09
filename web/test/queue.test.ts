@@ -3,7 +3,7 @@ import { beforeEach, describe, it } from 'node:test';
 
 import {
   changedFields, entriesFor, entryDraft, entryOption, entryPhotos, filterEntries, focusEntry, freshPhotos, groupByMedia,
-  othersPhotos, parseQueue, queueQuery, relatedRows, reviewAndResolveLabel, sharedMark, sharedWith, unassignedPhotos,
+  othersPhotos, parseQueue, photosToUnbind, queueQuery, relatedRows, reviewAndResolveLabel, sharedMark, sharedWith, unassignedPhotos,
   unreviewedRelated, withPhoto,
 } from '../src/core/queue.js';
 import type { Item } from '../src/core/api-types.js';
@@ -118,6 +118,12 @@ describe('photos in several entries', () => {
   it('withPhoto adds the photo and lists the fresh ones', () => {
     assert.equal(withPhoto(entries[0]!, 'other.jpg'), 'shelf.jpg|other.jpg');
     assert.equal(withPhoto(entries[1]!, 'shelf.jpg'), 'other.jpg|REV-0002-box.jpg|shelf.jpg');
+  });
+  it('photosToUnbind names the photos named after the entry that its list dropped', () => {
+    const e = entries[1]!; // REV-0002: other.jpg listed, REV-0002-box.jpg fresh
+    assert.deepEqual(photosToUnbind(e, 'other.jpg|REV-0002-box.jpg'), []);
+    assert.deepEqual(photosToUnbind(e, 'other.jpg'), ['REV-0002-box.jpg']);
+    assert.deepEqual(photosToUnbind(e, ''), ['REV-0002-box.jpg'], 'a photo not named after it is just dropped');
   });
   it('othersPhotos lists the photos of the other open entries once, with their entries', () => {
     assert.deepEqual(othersPhotos(entries, 'REV-0001'), [

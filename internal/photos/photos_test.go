@@ -152,3 +152,65 @@ func TestPhotoThumbnails(t *testing.T) {
 	assert.Equal(t, 0, New("").WarmThumbs())
 	assert.Equal(t, 0, New("").RefreshThumbs(nil))
 }
+
+func TestSaveUnique(t *testing.T) {
+	root := t.TempDir()
+	l := New(root)
+	first, reused, err := l.SaveUnique(ReviewFolder, "PXL_1", bytes.NewReader(jpegHead))
+	require.Nil(t, err)
+	assert.False(t, reused)
+
+	// the same bytes again, bound to an entry: the photo there is kept, no copy is left
+	again, reused, err := l.SaveUnique(ReviewFolder, "REV-0004_PXL_1", bytes.NewReader(jpegHead))
+	require.Nil(t, err)
+	assert.True(t, reused)
+	assert.Equal(t, first.Name, again.Name)
+
+	// other bytes, or the same ones in another folder, are new photos
+	other, reused, err := l.SaveUnique(ReviewFolder, "PXL_2", bytes.NewReader(append(append([]byte{}, jpegHead...), 1)))
+	require.Nil(t, err)
+	assert.False(t, reused)
+	assert.Equal(t, "PXL_2.jpg", other.Name)
+	_, reused, err = l.SaveUnique(PendingFolder, "PXL_1", bytes.NewReader(jpegHead))
+	require.Nil(t, err)
+	assert.False(t, reused, "only photos of the same folder count")
+
+	list, _ := l.List()
+	assert.Size(t, 3, list)
+}
+
+func TestUnbind(t *testing.T) {
+	root := t.TempDir()
+	write(t, filepath.Join(root, "review", "REV-0003_box.jpg"))
+	write(t, filepath.Join(root, "review", "REV-0003_shelf.jpg"))
+	write(t, filepath.Join(root, "review", "processed", "shelf.jpg"))
+	write(t, filepath.Join(root, "review", "REV-0003.png"))
+	l := New(root)
+
+	p, err := l.Unbind("REV-0003_box.jpg", "REV-0003")
+	require.Nil(t, err)
+	assert.Equal(t, "box.jpg", p.Name)
+	assert.Equal(t, "review", p.Folder)
+
+	p, err = l.Unbind("REV-0003_shelf.jpg", "REV-0003")
+	require.Nil(t, err)
+	assert.Equal(t, "shelf-2.jpg", p.Name, "a name used anywhere under the root is not reused")
+
+	p, err = l.Unbind("REV-0003.png", "REV-0003")
+	require.Nil(t, err)
+	assert.Equal(t, "photo.png", p.Name)
+
+	_, err = l.Unbind("box.jpg", "REV-0003")
+	assert.NotNil(t, err, "a photo not named after the entry is not its own")
+	_, err = l.Unbind("REV-00031_x.jpg", "REV-0003")
+	assert.NotNil(t, err, "REV-00031 is not REV-0003")
+	_, err = l.Unbind("REV-0003_gone.jpg", "REV-0003")
+	assert.ErrorIs(t, ErrNotFound, err)
+
+	list, _ := l.List()
+	names := []string{}
+	for _, x := range list {
+		names = append(names, x.Folder+"/"+x.Name)
+	}
+	assert.DeepEqual(t, []string{"review/box.jpg", "review/photo.png", "review/shelf-2.jpg", "review/processed/shelf.jpg"}, names)
+}

@@ -144,7 +144,8 @@ export function openLightbox(names: string[], index = 0, shownOf: (name: string)
   show(i);
 }
 
-// uploadPhotos sends image files to pending/ or review/ (with entry, bound to it) and
+// uploadPhotos sends image files to pending/ or review/ (with entry, bound to it; a picture
+// already there comes back under its own name, ADR-0029) and
 // reloads the photo list. Returns the saved photos.
 export async function uploadPhotos(chosen: FileList | File[], { folder, entry = '' }: { folder: string; entry?: string }): Promise<Photo[]> {
   const files = [...chosen];
@@ -160,13 +161,16 @@ export async function uploadPhotos(chosen: FileList | File[], { folder, entry = 
     const r = await fetch(`/api/photos?${q}`, { method: 'POST', body: form, headers: { 'X-Media-Shelf': 'upload' } });
     const body: Partial<UploadResponse & ErrorResponse> = await r.json();
     if (!body.photos) throw new Error(body.error || r.statusText);
-    res = { photos: body.photos, skipped: body.skipped ?? [] };
+    res = { photos: body.photos, skipped: body.skipped ?? [], reused: body.reused ?? [] };
   } catch (err) {
     toast('The photos could not be uploaded: ' + (err instanceof Error ? err.message : String(err)), 'err');
     return [];
   }
   await loadPhotos();
-  if (res.photos.length) toast(`${plural(res.photos.length, 'photo', 'photos')} uploaded${entry ? ' to ' + entry : ''}`);
+  const reused = new Set(res.reused);
+  const fresh = res.photos.filter((p) => !reused.has(p.name)).length;
+  if (fresh) toast(`${plural(fresh, 'photo', 'photos')} uploaded${entry ? ' to ' + entry : ''}`);
+  for (const name of reused) toast(`${name} was already there with the same picture: it is used instead of a copy`);
   for (const s of res.skipped) toast(`${s.name || 'A file'} was not uploaded: ${skipReason(s.reason)}`, 'err');
   return res.photos;
 }

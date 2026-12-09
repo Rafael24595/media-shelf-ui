@@ -28,7 +28,9 @@ func (s *server) photoList(_ http.ResponseWriter, _ *http.Request, _ *router.Con
 
 // upload stores the photos of a multipart request ("files") in pending/ or review/. With
 // entry, names start with the entry id so the photos are bound to it (media-shelf ADR-0010).
-// Each file is checked on its own: rejected files are reported in "skipped".
+// Each file is checked on its own: rejected files are reported in "skipped". A file with the
+// same bytes as a photo already in the folder is not stored again: that photo is returned
+// and named in "reused" (ADR-0029); the caller adds it to the entry.
 func (s *server) upload(w http.ResponseWriter, r *http.Request, _ *router.Context) result.Result {
 	if r.Header.Get(UploadHeader) != "upload" {
 		return forbidden()
@@ -64,6 +66,7 @@ func (s *server) upload(w http.ResponseWriter, r *http.Request, _ *router.Contex
 	}
 	saved := []photos.Photo{}
 	skipped := []skippedFile{}
+	reused := []string{}
 	for {
 		part, err := mr.NextPart()
 		if err == io.EOF {
@@ -81,13 +84,16 @@ func (s *server) upload(w http.ResponseWriter, r *http.Request, _ *router.Contex
 		if entry != "" && !strings.HasPrefix(base, entry) {
 			base = entry + "_" + base
 		}
-		p, err := s.ph.Save(folder, base, part)
+		p, again, err := s.ph.SaveUnique(folder, base, part)
 		_ = part.Close()
 		if err != nil {
 			skipped = append(skipped, skippedFile{Name: part.FileName(), Reason: err.Error()})
 			continue
 		}
 		saved = append(saved, p)
+		if again {
+			reused = append(reused, p.Name)
+		}
 	}
 	if len(saved) > 0 {
 		s.ph.WarmThumbs()
@@ -96,7 +102,7 @@ func (s *server) upload(w http.ResponseWriter, r *http.Request, _ *router.Contex
 	if len(saved) == 0 {
 		status = http.StatusUnprocessableEntity
 	}
-	return result.JsonOks(status, uploadResponse{Photos: saved, Skipped: skipped})
+	return result.JsonOks(status, uploadResponse{Photos: saved, Skipped: skipped, Reused: reused})
 }
 
 func (s *server) photo(w http.ResponseWriter, r *http.Request, _ *router.Context) result.Result {

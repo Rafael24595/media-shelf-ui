@@ -16,7 +16,7 @@ import { MEDIA_LABELS, MEDIA_SINGULAR, plural, REASON_LABELS, STATUS_LABELS } fr
 import { canNotify, loaded, mediaKeys, queueFile, schema } from '../core/model.js';
 import {
   changedFields, entriesFor, entryDraft, entryOption, entryPhotos, filterEntries, focusEntry, freshPhotos, groupByMedia,
-  othersPhotos, parseQueue, queueQuery, relatedRows, reviewAndResolveLabel, sharedMark, sharedWith, unassignedPhotos,
+  othersPhotos, parseQueue, photosToUnbind, queueQuery, relatedRows, reviewAndResolveLabel, sharedMark, sharedWith, unassignedPhotos,
   unreviewedRelated, withPhoto,
 } from '../core/queue.js';
 import { state } from '../core/state.js';
@@ -120,7 +120,13 @@ export function renderQueue(): void {
     }
     card.show('closed', false);
 
-    const redrawAfterUpload = async (files: FileList) => { if ((await uploadPhotos(files, { folder: 'review', entry: e.id })).length) draw(); };
+    // a picture already in review/ comes back under its own name: it is added to the entry
+    const redrawAfterUpload = async (files: FileList) => {
+      const got = (await uploadPhotos(files, { folder: 'review', entry: e.id })).map((p) => p.name);
+      const added = got.filter((n) => !entryPhotos(e).includes(n));
+      if (added.length) await patchEntry(e, { photo: [...entryPhotos(e), ...added].join('|') });
+      else if (got.length) draw();
+    };
     if (state.photos?.configured) dropTarget(card.slot('card'), redrawAfterUpload);
     const resolution = card.slot<HTMLTextAreaElement>('resolution');
     const unreviewed = unreviewedRelated(e);
@@ -324,12 +330,22 @@ export function renderQueue(): void {
       try {
         if (e) {
           const changed = changedFields(draft, e);
-          if (Object.keys(changed).length) {
+          const unbind = photosToUnbind(e, draft.photo ?? '');
+          if (Object.keys(changed).length || unbind.length) {
             const queue = queueFile();
-            const res = await api<ItemResponse>('PATCH', `/api/queue/${e.id}`, { fields: changed }, queue.version);
+            const res = await api<ItemResponse>('PATCH', `/api/queue/${e.id}`, { fields: changed, ...(unbind.length ? { unbind } : {}) }, queue.version);
             queue.version = res.version;
             Object.assign(e, res.item);
             toast(`${e.id} saved`);
+            const renamed = Object.entries(res.unbound ?? {});
+            if (renamed.length) {
+              // other entries may list them under their new names
+              await Promise.all([loadQueue(), loadPhotos()]);
+              for (const [from, to] of renamed) {
+                const still = sharedWith(to, queueFile().items);
+                toast(`${from} is no longer ${e.id}'s: it is now ${to}, ${still.length ? `still in ${still.join(', ')}` : 'among the photos not assigned'}`);
+              }
+            }
           }
         } else {
           const queue = queueFile();

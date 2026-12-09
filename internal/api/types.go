@@ -61,9 +61,17 @@ type acquireResponse struct {
 
 // queueItemResponse answers a change to a review-queue entry.
 type queueItemResponse struct {
-	Item    store.Item `json:"item"`
-	Version string     `json:"version" description:"new file version, also in the ETag header"`
-	Moved   []string   `json:"moved" description:"photos moved to review/processed/"`
+	Item    store.Item        `json:"item"`
+	Version string            `json:"version" description:"new file version, also in the ETag header"`
+	Moved   []string          `json:"moved" description:"photos moved to review/processed/"`
+	Unbound map[string]string `json:"unbound" description:"photos no longer named after the entry: old name -> new name"`
+}
+
+// queuePatchBody changes an entry; unbind names photos named after it that are no longer
+// its own, to be renamed so that no entry has them (ADR-0029).
+type queuePatchBody struct {
+	Fields map[string]string `json:"fields" description:"column -> value; only the columns sent are changed"`
+	Unbind []string          `json:"unbind,omitempty" description:"photos named after the entry to rename, when its photo column does not list them"`
 }
 
 // reviewedResponse answers a change of the reviewed mark.
@@ -88,6 +96,7 @@ type skippedFile struct {
 type uploadResponse struct {
 	Photos  []photos.Photo `json:"photos"`
 	Skipped []skippedFile  `json:"skipped"`
+	Reused  []string       `json:"reused" description:"photos already in the folder with the same bytes, returned instead of a copy"`
 }
 
 // requestListResponse lists the review requests.

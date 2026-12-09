@@ -198,3 +198,43 @@ func TestNamedAfter(t *testing.T) {
 	}
 	assert.False(t, namedAfter("", "REV-0004.jpg"), "no id names no photo")
 }
+
+func TestUnbindPhotos(t *testing.T) {
+	dataDir, schemaFile := copyTestProject(t)
+	photoDir := t.TempDir()
+	touch(t, filepath.Join(photoDir, "review", "REV-0004_box.jpg")) // uploaded to REV-0004
+	st, err := store.New(dataDir, schemaFile)
+	require.Nil(t, err)
+	h := New(st, testPhotos(t, photoDir), fstest.MapFS{"index.html": {Data: []byte("x")}}, Info{}, Options{}).Handler()
+	v := do(t, h, "GET", "/api/queue", "", nil).Header().Get("ETag")
+	patch := func(id string, body map[string]any) map[string]any {
+		t.Helper()
+		rec := do(t, h, "PATCH", "/api/queue/"+id, v, body)
+		require.Equal(t, http.StatusOK, rec.Code, "patch %s: %s", id, rec.Body.String())
+		var out map[string]any
+		decodeJSON(t, rec, &out)
+		v = out["version"].(string)
+		return out
+	}
+	// REV-0003 shares it; then REV-0004 lets it go
+	patch("REV-0003", map[string]any{"fields": map[string]string{"photo": "REV-0004_box.jpg"}})
+	out := patch("REV-0004", map[string]any{"fields": map[string]string{"photo": ""}, "unbind": []string{"REV-0004_box.jpg", "other.jpg"}})
+	assert.DeepEqual(t, map[string]any{"REV-0004_box.jpg": "box.jpg"}, out["unbound"], "only a photo named after the entry is renamed")
+	_, err = os.Stat(filepath.Join(photoDir, "review", "box.jpg"))
+	assert.Nil(t, err, "photo not renamed: %v", err)
+
+	var q struct {
+		Items []map[string]string `json:"items"`
+	}
+	decodeJSON(t, do(t, h, "GET", "/api/queue", "", nil), &q)
+	for _, e := range q.Items {
+		if e["id"] == "REV-0003" {
+			assert.Equal(t, "box.jpg", e["photo"], "the entry sharing it follows the new name")
+		}
+	}
+
+	// a photo the column still lists is not let go
+	touch(t, filepath.Join(photoDir, "review", "REV-0004_kept.jpg"))
+	out = patch("REV-0004", map[string]any{"fields": map[string]string{"photo": "REV-0004_kept.jpg"}, "unbind": []string{"REV-0004_kept.jpg"}})
+	assert.DeepEqual(t, map[string]any{}, out["unbound"])
+}

@@ -174,10 +174,10 @@ var (
 		Responses:   errorsOf(docs.DocResponses{docs.StatusCreated: docs.DocJsonPayload[itemResponse]()}, writeErrors...),
 	}
 	docUpdateQueue = docs.DocRoute{
-		Description: "Changes an entry. Closing it moves its photos to review/processed/ once no open entry mentions them." + ifMatchNote,
+		Description: "Changes an entry. Closing it moves its photos to review/processed/ once no open entry mentions them. unbind renames photos named after the entry that it no longer has, so that no entry has them (ADR-0029)." + ifMatchNote,
 		Tags:        docs.DocTags(tagQueue),
 		Parameters:  docs.DocOrderParameters{entryParam},
-		Request:     docs.DocJsonPayload[fieldsBody](),
+		Request:     docs.DocJsonPayload[queuePatchBody](),
 		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[queueItemResponse]()}, writeErrors...),
 	}
 
@@ -227,7 +227,7 @@ var (
 		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocText("the thumbnail")}, docs.StatusNotFound),
 	}
 	docUpload = docs.DocRoute{
-		Description: "Uploads photos to pending/ or review/. With entry, the names start with the entry id. Needs the X-Media-Shelf header with the value upload. 201 when something was saved, 422 when nothing was.",
+		Description: "Uploads photos to pending/ or review/. With entry, the names start with the entry id. A file with the same bytes as a photo already in the folder is not stored again: that photo is returned and listed in reused (ADR-0029). Needs the X-Media-Shelf header with the value upload. 201 when something was saved, 422 when nothing was.",
 		Tags:        docs.DocTags(tagPhotos),
 		Query: docs.DocParameters{
 			"folder": "pending, review or wishlist (media-shelf ADR-0020)",
