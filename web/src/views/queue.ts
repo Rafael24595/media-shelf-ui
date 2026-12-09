@@ -1,12 +1,12 @@
-// Review queue (/queue): entries with their photos, editing, adding rows from an entry,
-// resolving, and photos in review/ not assigned yet. The markup is in queue.html and
+// Review queue (/queue): entries with their photos (one may be in several, ADR-0027),
+// editing, adding rows from an entry, resolving, and photos in review/ not assigned yet. The markup is in queue.html and
 // queue-entry.html (ADR-0012); filters, photo matching and the form's draft are in
 // core/queue.ts.
 
 import { closeDrawer, openDrawer } from '../components/drawer.js';
 import { handleWriteError } from '../components/errors.js';
 import { chipEditor } from '../components/fields.js';
-import { dropTarget, photoPicker, photoStrip, uploadButton, uploadPhotos } from '../components/photos.js';
+import { dropTarget, photoPicker, photoStrip, uploadButton, uploadPhotos, type LightboxTools } from '../components/photos.js';
 import { loadReport } from '../components/status.js';
 import { api, loadMedia, loadPhotos, loadQueue } from '../core/api.js';
 import type { Fields, Item, ItemResponse, ReviewedResponse } from '../core/api-types.js';
@@ -15,11 +15,12 @@ import { forget, keep } from '../core/drafts.js';
 import { MEDIA_LABELS, MEDIA_SINGULAR, plural, REASON_LABELS, STATUS_LABELS } from '../core/labels.js';
 import { canNotify, loaded, mediaKeys, queueFile, schema } from '../core/model.js';
 import {
-  changedFields, entryDraft, entryOption, entryPhotos, filterEntries, focusEntry, freshPhotos, groupByMedia,
-  parseQueue, queueQuery, relatedRows, reviewAndResolveLabel, unassignedPhotos, unreviewedRelated,
+  changedFields, entriesFor, entryDraft, entryOption, entryPhotos, filterEntries, focusEntry, freshPhotos, groupByMedia,
+  othersPhotos, parseQueue, queueQuery, relatedRows, reviewAndResolveLabel, sharedMark, sharedWith, unassignedPhotos,
+  unreviewedRelated, withPhoto,
 } from '../core/queue.js';
 import { state } from '../core/state.js';
-import { render, type Fragment } from '../core/template.js';
+import { Fragment, render } from '../core/template.js';
 import { itemHref, setURL } from '../core/urls.js';
 import { openItem } from './item.js';
 import { renderNav } from './nav.js';
@@ -65,7 +66,7 @@ export function renderQueue(): void {
       for (const n of names) {
         panel.add('photos', 'photo', (photo) => {
           const pick = photo.slot<HTMLSelectElement>('entry');
-          const strip = photoStrip([n]);
+          const strip = photoStrip([n], new Set(), { tools: photoTools('') });
           photo.replace('strip', ...(strip ? [strip] : [])).text('name', n).attr('entry', 'aria-label', 'Entry for ' + n);
           options(photo, 'entry', open.map((e): [string, string] => [e.id, entryOption(e)]), '');
           photo.on('assign', 'click', async () => {
@@ -82,7 +83,10 @@ export function renderQueue(): void {
     const isOpen = e.status === 'open';
     const fresh = isOpen ? freshPhotos(e) : [];
     const related = relatedRows(e);
-    const strip = photoStrip([...list(e.photo), ...fresh], new Set(fresh));
+    const strip = photoStrip([...list(e.photo), ...fresh], new Set(fresh), {
+      mark: (n) => sharedMark(sharedWith(n, items, e.id)),
+      tools: photoTools(e.id),
+    });
     card.attr('card', 'id', e.id)
       .text('id', e.id)
       .text('status', (e.status && STATUS_LABELS[e.status]) || e.status).toggle('status', isOpen ? 'warn' : 'ok', true)
@@ -134,6 +138,67 @@ export function renderQueue(): void {
       .show('review-resolve', e.reason === 'needs_check' && unreviewed.length > 0);
     // what is being written survives drawing the list again
     keep(resolution, `${e.id}/resolution`);
+  }
+
+  // photoTools are the viewer's tools for a review photo (ADR-0027): the other open entries
+  // that have it, each a link, and a chooser to add it to one more. from is the entry the
+  // photo was opened from ('' for none).
+  function photoTools(from: string): LightboxTools {
+    return (name, viewer) => {
+      if (!queueFile().items.some((e) => e.status === 'open')) return null;
+      // drawn again in place once it is in the viewer (a template copy is empty once placed)
+      const root = render('views/photo-tools').slot('tools');
+      const tools = new Fragment(root);
+      const toggle = tools.slot<HTMLButtonElement>('toggle');
+      const panel = tools.slot('panel');
+      const search = tools.slot<HTMLInputElement>('search');
+      const also = sharedWith(name, queueFile().items, from);
+      for (const id of also) tools.add('also', 'entry', (a) => a.text('link', id).href('link', `/queue?q=${id}`).on('link', 'click', () => viewer.close()));
+      const choices = () => [...panel.querySelectorAll<HTMLButtonElement>('.pchoice')];
+      function drawChoices(): void {
+        tools.clear('list');
+        const found = entriesFor(name, queueFile().items, search.value);
+        if (!found.length) tools.add('list', 'none', () => {});
+        for (const e of found) {
+          tools.add('list', 'choice', (c) => c.text('id', e.id)
+            .text('type', (e.media_type && MEDIA_LABELS[e.media_type]) || '').text('text', e.description ?? '')
+            .attr('choice', 'title', `Add ${name} to ${e.id}`)
+            .on('choice', 'click', async () => {
+              if (await patchEntry(e, { photo: withPhoto(e, name) })) {
+                toast(`${name} added to ${e.id}`);
+                viewer.refresh();
+              }
+            }));
+        }
+      }
+      // a press outside the open chooser closes it
+      const outside = (ev: Event) => { if (!(ev.target instanceof Node && tools.slot('chooser').contains(ev.target))) setOpen(false); };
+      function setOpen(open: boolean): void {
+        panel.hidden = !open;
+        toggle.setAttribute('aria-expanded', String(open));
+        document.removeEventListener('pointerdown', outside, true);
+        if (!open) return;
+        document.addEventListener('pointerdown', outside, true);
+        search.value = '';
+        drawChoices();
+        search.focus();
+      }
+      tools.on('toggle', 'click', () => setOpen(Boolean(panel.hidden)))
+        .on('search', 'input', drawChoices)
+        .on('panel', 'keydown', (ev) => {
+          const k = ev as KeyboardEvent;
+          const list_ = choices();
+          const at = list_.indexOf(document.activeElement as HTMLButtonElement);
+          if (k.key === 'Escape') { setOpen(false); toggle.focus(); }
+          else if (k.key === 'Enter' && document.activeElement === search) list_[0]?.click();
+          else if (k.key === 'ArrowDown') (list_[at + 1] ?? list_[0])?.focus();
+          else if (k.key === 'ArrowUp') (list_[at - 1] ?? search).focus();
+          else return;
+          k.preventDefault();
+        })
+        .show('also', also.length > 0);
+      return root;
+    };
   }
 
   // patchEntry saves some fields of an entry and redraws; returns false when it failed.
@@ -214,7 +279,8 @@ export function renderQueue(): void {
       form.prop(k, 'value', draft[k] || '').on(k, k === 'reason' || k === 'media_type' ? 'change' : 'input', (ev) => { draft[k] = valueOf(ev); });
     }
     for (const k of ['candidates', 'related_ids']) form.replace(k, chipEditor(list(draft[k]), { suggestions: [] }, (arr) => { draft[k] = arr.join('|'); }));
-    form.replace('photo', photoPicker(list(draft.photo), (arr) => { draft.photo = arr.join('|'); }, { entry: e?.id || '' }));
+    form.replace('photo', photoPicker(list(draft.photo), (arr) => { draft.photo = arr.join('|'); },
+      { entry: e?.id || '', others: othersPhotos(queueFile().items, e?.id || '') }));
     state.drawerGuard = () => Object.keys(draft).some((k) => draft[k] !== initial[k]);
 
     async function save(): Promise<void> {

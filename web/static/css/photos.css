@@ -6,6 +6,8 @@
 .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .thumb.fresh { border: 2px solid var(--accent); }
 .thumb .badge { position: absolute; top: 4px; left: 4px; background: var(--accent); color: var(--on-accent); font-size: 10px; font-weight: 600; padding: 0 5px; border-radius: 4px; }
+/* other open entries have the photo too (ADR-0027) */
+.thumb .badge.shared { top: auto; bottom: 4px; background: rgba(0, 0, 0, .72); color: #ffffff; font-family: var(--font-mono); }
 .lightbox { position: fixed; inset: 0; z-index: 50; background: rgba(8, 10, 14, .985); display: flex; flex-direction: column; color: #e8eaee; }
 .lightbox .lbbar { flex: none; display: flex; gap: 10px; align-items: center; padding: 8px 12px; font-size: 13px; }
 .lightbox .lbbar .name { font-family: var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -14,6 +16,31 @@
 .lightbox button { background: rgba(255, 255, 255, .1); color: #fff; border: none; min-width: 36px; }
 .lightbox button:hover { background: rgba(255, 255, 255, .2); }
 /* min-height: 0 lets the stage shrink to the window (a flex item grows with its content) */
+/* the tools of a review photo in the viewer's bar: where else it is, add it to an entry */
+.lightbox .ptools { display: inline-flex; align-items: center; gap: 10px; }
+.lightbox .palso { color: #9aa1ad; font-size: 12px; white-space: nowrap; }
+.lightbox .palso a { color: #9cc4ff; margin-left: 6px; font-family: var(--font-mono); }
+.lightbox .pchooser { position: relative; }
+.lightbox .pchoices {
+  position: absolute; z-index: 2; top: calc(100% + 6px); left: 0; width: min(460px, 80vw); padding: 8px;
+  background: #1c2028; border: 1px solid rgba(255, 255, 255, .16); border-radius: 8px; box-shadow: 0 10px 30px rgba(0, 0, 0, .5);
+}
+/* the viewer is dark in every theme: its search box and choices keep its colours */
+.lightbox .pchoices input[type=search], .lightbox .pchoices input[type=search]:focus {
+  width: 100%; box-sizing: border-box; background: #0f1217; color: #e8eaee; border: 1px solid rgba(255, 255, 255, .2);
+  border-radius: 6px; padding: 6px 8px; box-shadow: none; font: inherit; font-size: 13px;
+}
+.lightbox .pchoices input[type=search]:focus { border-color: #6ea0ff; outline: none; }
+.lightbox .pchoice-list { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; max-height: 50vh; overflow-y: auto; }
+.lightbox .pchoices .pchoice {
+  display: flex; gap: 8px; align-items: baseline; width: 100%; text-align: left; padding: 6px 8px; min-height: 0;
+  background: none; color: #e8eaee; border: none; border-radius: 6px; box-shadow: none; font: inherit; font-size: 13px; text-shadow: none;
+}
+.lightbox .pchoices .pchoice:hover, .lightbox .pchoices .pchoice:focus-visible { background: rgba(255, 255, 255, .12); outline: none; }
+.lightbox .pchoice .mono { flex: none; font-family: var(--font-mono); }
+.lightbox .pchoice .ptype { flex: none; color: #9aa1ad; font-size: 12px; }
+.lightbox .pchoice .ptext { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lightbox .pnone { color: #9aa1ad; font-size: 12px; padding: 6px 8px; }
 .lightbox .stage { position: relative; flex: 1; min-height: 0; overflow: hidden; }
 .lightbox .stage img { display: block; width: 100%; height: 100%; object-fit: contain; padding: 0 56px 16px; cursor: zoom-in; }
 .lightbox .nav { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 64px; font-size: 26px; border-radius: 8px; z-index: 1; }

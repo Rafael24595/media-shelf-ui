@@ -1,10 +1,12 @@
 <!-- A photo full screen (components/photos.js, openLightbox): ←/→ to move, click to zoom at
-     that point, Esc to close. The arrows only show with several photos. -->
+     that point, Esc to close. The arrows only show with several photos; tools holds what the
+     page offers for the photo shown (the review queue: where else it is, add it to an entry). -->
 
 <div class="lightbox" role="dialog" aria-label="Photo" data-slot="box">
   <div class="lbbar">
     <span class="name" data-slot="caption"></span>
     <span class="hint" data-slot="counter"></span>
+    <span class="lbtools" data-slot="tools"></span>
     <span class="spacer"></span>
     <span class="hint" data-slot="hint"></span>
     <button aria-label="Close" title="Close (Esc)" data-slot="close">✕</button>

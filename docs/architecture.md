@@ -77,7 +77,8 @@ js/
                    proposals, validate) plus the navigation bar (nav, with its More menu,
                    ADR-0025); a view may keep its
                    markup in a sibling .html template, and parts drawn on their own have one
-                   too (queue-entry, wishlist-entry, request-card, operation, request-form)
+                   too (queue-entry, photo-tools, wishlist-entry, request-card, operation,
+                   request-form)
   components/      pieces used by several views: drawer, form fields, photos (with their
                    templates: photo-strip, lightbox, photo-picker), status badge,
                    the sync bar (sync, sync-bar), item images (images, item-images),

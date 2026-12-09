@@ -12,9 +12,20 @@ import type { Shown } from '../core/photos.js';
 import { state } from '../core/state.js';
 import { Fragment, render } from '../core/template.js';
 
+// LightboxTools gives what a page offers for the photo shown full screen, drawn in the
+// viewer's bar, or null; it can close the viewer or draw the tools again (after a change).
+export type LightboxTools = (name: string, viewer: { close: () => void; refresh: () => void }) => Node | null;
+
+// StripOptions: mark is a short text on a photo's thumbnail ('' for none, ADR-0027); tools
+// go to the viewer the thumbnails open.
+export interface StripOptions {
+  mark?: (name: string) => string;
+  tools?: LightboxTools;
+}
+
 // photoStrip shows thumbnails of the named photos; a click opens them full screen. fresh
 // marks photos that will be added to the entry. Without a photo folder, only the names.
-export function photoStrip(names: string[], fresh: Set<string> = new Set()): HTMLElement | null {
+export function photoStrip(names: string[], fresh: Set<string> = new Set(), { mark, tools }: StripOptions = {}): HTMLElement | null {
   if (!names.length) return null;
   const strip = render('components/photo-strip');
   if (!state.photos?.configured) return strip.text('list', names.join(', ')).slot('names');
@@ -24,21 +35,23 @@ export function photoStrip(names: string[], fresh: Set<string> = new Set()): HTM
       strip.add('photos', 'missing', (m) => m.text('missing', `${n} (not found)`));
       continue;
     }
+    const shared = mark?.(n) || '';
     strip.add('photos', 'photo', (p) => p
       .toggle('thumb', 'fresh', fresh.has(n))
-      .attr('thumb', 'title', n + (fresh.has(n) ? ' · new: it will be added to the entry' : ''))
-      .on('thumb', 'click', () => openLightbox(found, found.indexOf(n)))
+      .attr('thumb', 'title', n + (fresh.has(n) ? ' · new: it will be added to the entry' : '') + (shared ? ' · also in other entries' : ''))
+      .on('thumb', 'click', () => openLightbox(found, found.indexOf(n), photoShown, tools))
       .attr('img', 'src', photoThumbURL(n)).attr('img', 'alt', n)
-      .show('badge', fresh.has(n)));
+      .text('mark', shared)
+      .show('badge', fresh.has(n)).show('mark', Boolean(shared)));
   }
   return strip.slot('photos');
 }
 
 // openLightbox shows photos full screen: ←/→ to move, click to zoom at that point, Esc to
-// close. shownOf gives each name's addresses (the photo folder's by default; item images use
+// close; tools, when given, are drawn in its bar for the photo shown. shownOf gives each name's addresses (the photo folder's by default; item images use
 // their own): the reduced version shows at once and the picture itself replaces it once
 // loaded, so moving through large photos never waits on a blank screen (ADR-0019).
-export function openLightbox(names: string[], index = 0, shownOf: (name: string) => Shown = photoShown): void {
+export function openLightbox(names: string[], index = 0, shownOf: (name: string) => Shown = photoShown, tools?: LightboxTools): void {
   let i = index;
   let loading = ''; // the full picture being loaded for the one shown; '' once it shows
   let pre: HTMLImageElement | null = null; // where it loads
@@ -58,6 +71,7 @@ export function openLightbox(names: string[], index = 0, shownOf: (name: string)
     loading = full;
     setHint();
     lb.attr('img', 'src', thumb).text('caption', name).text('counter', many ? `${i + 1} of ${names.length}` : '');
+    drawTools();
     // loaded and decoded aside, so the swap does not stall on a large picture; the one of
     // the picture left behind stops loading
     stopLoading();
@@ -68,6 +82,10 @@ export function openLightbox(names: string[], index = 0, shownOf: (name: string)
       () => { if (pre === mine) swap(full); },
       () => { if (pre === mine) { pre = null; loading = ''; setHint(); } }, // the reduced one stays
     );
+  }
+  function drawTools(): void {
+    const node = tools?.(names[i] ?? '', { close, refresh: drawTools });
+    lb.slot('tools').replaceChildren(...(node ? [node] : []));
   }
   function stopLoading(): void {
     if (pre) pre.src = '';
@@ -101,6 +119,8 @@ export function openLightbox(names: string[], index = 0, shownOf: (name: string)
     })
     .show('prev', many).show('next', many);
   function onKey(e: KeyboardEvent): void {
+    // keys in a part of the tools that handles its own (a search box and its list) are theirs
+    if (e.target instanceof Element && e.target.closest('[data-keys="own"]')) return;
     if (e.key === 'Escape') close();
     else if (e.key === 'ArrowLeft') show(i - 1);
     else if (e.key === 'ArrowRight') show(i + 1);
@@ -169,13 +189,23 @@ export function dropTarget<N extends HTMLElement>(node: N, onFiles: (files: File
   return node;
 }
 
+// OTHERS is the picker's tab of the photos other entries have, before the folders.
+const OTHERS = '@others';
+
 // photoPicker edits a list of photo names with thumbnails: the chosen ones (click to view,
 // × to remove), a grid per folder to tick more, and an upload button (files are uploaded to
-// review/, bound to entry when given, and chosen at once).
-export function photoPicker(initial: string[], onChange: (names: string[]) => void, { entry = '' }: { entry?: string } = {}): HTMLElement {
+// review/, bound to entry when given, and chosen at once). others, when given, are the
+// photos of other entries with the ids of those entries, offered in a tab of their own
+// before the folders (ADR-0027).
+export function photoPicker(initial: string[], onChange: (names: string[]) => void,
+  { entry = '', others = [] }: { entry?: string; others?: { name: string; ids: string[] }[] } = {}): HTMLElement {
   if (!state.photos?.configured) return chipEditor(initial, { suggestions: [] }, onChange);
   let chosen = [...initial];
   let folder = 'review';
+  const othersFound = others.filter((o) => photoExists(o.name));
+  const idsOf = new Map(othersFound.map((o) => [o.name, o.ids]));
+  const tabs: [folder: string, title: string][] = [...(othersFound.length ? [[OTHERS, 'In other entries'] as [string, string]] : []), ...PHOTO_FOLDERS];
+  const photosOf = (f: string): string[] => (f === OTHERS ? othersFound.map((o) => o.name) : photosIn(f));
   const root = render('components/photo-picker').slot('picker');
   // the picker is drawn again in place once it is in the form
   const picker = new Fragment(root);
@@ -204,12 +234,12 @@ export function photoPicker(initial: string[], onChange: (names: string[]) => vo
 
   function drawGrid(): void {
     picker.clear('tabs').clear('grid');
-    for (const [f, title] of PHOTO_FOLDERS) {
-      const n = photosIn(f).length;
+    for (const [f, title] of tabs) {
+      const n = photosOf(f).length;
       picker.add('tabs', 'tab', (t) => t.text('tab', `${title} (${n})`).toggle('tab', 'on', f === folder).prop('tab', 'disabled', !n)
         .on('tab', 'click', () => { folder = f; drawGrid(); }));
     }
-    const inFolder = photosIn(folder);
+    const inFolder = photosOf(folder);
     if (!inFolder.length) picker.add('grid', 'empty', () => {});
     inFolder.forEach((name, i) => picker.add('grid', 'photo', (p) => {
       const on = chosen.includes(name);
@@ -219,7 +249,7 @@ export function photoPicker(initial: string[], onChange: (names: string[]) => vo
         .attr('img', 'src', photoThumbURL(name)).attr('img', 'alt', name)
         .attr('zoom', 'title', 'View ' + name).attr('zoom', 'aria-label', 'View ' + name)
         .on('zoom', 'click', () => openLightbox(inFolder, i))
-        .text('name', name)
+        .text('name', folder === OTHERS ? `${(idsOf.get(name) || []).join(', ')} · ${name}` : name)
         .show('badge', on);
     }));
   }

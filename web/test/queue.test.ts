@@ -2,9 +2,11 @@ import { strict as assert } from 'node:assert';
 import { beforeEach, describe, it } from 'node:test';
 
 import {
-  changedFields, entryDraft, entryOption, entryPhotos, filterEntries, focusEntry, freshPhotos, groupByMedia,
-  parseQueue, queueQuery, relatedRows, reviewAndResolveLabel, unassignedPhotos, unreviewedRelated,
+  changedFields, entriesFor, entryDraft, entryOption, entryPhotos, filterEntries, focusEntry, freshPhotos, groupByMedia,
+  othersPhotos, parseQueue, queueQuery, relatedRows, reviewAndResolveLabel, sharedMark, sharedWith, unassignedPhotos,
+  unreviewedRelated, withPhoto,
 } from '../src/core/queue.js';
+import type { Item } from '../src/core/api-types.js';
 import { items, photo, photos, resetState } from './fixture.js';
 
 beforeEach(() => resetState());
@@ -82,6 +84,47 @@ describe('photos of the review folder', () => {
     resetState();
     assert.deepEqual(freshPhotos(entry), []);
     assert.deepEqual(unassignedPhotos([]), []);
+  });
+});
+
+describe('photos in several entries', () => {
+  beforeEach(() => resetState({ photos: photos([photo('shelf.jpg', 'review'), photo('REV-0002-box.jpg', 'review'), photo('other.jpg', 'review')]) }));
+  const entries: Item[] = [
+    { id: 'REV-0001', status: 'open', photo: 'shelf.jpg', media_type: 'movie', description: 'Box set of westerns' },
+    { id: 'REV-0002', status: 'open', photo: 'other.jpg', media_type: 'video_game', description: 'Cartridge without label' },
+    { id: 'REV-0003', status: 'open', photo: 'shelf.jpg|other.jpg', description: 'Second row' },
+    { id: 'REV-0004', status: 'resolved', photo: 'shelf.jpg', description: 'Closed' },
+  ];
+
+  it('sharedWith names the other open entries with the photo, fresh ones included', () => {
+    assert.deepEqual(sharedWith('shelf.jpg', entries, 'REV-0001'), ['REV-0003']);
+    assert.deepEqual(sharedWith('shelf.jpg', entries), ['REV-0001', 'REV-0003']);
+    assert.deepEqual(sharedWith('REV-0002-box.jpg', entries, 'REV-0001'), ['REV-0002']);
+    assert.deepEqual(sharedWith('other.jpg', entries, 'REV-0002'), ['REV-0003']);
+  });
+  it('sharedMark names one entry or counts several', () => {
+    assert.equal(sharedMark([]), '');
+    assert.equal(sharedMark(['REV-0003']), '+REV-0003');
+    assert.equal(sharedMark(['REV-0002', 'REV-0003']), '+2');
+  });
+  it('entriesFor offers the open entries without the photo, searched by id, type or text', () => {
+    assert.deepEqual(entriesFor('shelf.jpg', entries).map((e) => e.id), ['REV-0002']);
+    assert.deepEqual(entriesFor('other.jpg', entries).map((e) => e.id), ['REV-0001']);
+    assert.deepEqual(entriesFor('new.jpg', entries, 'video GAMES').map((e) => e.id), ['REV-0002']);
+    assert.deepEqual(entriesFor('new.jpg', entries, 'rev-0003').map((e) => e.id), ['REV-0003']);
+    assert.deepEqual(entriesFor('new.jpg', entries, 'western').map((e) => e.id), ['REV-0001']);
+    assert.deepEqual(entriesFor('REV-0002-box.jpg', entries).map((e) => e.id), ['REV-0001', 'REV-0003'], 'not the entry it is named after');
+  });
+  it('withPhoto adds the photo and lists the fresh ones', () => {
+    assert.equal(withPhoto(entries[0]!, 'other.jpg'), 'shelf.jpg|other.jpg');
+    assert.equal(withPhoto(entries[1]!, 'shelf.jpg'), 'other.jpg|REV-0002-box.jpg|shelf.jpg');
+  });
+  it('othersPhotos lists the photos of the other open entries once, with their entries', () => {
+    assert.deepEqual(othersPhotos(entries, 'REV-0001'), [
+      { name: 'other.jpg', ids: ['REV-0002', 'REV-0003'] },
+      { name: 'REV-0002-box.jpg', ids: ['REV-0002'] },
+      { name: 'shelf.jpg', ids: ['REV-0003'] },
+    ]);
   });
 });
 

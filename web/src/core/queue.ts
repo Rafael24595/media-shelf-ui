@@ -4,7 +4,7 @@
 
 import type { Fields, Item } from './api-types.js';
 import { fold, list } from './dom.js';
-import { STATUS_LABELS } from './labels.js';
+import { MEDIA_LABELS, STATUS_LABELS } from './labels.js';
 import { findItem, schema } from './model.js';
 import { state } from './state.js';
 import { mediaOfSlug, slugOf } from './urls.js';
@@ -80,6 +80,43 @@ export function unassignedPhotos(entries: Item[]): string[] {
   const ids = new Set(entries.map((e) => e.id));
   const ownedByEntry = (name: string) => { const id = entryOfPhoto(name); return id !== undefined && ids.has(id); };
   return reviewPhotos().filter((p) => !listed.has(p.name) && !ownedByEntry(p.name)).map((p) => p.name);
+}
+
+// A photo can be in several entries: a shelf seen from afar answers more than one question
+// (ADR-0027). The helpers below find where else it is and where it could go.
+
+// sharedWith are the other open entries that have the photo (listed or named after them).
+export function sharedWith(name: string, entries: Item[], except = ''): string[] {
+  return entries.filter((e) => e.status === 'open' && e.id !== except && entryPhotos(e).includes(name)).map((e) => e.id);
+}
+
+// sharedMark is the mark on a photo's thumbnail when other open entries have it too:
+// "+REV-0047", or "+2" for several.
+export function sharedMark(ids: string[]): string {
+  return ids.length === 1 ? `+${ids[0]}` : ids.length ? `+${ids.length}` : '';
+}
+
+// entriesFor are the open entries a photo can be added to (those without it), whose id,
+// type or text has the search q.
+export function entriesFor(name: string, entries: Item[], q = ''): Item[] {
+  const words = fold(q.trim());
+  return entries.filter((e) => e.status === 'open' && !entryPhotos(e).includes(name) &&
+    (!words || fold([e.id, e.media_type && MEDIA_LABELS[e.media_type], e.description, e.question, e.location].join(' ')).includes(words)));
+}
+
+// withPhoto is the entry's photo column with the photo added: its fresh photos are listed
+// too, as saving the entry in its form would.
+export const withPhoto = (e: Item, name: string): string => [...entryPhotos(e), name].join('|');
+
+// othersPhotos are the photos of the open entries other than except, each once, with the
+// entries that have it: the picker offers them first (ADR-0027).
+export function othersPhotos(entries: Item[], except = ''): { name: string; ids: string[] }[] {
+  const byName = new Map<string, string[]>();
+  for (const e of entries) {
+    if (e.status !== 'open' || e.id === except) continue;
+    for (const n of entryPhotos(e)) byName.set(n, [...(byName.get(n) || []), e.id]);
+  }
+  return [...byName].map(([name, ids]) => ({ name, ids }));
 }
 
 // entryOption is how an entry is named in a list to choose from.
