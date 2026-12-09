@@ -49,6 +49,24 @@ export const year = (d: string | undefined): string => (d || '').slice(0, 4);
 
 export const pct = (a: number, b: number): number => (b ? Math.round((a / b) * 100) : 0);
 
+// redrawInPlace runs redraw, which replaces what the regions hold, keeping the reader's place:
+// the scroll, and the focus on the same control of the same card (found again by the card's
+// id and the control's tag and text). Without it, removing the focused control lets the
+// browser move the page (Chrome jumps to where the focus goes back to).
+export function redrawInPlace(regions: Element[], redraw: () => void): void {
+  const y = window.scrollY;
+  const active = document.activeElement;
+  const inside = active instanceof HTMLElement && regions.some((r) => r.contains(active)) ? active : null;
+  const card = inside?.closest<HTMLElement>('[id]');
+  const same = (e: Element) => e.tagName === inside?.tagName && e.textContent?.trim() === inside.textContent?.trim();
+  inside?.blur();
+  redraw();
+  const again = inside && card ? document.getElementById(card.id) : null;
+  const target = inside?.isConnected ? inside : again && [...again.querySelectorAll(inside?.tagName ?? '*')].find(same);
+  if (target instanceof HTMLElement) target.focus({ preventScroll: true });
+  window.scrollTo(0, y);
+}
+
 export function toast(msg: string, kind: '' | 'ok' | 'err' = ''): void {
   const t = el('div', { class: 'toast ' + kind }, msg);
   $('#toasts').append(t);

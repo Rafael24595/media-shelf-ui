@@ -10,7 +10,7 @@ import { dropTarget, photoPicker, photoStrip, uploadButton, uploadPhotos, type L
 import { loadReport } from '../components/status.js';
 import { api, loadMedia, loadPhotos, loadQueue } from '../core/api.js';
 import type { Fields, Item, ItemResponse, ReviewedResponse } from '../core/api-types.js';
-import { $, el, list, toast, valueOf } from '../core/dom.js';
+import { $, el, list, redrawInPlace, toast, valueOf } from '../core/dom.js';
 import { forget, keep } from '../core/drafts.js';
 import { MEDIA_LABELS, MEDIA_SINGULAR, plural, REASON_LABELS, STATUS_LABELS } from '../core/labels.js';
 import { canNotify, loaded, mediaKeys, queueFile, schema } from '../core/model.js';
@@ -51,13 +51,17 @@ export function renderQueue(): void {
   options(page, 'media', mediaKeys().map((k): [string, string] => [k, MEDIA_LABELS[k] || k]), qstate.media);
   for (const key of ['status', 'reason', 'media'] as const) page.on(key, 'change', (e) => { qstate[key] = valueOf(e); draw(); });
 
+  // draw shows the entries again (after a filter, an edit, an upload), keeping the reader's
+  // place: the scroll and the control they were using.
   function draw(): void {
     setURL('/queue' + queueQuery(qstate), false);
-    drawUnassigned();
-    const rows = filterEntries(items, qstate);
-    page.clear('entries');
-    if (!rows.length) page.add('entries', 'empty', () => {});
-    for (const e of rows) page.add('entries', 'entry', (card) => fillCard(card, e));
+    redrawInPlace([page.slot('unassigned'), page.slot('entries')], () => {
+      drawUnassigned();
+      const rows = filterEntries(items, qstate);
+      page.clear('entries');
+      if (!rows.length) page.add('entries', 'empty', () => {});
+      for (const e of rows) page.add('entries', 'entry', (card) => fillCard(card, e));
+    });
   }
 
   function drawUnassigned(): void {
