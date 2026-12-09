@@ -26,6 +26,10 @@ import { openItem } from './item.js';
 import { renderNav } from './nav.js';
 import { requestForm } from './proposals.js';
 
+// ALSO_SHOWN is how many other entries of a photo the viewer's bar names before listing the
+// rest apart (ADR-0027).
+const ALSO_SHOWN = 3;
+
 // options fills a select from [value, text] pairs, choosing selected
 function options(fragment: Fragment, select: string, pairs: [value: string, text: string][], selected: string): void {
   for (const [value, text] of pairs) {
@@ -153,7 +157,16 @@ export function renderQueue(): void {
       const panel = tools.slot('panel');
       const search = tools.slot<HTMLInputElement>('search');
       const also = sharedWith(name, queueFile().items, from);
-      for (const id of also) tools.add('also', 'entry', (a) => a.text('link', id).href('link', `/queue?q=${id}`).on('link', 'click', () => viewer.close()));
+      // a few links in the bar; past ALSO_SHOWN, the first ones and a list with the rest
+      const inline = also.length > ALSO_SHOWN ? also.slice(0, ALSO_SHOWN - 1) : also;
+      const rest = also.slice(inline.length);
+      const link = (slot: string, text: (id: string) => string) => (id: string) => tools.add(slot, 'entry', (a) => a.text('link', text(id))
+        .href('link', `/queue?q=${id}`).on('link', 'click', () => viewer.close()));
+      inline.forEach(link('also', (id) => id));
+      // in the list, with what each entry is about
+      rest.forEach(link('more-panel', (id) => { const e = queueFile().items.find((x) => x.id === id); return e ? entryOption(e) : id; }));
+      const moreOpen = popover(tools.slot('more'), tools.slot<HTMLButtonElement>('more-toggle'), tools.slot('more-panel'));
+      tools.text('more-toggle', `+${rest.length} more`).on('more-toggle', 'click', () => moreOpen(Boolean(tools.slot('more-panel').hidden)));
       const choices = () => [...panel.querySelectorAll<HTMLButtonElement>('.pchoice')];
       function drawChoices(): void {
         tools.clear('list');
@@ -171,34 +184,53 @@ export function renderQueue(): void {
             }));
         }
       }
-      // a press outside the open chooser closes it
-      const outside = (ev: Event) => { if (!(ev.target instanceof Node && tools.slot('chooser').contains(ev.target))) setOpen(false); };
-      function setOpen(open: boolean): void {
-        panel.hidden = !open;
-        toggle.setAttribute('aria-expanded', String(open));
-        document.removeEventListener('pointerdown', outside, true);
-        if (!open) return;
-        document.addEventListener('pointerdown', outside, true);
+      const setOpen = popover(tools.slot('chooser'), toggle, panel, () => {
         search.value = '';
         drawChoices();
         search.focus();
-      }
+      });
       tools.on('toggle', 'click', () => setOpen(Boolean(panel.hidden)))
         .on('search', 'input', drawChoices)
         .on('panel', 'keydown', (ev) => {
           const k = ev as KeyboardEvent;
           const list_ = choices();
           const at = list_.indexOf(document.activeElement as HTMLButtonElement);
-          if (k.key === 'Escape') { setOpen(false); toggle.focus(); }
-          else if (k.key === 'Enter' && document.activeElement === search) list_[0]?.click();
+          if (k.key === 'Enter' && document.activeElement === search) list_[0]?.click();
           else if (k.key === 'ArrowDown') (list_[at + 1] ?? list_[0])?.focus();
           else if (k.key === 'ArrowUp') (list_[at - 1] ?? search).focus();
           else return;
           k.preventDefault();
         })
+        .show('more', rest.length > 0)
         .show('also', also.length > 0);
       return root;
     };
+  }
+
+  // popover makes panel open and close under its toggle inside box: while it is open, its
+  // keys are its own (the viewer leaves them alone) and Esc closes it, focus back on the
+  // toggle; a press outside box closes it too. It returns how to open or close it; onOpen
+  // runs each time it opens (by default, focus goes to its first link).
+  function popover(box: HTMLElement, toggle: HTMLButtonElement, panel: HTMLElement,
+    onOpen = () => panel.querySelector<HTMLElement>('a, button, input')?.focus()): (open: boolean) => void {
+    const outside = (ev: Event) => { if (!(ev.target instanceof Node && box.contains(ev.target))) setOpen(false); };
+    function setOpen(open: boolean): void {
+      panel.hidden = !open;
+      toggle.setAttribute('aria-expanded', String(open));
+      if (open) box.dataset.keys = 'own';
+      else delete box.dataset.keys;
+      document.removeEventListener('pointerdown', outside, true);
+      if (!open) return;
+      document.addEventListener('pointerdown', outside, true);
+      onOpen();
+    }
+    box.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Escape' || panel.hidden) return;
+      ev.preventDefault();
+      setOpen(false);
+      toggle.focus();
+    });
+    return setOpen;
   }
 
   // patchEntry saves some fields of an entry and redraws; returns false when it failed.

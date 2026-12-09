@@ -12,15 +12,22 @@
 .lightbox .lbbar { flex: none; display: flex; gap: 10px; align-items: center; padding: 8px 12px; font-size: 13px; }
 .lightbox .lbbar .name { font-family: var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lightbox .lbbar .hint { color: #9aa1ad; font-size: 12px; white-space: nowrap; }
-.lightbox .lbbar .spacer { flex: 1; }
 .lightbox button { background: rgba(255, 255, 255, .1); color: #fff; border: none; min-width: 36px; }
 .lightbox button:hover { background: rgba(255, 255, 255, .2); }
 /* min-height: 0 lets the stage shrink to the window (a flex item grows with its content) */
 /* the tools of a review photo in the viewer's bar: where else it is, add it to an entry */
+/* the bar never pushes Close out of the window: the name and the hint give way first */
+.lightbox .lbbar > * { flex: none; }
+.lightbox .lbbar .name, .lightbox .lbbar [data-slot="hint"] { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.lightbox .lbbar .spacer { flex: 1 1 0; }
 .lightbox .ptools { display: inline-flex; align-items: center; gap: 10px; }
-.lightbox .palso { color: #9aa1ad; font-size: 12px; white-space: nowrap; }
-.lightbox .palso a { color: #9cc4ff; margin-left: 6px; font-family: var(--font-mono); }
-.lightbox .pchooser { position: relative; }
+.lightbox .palso { display: inline-flex; align-items: center; gap: 6px; color: #9aa1ad; font-size: 12px; white-space: nowrap; }
+.lightbox .palso a { color: #9cc4ff; font-family: var(--font-mono); }
+.lightbox .pmore, .lightbox .pchooser { position: relative; }
+.lightbox .ptools button { white-space: nowrap; }
+.lightbox .pchoices.plinks { width: min(420px, 80vw); max-height: 60vh; overflow-y: auto; }
+.lightbox .plinks a { display: block; padding: 4px 8px; border-radius: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lightbox .plinks a:hover { background: rgba(255, 255, 255, .12); text-decoration: none; }
 .lightbox .pchoices {
   position: absolute; z-index: 2; top: calc(100% + 6px); left: 0; width: min(460px, 80vw); padding: 8px;
   background: #1c2028; border: 1px solid rgba(255, 255, 255, .16); border-radius: 8px; box-shadow: 0 10px 30px rgba(0, 0, 0, .5);

@@ -1,12 +1,18 @@
 <!-- The tools of a review photo in the full-screen viewer (queue.js, photoTools, ADR-0027):
-     the other open entries that have it, each a link to it, and a chooser to add it to one
-     more open entry, searched by id, type or text. -->
+     the other open entries that have it, each a link to it (past a few, the rest in a list
+     of their own, so the bar keeps its size), and a chooser to add it to one more open
+     entry, searched by id, type or text. -->
 
 <span class="ptools" data-slot="tools">
-  <span class="palso" data-slot="also">Also in <template data-slot="entry"><a data-slot="link"></a></template></span>
+  <span class="palso" data-slot="also">Also in <template data-slot="entry"><a data-slot="link"></a></template>
+    <span class="pmore" data-slot="more">
+      <button type="button" aria-expanded="false" aria-controls="photo-also-list" data-slot="more-toggle"></button>
+      <div class="pchoices plinks" id="photo-also-list" hidden data-slot="more-panel"><template data-slot="entry"><a data-slot="link"></a></template></div>
+    </span>
+  </span>
   <span class="pchooser" data-slot="chooser">
     <button type="button" aria-expanded="false" aria-controls="photo-entry-choices" data-slot="toggle">Add to entry…</button>
-    <div class="pchoices" id="photo-entry-choices" hidden data-keys="own" data-slot="panel">
+    <div class="pchoices" id="photo-entry-choices" hidden data-slot="panel">
       <input type="search" placeholder="Search open entries…" aria-label="Search open entries" autocomplete="off" data-slot="search">
       <div class="pchoice-list" data-slot="list">
         <template data-slot="choice"><button type="button" class="pchoice" data-slot="choice"><span class="mono" data-slot="id"></span><span class="ptype" data-slot="type"></span><span class="ptext" data-slot="text"></span></button></template>
