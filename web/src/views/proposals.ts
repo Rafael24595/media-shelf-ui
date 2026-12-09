@@ -14,7 +14,7 @@ import { OP_STATUS, plural, REQ_KIND, REQ_STATUS } from '../core/labels.js';
 import { canNotify, dataSignature } from '../core/model.js';
 import { photoThumbURL } from '../core/photos.js';
 import {
-  activityNote, canSendRequest, cardSignature, LOCALE, closedStatus, dependencies, describeOperation, pollText, requestSummary, resolveSelection,
+  activityNote, canSendRequest, cardSignature, LOCALE, closedStatus, dependencies, describeOperation, pollText, refNames, requestSummary, resolveSelection,
   resultText, resultTone, reviewerActivity, splitRequests, statusTone, toggled, waitingForReviewer, type Limits,
 } from '../core/proposals.js';
 import { state } from '../core/state.js';
@@ -124,8 +124,8 @@ export function requestForm({
 const message = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
 // operation draws one proposed operation for the owner.
-export function operation(op: Operation): Node {
-  const d = describeOperation(op);
+export function operation(op: Operation, refs?: Map<string, string>): Node {
+  const d = describeOperation(op, refs);
   const f = render('views/operation');
   f.text('verb', d.verb).text('title', d.title).text('detail', d.detail)
     .text('description', d.description ?? '').text('question', d.question)
@@ -315,9 +315,10 @@ export function requestCard(r: Request, active: boolean): Node {
   for (const e of r.entries || []) card.add('entries', 'entry', (a) => a.text('entry', e).href('entry', `${entryList}?status=all&q=${e}`));
   if (!live && ops.length) {
     const results = new Map((r.review?.results || []).map((x) => [x.index, x]));
+    const refs = refNames(ops, r.review?.results);
     ops.forEach((op, i) => card.add('done', 'op', (row) => {
       const res = results.get(i);
-      row.replace('operation', operation(op));
+      row.replace('operation', operation(op, refs));
       if (res) row.text('result', resultText(res)).toggle('result', resultTone(res.status), true).attr('result', 'title', res.message || '');
       row.show('result', Boolean(res));
     }));
@@ -417,6 +418,7 @@ export async function loadProposal(r: Request, cardElement: HTMLElement): Promis
     .add('live', 'bar', (bar) => bar.text('count', `${plural(ops.length, 'operation', 'operations')} proposed`)
       .on('all', 'click', () => tickAll(true))
       .on('none', 'click', () => tickAll(false)));
+  const refs = refNames(ops); // the rows this proposal creates, by name
   ops.forEach((op, i) => live.add('live', 'op', (row) => {
     const c: Check = checks.get(i) || { index: i, status: 'ok' };
     const box = row.slot<HTMLInputElement>('check');
@@ -427,7 +429,7 @@ export async function loadProposal(r: Request, cardElement: HTMLElement): Promis
       .on('check', 'change', refresh)
       .toggle('row', 'bad', !usable[i])
       .text('number', `${i + 1}`)
-      .replace('operation', operation(op))
+      .replace('operation', operation(op, refs))
       .text('check-error', `${OP_STATUS[c.status] ?? c.status}: ${c.message}`).show('check-error', !usable[i]);
     if (usable[i]) keep(box, `${r.id}/op/${i}`);
   }));

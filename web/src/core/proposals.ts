@@ -204,10 +204,40 @@ export interface OperationDescription {
   evidence: { text: string; url: string }[];         // url when the text is a link
 }
 
+// refNames names the ${ref} of each operation that creates something, for the owner: the id
+// it was given once applied (results), otherwise what it creates and the number of the
+// operation that does ("[new movie #1]"); the title is on that operation.
+export function refNames(ops: Operation[], results: Result[] = []): Map<string, string> {
+  const applied = new Map(results.filter((x) => x.status === 'applied' && x.id).map((x) => [x.index, x.id ?? '']));
+  const names = new Map<string, string>();
+  ops.forEach((op, i) => {
+    if (!op.ref) return;
+    const what = op.op === 'add_entry' ? 'review entry' : op.op === 'add_wish' ? 'wish' : text(MEDIA_SINGULAR, op.media).toLowerCase() || 'row';
+    names.set(op.ref, applied.get(i) || `[new ${what} #${i + 1}]`);
+  });
+  return names;
+}
+
+// withRefs writes the ${ref} in a value with their names (refNames); unknown ones stay as they are.
+export const withRefs = (value: string, refs: Map<string, string>): string =>
+  value.replace(/\$\{([A-Za-z0-9_-]+)\}/g, (whole, ref: string) => refs.get(ref) ?? whole);
+
 // describeOperation is what the owner reads about one proposed operation: a line saying what
 // it does (verb in bold, then title and detail), the description and question of a new entry,
-// the changed fields, every field of a new row or entry, and why.
-export function describeOperation(op: Operation): OperationDescription {
+// the changed fields, every field of a new row or entry, and why; a reference to a row the
+// same proposal creates (${t1}) is written with its name (refNames).
+export function describeOperation(op: Operation, refs: Map<string, string> = new Map()): OperationDescription {
+  const d = describe(op);
+  const named = (v: string) => withRefs(v, refs);
+  return {
+    ...d, verb: named(d.verb), title: named(d.title), detail: named(d.detail),
+    description: d.description === null ? null : named(d.description), question: named(d.question),
+    changes: d.changes && d.changes.map((c) => ({ ...c, from: named(c.from), to: named(c.to) })),
+    fields: d.fields && d.fields.map((f) => ({ ...f, value: named(f.value) })),
+  };
+}
+
+function describe(op: Operation): OperationDescription {
   const media = text(MEDIA_SINGULAR, op.media);
   const rowLabel = (k: string): string => label(op.media, k);
   const changes = (labelFor: (f: string) => string) =>

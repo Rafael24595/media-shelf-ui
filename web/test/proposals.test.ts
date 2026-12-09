@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert';
 import { beforeEach, describe, it } from 'node:test';
 
 import {
-  canSendRequest, cardSignature, closedStatus, dependencies, describeOperation, requestSummary, resolveSelection, resultText, resultTone,
+  canSendRequest, cardSignature, closedStatus, dependencies, describeOperation, refNames, requestSummary, resolveSelection, resultText, resultTone, withRefs,
   activityNote, pollText, reviewerActivity, reviewerSince, reviewerWatch, splitRequests, statusTone, toggled, waitingForReviewer,
 } from '../src/core/proposals.js';
 import type { Operation } from '../src/core/api-types.js';
@@ -306,5 +306,24 @@ describe('cardSignature', () => {
     assert.notEqual(cardSignature({ ...r, status: 'proposed' }, true, 'working'), base);
     assert.notEqual(cardSignature(r, false, 'working'), base);
     assert.notEqual(cardSignature(r, true, 'stalled'), base);
+  });
+});
+
+describe('references to rows the proposal creates', () => {
+  const ops: Operation[] = [
+    { op: 'add_row', media: 'movie', ref: 't1', fields: { edition_title: 'Atraco a las tres' } },
+    { op: 'add_row', media: 'movie', ref: 't2', fields: { original_title: 'Tremors' } },
+    { op: 'add_entry', ref: 'e1', fields: { reason: 'needs_check' } },
+    { op: 'update_entry', id: 'REV-0047', changes: { related_ids: { from: '', to: '${t1}|${t2}' } } },
+  ];
+  it('names them by what they create and their operation until they are applied', () => {
+    const refs = refNames(ops);
+    assert.equal(withRefs('${t1}|${t2}', refs), '[new movie #1]|[new movie #2]');
+    assert.equal(withRefs('See ${e1}', refs), 'See [new review entry #3]');
+    assert.equal(withRefs('${zz} stays', refs), '${zz} stays');
+  });
+  it('names them by their id once applied', () => {
+    const refs = refNames(ops, [{ index: 0, status: 'applied', id: 'MOV-0737' }, { index: 1, status: 'conflict' }]);
+    assert.equal(withRefs('${t1}|${t2}', refs), 'MOV-0737|[new movie #2]');
   });
 });
