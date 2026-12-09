@@ -58,6 +58,7 @@
 [data-theme="xp"] .tablewrap th { background: linear-gradient(#ffffff, #ebeadb); border-bottom: 2px solid #d6d2c2; }
 [data-theme="xp"] .tablewrap tbody tr.selected td, [data-theme="xp"] .tablewrap tbody tr.current td { background: #316ac5; color: #ffffff; }
 [data-theme="xp"] .tablewrap tbody tr.selected td *, [data-theme="xp"] .tablewrap tbody tr.current td * { color: #ffffff; }
+[data-theme="xp"] .tablewrap tbody tr:is(.selected, .current) td .chip { background: transparent; border: 1px solid currentColor; box-shadow: none; } /* on the selection's colour */
 [data-theme="xp"] .bar { background: #ffffff; border: 1px solid #7f9db9; border-radius: 3px; height: 12px; padding: 1px; }
 [data-theme="xp"] .bar > span { border-radius: 2px; background: repeating-linear-gradient(90deg, #37c43b 0 7px, transparent 7px 9px); }
 [data-theme="xp"] .toast { background: #ffffe1; color: #000000; border: 1px solid #000000; }

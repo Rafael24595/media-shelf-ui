@@ -21,7 +21,14 @@
 .checks { display: flex; flex-wrap: wrap; gap: 4px 14px; padding-top: 5px; }
 .checks label { display: inline-flex; gap: 5px; align-items: center; white-space: nowrap; }
 .chipedit { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; border: 1px solid var(--line); border-radius: var(--control-radius); padding: 3px 5px; min-height: 32px; background: var(--panel); }
-.chipedit input { border: none; min-width: 120px; flex: 1; padding: 3px; min-height: 24px; background: transparent; }
-.chipedit input:focus { outline: none; }
+/* The box is the field: its input and the chips' × are parts of it, not fields and buttons
+   of their own. "html" and [type] outrank the themes' rules for inputs and buttons ([data-theme] input…),
+   which would draw a field inside the field and a button around each ×. */
+html .chipedit input[type="text"], html .chipedit input[type="text"]:is(:hover, :focus) {
+  border: none; box-shadow: none; border-radius: 0; min-width: 120px; flex: 1; padding: 3px; min-height: 24px; background: transparent; outline: none;
+}
 .chipedit input:invalid { color: var(--err); text-decoration: underline wavy var(--err); }
-.chipedit .chip button { border: none; background: none; padding: 0 0 0 4px; min-height: 0; cursor: pointer; color: var(--muted); }
+html .chipedit .chip button, html .chipedit .chip button:is(:hover, :active, :focus-visible) {
+  border: none; background: none; box-shadow: none; filter: none; padding: 0 0 0 4px; min-height: 0; cursor: pointer; color: var(--muted);
+}
+html .chipedit .chip button:hover { color: var(--err); }

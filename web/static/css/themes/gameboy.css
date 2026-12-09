@@ -42,6 +42,7 @@
 [data-theme="gameboy"] .tablewrap tbody tr:hover td { background: #9bbc0f; }
 [data-theme="gameboy"] .tablewrap tbody tr.selected td, [data-theme="gameboy"] .tablewrap tbody tr.current td { background: #0f380f; color: #9bbc0f; box-shadow: none; }
 [data-theme="gameboy"] .tablewrap tbody tr.selected td *, [data-theme="gameboy"] .tablewrap tbody tr.current td * { color: #9bbc0f; }
+[data-theme="gameboy"] .tablewrap tbody tr:is(.selected, .current) td .chip { background: transparent; border: 1px solid currentColor; box-shadow: none; } /* on the selection's colour */
 [data-theme="gameboy"] .drawer { border-left: 4px solid #0f380f; }
 [data-theme="gameboy"] .drawer header { background: #306230; color: #9bbc0f; }
 [data-theme="gameboy"] .bar { background: #9bbc0f; border: 2px solid #0f380f; height: 12px; }

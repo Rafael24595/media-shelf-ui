@@ -47,6 +47,7 @@
 [data-theme="dos"] .tablewrap tbody tr:hover td { background: #000088; }
 [data-theme="dos"] .tablewrap tbody tr.selected td, [data-theme="dos"] .tablewrap tbody tr.current td { background: #00aaaa; color: #000000; box-shadow: none; }
 [data-theme="dos"] .tablewrap tbody tr.selected td *, [data-theme="dos"] .tablewrap tbody tr.current td * { color: #000000; }
+[data-theme="dos"] .tablewrap tbody tr:is(.selected, .current) td .chip { background: transparent; border: 1px solid currentColor; box-shadow: none; } /* on the selection's colour */
 /* the photo viewer's lists select like the table: black on cyan */
 [data-theme="dos"] #lightbox .pchoices .pchoice:hover, [data-theme="dos"] #lightbox .pchoices .pchoice:focus-visible,
 [data-theme="dos"] #lightbox .plinks a:hover { background: #00aaaa; color: #000000; }

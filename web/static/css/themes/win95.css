@@ -58,6 +58,8 @@
 [data-theme="win95"] .qcard .head .chip:not(.ok):not(.warn):not(.err) { color: var(--text); }
 [data-theme="win95"] .card h3 a { color: #ffffff; }
 [data-theme="win95"] .chip { background: #ffffff; border: none; box-shadow: var(--sunken); border-radius: 0; padding: 1px 6px; }
+/* inside a field, a chip is a small raised item of it */
+[data-theme="win95"] .chipedit .chip { background: var(--panel); box-shadow: var(--raised); }
 [data-theme="win95"] .status { border-radius: 0; box-shadow: var(--sunken); }
 [data-theme="win95"] .section-title { color: var(--text); border-bottom: 2px groove #ffffff; }
 [data-theme="win95"] .bar { background: #ffffff; box-shadow: var(--sunken); border-radius: 0; height: 12px; }
@@ -70,6 +72,7 @@
 [data-theme="win95"] .tablewrap tbody tr:hover td { background: #e8e8e8; }
 [data-theme="win95"] .tablewrap tbody tr.selected td, [data-theme="win95"] .tablewrap tbody tr.current td { background: var(--accent); color: #ffffff; }
 [data-theme="win95"] .tablewrap tbody tr.selected td *, [data-theme="win95"] .tablewrap tbody tr.current td * { color: #ffffff; }
+[data-theme="win95"] .tablewrap tbody tr:is(.selected, .current) td .chip { background: transparent; border: 1px solid currentColor; box-shadow: none; } /* on the selection's colour */
 [data-theme="win95"] .op { background: #ffffff; box-shadow: var(--sunken); border: none; }
 [data-theme="win95"] .toast { background: #ffffe1; color: #000000; border: 1px solid #000000; box-shadow: none; }
 
