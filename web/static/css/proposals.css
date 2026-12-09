@@ -6,9 +6,14 @@
 .ops > summary { cursor: pointer; color: var(--accent); font-size: 13px; }
 .opsbar { display: flex; gap: 10px; align-items: center; }
 .op { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--line); border-radius: var(--control-radius); padding: 8px 10px; background: var(--bg); }
-label.op { cursor: pointer; }
+/* a proposed operation is ticked from the strip on its left, the full height of the card */
+.op.live { padding: 0; gap: 0; align-items: stretch; }
+.op.live .opbody { padding: 8px 10px; }
+.opcheck { flex: none; width: 36px; display: flex; justify-content: center; align-items: flex-start; padding-top: 9px; cursor: pointer; border-right: 1px solid var(--line); }
+.opcheck:hover { background: var(--accent-soft); }
+.opcheck:has(input:disabled) { cursor: default; background: none; }
 .op.bad { opacity: .85; border-color: var(--err); }
-.op input[type=checkbox] { margin-top: 3px; }
+.op input[type=checkbox] { margin: 0; cursor: inherit; }
 .opbody { flex: 1; display: grid; gap: 4px; font-size: 13px; }
 .opbody .why { color: var(--muted); font-style: italic; }
 .opbody .evidence { display: flex; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--muted); word-break: break-all; }

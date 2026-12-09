@@ -35,15 +35,17 @@
       <div class="opsbar"><strong data-slot="count"></strong><button type="button" class="link" data-slot="all">Select all</button><button type="button" class="link" data-slot="none">None</button></div>
     </template>
     <template data-slot="op">
-      <label class="op" data-slot="row">
-        <input type="checkbox" data-slot="check">
+      <!-- only the strip on the left ticks the operation: its body can be read, expanded,
+           followed and copied without unticking it -->
+      <div class="op live" data-slot="row">
+        <label class="opcheck" title="Apply this operation"><input type="checkbox" data-slot="check"></label>
         <div class="opbody">
           <span class="opnum" data-slot="number"></span>
           <span data-slot="operation"></span>
           <div class="sub" data-slot="depends"></div>
           <div class="notice err" data-slot="check-error"></div>
         </div>
-      </label>
+      </div>
     </template>
     <template data-slot="footer">
       <textarea placeholder="Comment for the reviewer (optional)" data-slot="review-note"></textarea>
