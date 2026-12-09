@@ -71,6 +71,16 @@ notification at all:
 ]
 ```
 
+A command notifier inherits the interface's environment. When it runs Claude Code, it
+signs in one of two ways:
+
+- **The interactive login** (`claude auth login`). When it expires, the request fails with
+  "Failed to authenticate"; sign in again in a terminal and press Retry on the request.
+- **A long-lived token** for unattended jobs: create it with `claude setup-token` and set
+  it in `CLAUDE_CODE_OAUTH_TOKEN`, as a user environment variable, never in
+  `config.json`. Restart the interface so the notifier sees it; remove the variable and
+  restart to go back to the login.
+
 Optionally, `sync` publishes the data to its remote copy and shows the remote changes not
 downloaded yet (ADR-0014). Each action is a list of commands run in `dir` without a shell;
 the counts are the non-empty lines `changes` and `incoming` print. Without it, or while
