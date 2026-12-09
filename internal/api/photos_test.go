@@ -59,6 +59,7 @@ func TestPhotosAndSettle(t *testing.T) {
 	touch(t, filepath.Join(photoDir, "pending", "processed", "PXL_20261109_200958707.jpg"))
 	touch(t, filepath.Join(photoDir, "review", "REV-0003_back.jpg"))
 	touch(t, filepath.Join(photoDir, "review", "SHARED.jpg"))
+	touch(t, filepath.Join(photoDir, "review", "REV-0004_box.jpg")) // REV-0004's, not in its column yet
 	st, err := store.New(dataDir, schemaFile)
 	require.Nil(t, err)
 	h := New(st, testPhotos(t, photoDir), fstest.MapFS{"index.html": {Data: []byte("x")}}, Info{}, Options{}).Handler()
@@ -76,7 +77,7 @@ func TestPhotosAndSettle(t *testing.T) {
 	}
 	decodeJSON(t, do(t, h, "GET", "/api/photos", "", nil), &list)
 	assert.True(t, list.Configured, "photos must be configured")
-	assert.Size(t, 3, list.Photos)
+	assert.Size(t, 4, list.Photos)
 
 	q, err := st.Queue()
 	require.Nil(t, err)
@@ -93,15 +94,15 @@ func TestPhotosAndSettle(t *testing.T) {
 	// REV-0004 stays open and also mentions SHARED.jpg
 	patch("REV-0004", map[string]string{"photo": "PXL_20261109_200958707.jpg|SHARED.jpg"})
 	out := patch("REV-0003", map[string]string{
-		"photo":  "PXL_20261109_200958707.jpg|REV-0003_back.jpg|SHARED.jpg",
+		"photo":  "PXL_20261109_200958707.jpg|REV-0003_back.jpg|SHARED.jpg|REV-0004_box.jpg",
 		"status": "resolved", "resolution": "Four films, all added.",
 	})
-	assert.DeepEqual(t, []any{"REV-0003_back.jpg"}, out["moved"], "only the photo no other open entry uses may move")
+	assert.DeepEqual(t, []any{"REV-0003_back.jpg"}, out["moved"], "only the photo no other open entry uses (lists or is named after) may move")
 	_, err = os.Stat(filepath.Join(photoDir, "review", "processed", "REV-0003_back.jpg"))
 	assert.Nil(t, err, "review photo not moved: %v", err)
 
-	out = patch("REV-0004", map[string]string{"status": "discarded", "resolution": "Not owned."})
-	assert.DeepEqual(t, []any{"SHARED.jpg"}, out["moved"], "a shared photo moves once its last entry closes")
+	out = patch("REV-0004", map[string]string{"photo": "PXL_20261109_200958707.jpg|SHARED.jpg|REV-0004_box.jpg", "status": "discarded", "resolution": "Not owned."})
+	assert.DeepEqual(t, []any{"SHARED.jpg", "REV-0004_box.jpg"}, out["moved"], "a shared photo moves once its last entry closes")
 	_, err = os.Stat(filepath.Join(photoDir, "pending", "processed", "PXL_20261109_200958707.jpg"))
 	assert.Nil(t, err, "photos outside review/ must stay: %v", err)
 }
@@ -186,4 +187,14 @@ func TestUpload(t *testing.T) {
 		rec := post(q, map[string][]byte{"a.jpg": jpeg}, true)
 		assert.GreaterOrEqual(t, 400, rec.Code, "%s: want an error status", q)
 	}
+}
+
+func TestNamedAfter(t *testing.T) {
+	for name, want := range map[string]bool{
+		"REV-0004_box.jpg": true, "REV-0004.jpg": true, "REV-0004-2.jpg": true,
+		"REV-00041.jpg": false, "REV-0003_box.jpg": false, "box_REV-0004.jpg": false,
+	} {
+		assert.Equal(t, want, namedAfter("REV-0004", name), "%s", name)
+	}
+	assert.False(t, namedAfter("", "REV-0004.jpg"), "no id names no photo")
 }

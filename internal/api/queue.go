@@ -51,7 +51,9 @@ func (s *server) updateQueue(w http.ResponseWriter, r *http.Request, _ *router.C
 }
 
 // settlePhotos moves the review photos of a closed entry to review/processed/ when no open
-// entry mentions them any more. Failures are logged, not returned: the entry is already
+// entry mentions them any more: lists them, or is the entry they are named after (a photo
+// uploaded to an entry, not in its column until that entry is saved, ADR-0006), since a
+// photo may be added to several entries (ADR-0027). Failures are logged, not returned: the entry is already
 // saved and a photo left in review/ is still found by name.
 func (s *server) settlePhotos(entry store.Item) []string {
 	moved := []string{}
@@ -66,7 +68,7 @@ func (s *server) settlePhotos(entry store.Item) []string {
 	for _, name := range strings.Split(entry["photo"], "|") {
 		stillOpen := false
 		for _, e := range q.Items {
-			if e["status"] == "open" && containsName(e["photo"], name) {
+			if e["status"] == "open" && (containsName(e["photo"], name) || namedAfter(e["id"], name)) {
 				stillOpen = true
 				break
 			}
@@ -83,6 +85,13 @@ func (s *server) settlePhotos(entry store.Item) []string {
 		}
 	}
 	return moved
+}
+
+// namedAfter tells whether a photo's name starts with an entry id: REV-0004_box.jpg is
+// REV-0004's, REV-00041.jpg is not.
+func namedAfter(id, name string) bool {
+	rest, ok := strings.CutPrefix(name, id)
+	return ok && id != "" && (rest == "" || rest[0] < '0' || rest[0] > '9')
 }
 
 func containsName(list, name string) bool {
