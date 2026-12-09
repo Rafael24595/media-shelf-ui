@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert';
 import { beforeEach, describe, it } from 'node:test';
 
 import {
-  canSendRequest, closedStatus, dependencies, describeOperation, requestSummary, resolveSelection, resultText, resultTone,
+  canSendRequest, cardSignature, closedStatus, dependencies, describeOperation, requestSummary, resolveSelection, resultText, resultTone,
   activityNote, pollText, reviewerActivity, reviewerSince, reviewerWatch, splitRequests, statusTone, toggled, waitingForReviewer,
 } from '../src/core/proposals.js';
 import type { Operation } from '../src/core/api-types.js';
@@ -292,5 +292,19 @@ describe('reviewerWatch and a reviewer that beats', () => {
       'Since 17:00 (300 min ago) · last heartbeat 1 min ago.');
     assert.equal(activityNote(beating('2026-12-02T21:50:00'), 'stalled', now, limits),
       'No heartbeat from the reviewer since 21:50, more than 5 min: it was probably stopped and will not finish it. Mark it as failed to retry or delete it.');
+  });
+});
+
+describe('cardSignature', () => {
+  it('ignores the heartbeat', () => {
+    const r = request({ status: 'in_progress', heartbeat_at: '2026-12-09T10:00:00Z' });
+    assert.equal(cardSignature(r, true, 'working'), cardSignature({ ...r, heartbeat_at: '2026-12-09T10:00:05Z' }, true, 'working'));
+  });
+  it('changes with the request, its list and its reviewer', () => {
+    const r = request({ status: 'in_progress' });
+    const base = cardSignature(r, true, 'working');
+    assert.notEqual(cardSignature({ ...r, status: 'proposed' }, true, 'working'), base);
+    assert.notEqual(cardSignature(r, false, 'working'), base);
+    assert.notEqual(cardSignature(r, true, 'stalled'), base);
   });
 });

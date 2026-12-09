@@ -41,6 +41,15 @@ export function splitRequests(requests: Request[]): { open: Request[]; closed: R
   return { open: requests.filter(isOpen), closed: requests.filter((r) => !isOpen(r)) };
 }
 
+// cardSignature is what a request's card shows that a poll can change: the request (not its
+// heartbeat, which only moves the note the poll refreshes, ADR-0016), whether it is in the
+// list of open ones and what its reviewer is doing. A card whose signature is unchanged is
+// left as it is, with the reader's scroll, open sections, ticks and comment.
+export function cardSignature(r: Request, active: boolean, activity: Activity): string {
+  const { heartbeat_at: _, ...rest } = r;
+  return JSON.stringify([rest, active, activity]);
+}
+
 // reviewerSince is when a request reached its reviewer state: taken (claimed_at) while in
 // progress, sent (created) while pending; null when the file does not say.
 export function reviewerSince(r: Request): Date | null {

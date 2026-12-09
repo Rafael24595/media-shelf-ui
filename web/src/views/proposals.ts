@@ -14,12 +14,13 @@ import { OP_STATUS, plural, REQ_KIND, REQ_STATUS } from '../core/labels.js';
 import { canNotify, dataSignature } from '../core/model.js';
 import { photoThumbURL } from '../core/photos.js';
 import {
-  activityNote, canSendRequest, LOCALE, closedStatus, dependencies, describeOperation, pollText, requestSummary, resolveSelection,
+  activityNote, canSendRequest, cardSignature, LOCALE, closedStatus, dependencies, describeOperation, pollText, requestSummary, resolveSelection,
   resultText, resultTone, reviewerActivity, splitRequests, statusTone, toggled, waitingForReviewer, type Limits,
 } from '../core/proposals.js';
 import { state } from '../core/state.js';
 import { Fragment, render } from '../core/template.js';
 import { parseRoute, route } from '../core/urls.js';
+import { renderNav } from './nav.js';
 
 // requestForm asks a configured reviewer for a catalog, a review or a wish (only offered when
 // at least one notifier is configured). Every photo offered is sent unless the owner leaves it
@@ -146,9 +147,10 @@ export function operation(op: Operation): Node {
 }
 
 // While a request is waiting for its reviewer (pending, in progress), the view asks for the
-// requests every POLL_MS and is drawn again when they changed, keeping what is being written
-// (drafts) and the scroll. It pauses while the tab is hidden or the drawer is open. The line
-// under the title (pollText) says so and when it last asked.
+// requests every POLL_MS and, when they changed, brings the cards up to date one by one
+// (refreshProposals): the others stay as they are, with the scroll and what is open, ticked
+// or being written. It pauses while the tab is hidden or the drawer is open. The
+// line under the title (pollText) says so and when it last asked.
 const POLL_MS = 5000;
 let poll: ReturnType<typeof setTimeout> | undefined;
 
@@ -180,14 +182,65 @@ function schedulePoll(): void {
       const before = dataSignature();
       try { await loadRequests(); } catch { /* try again on the next tick */ }
       if (dataSignature() !== before || activities(new Date()) !== drawn) {
-        state.stale = true;
-        route(); // draws the view, which schedules the next poll
-        return;
+        if (!refreshProposals()) {
+          state.stale = true;
+          route(); // draws the view, which schedules the next poll
+          return;
+        }
       }
     }
     showPoll(!$('#drawer').hidden);
     schedulePoll();
   }, POLL_MS);
+}
+
+// signedCard draws a request's card and marks it with what it shows (cardSignature), so that
+// a poll can tell whether it has to be drawn again.
+function signedCard(r: Request, active: boolean): HTMLElement {
+  const drawn = requestCard(r, active);
+  const card = (drawn instanceof DocumentFragment ? drawn.querySelector('.qcard') : drawn) as HTMLElement;
+  card.dataset.signature = cardSignature(r, active, reviewerActivity(r, new Date(), limits()));
+  return card;
+}
+
+// refreshProposals brings the drawn view up to date with the requests after a poll, card by
+// card: an unchanged card stays where it is; a changed one is drawn again in its place,
+// keeping which of its sections were open; the lists follow the new order. It answers false
+// when the page has to be drawn whole instead: when a list or the history appears or goes.
+function refreshProposals(): boolean {
+  const view = $('#view');
+  const openList = view.querySelector<HTMLElement>('[data-slot="open"]');
+  const closedList = view.querySelector<HTMLElement>('[data-slot="closed"]');
+  const requests = state.requests?.configured ? state.requests.list : [];
+  const { open, closed } = splitRequests(requests);
+  if (!openList || !requests.length || Boolean(closedList) !== closed.length > 0) return false;
+  placeCards(openList, open, true);
+  if (closedList) {
+    placeCards(closedList, closed, false);
+    view.querySelector('[data-slot="history-title"]')!.textContent = `History (${closed.length})`;
+  }
+  renderNav('proposals'); // the count of proposals
+  return true;
+}
+
+// placeCards makes list hold the cards of requests, in order, reusing the unchanged ones.
+function placeCards(list: HTMLElement, requests: Request[], active: boolean): void {
+  const now = new Date();
+  const cards = requests.map((r) => {
+    const old = document.getElementById(r.id);
+    if (old?.parentElement === list && old.dataset.signature === cardSignature(r, active, reviewerActivity(r, now, limits()))) return old;
+    const card = signedCard(r, active);
+    if (old) keepOpenSections(old, card);
+    return card;
+  });
+  for (const child of [...list.children]) if (!cards.includes(child as HTMLElement)) child.remove();
+  cards.forEach((card, i) => { if (list.children[i] !== card) list.insertBefore(card, list.children[i] || null); });
+}
+
+// keepOpenSections opens in card the sections (<details>) that were open in its old version.
+function keepOpenSections(old: Element, card: Element): void {
+  const opened = new Set([...old.querySelectorAll<HTMLDetailsElement>('details[data-slot]')].filter((d) => d.open).map((d) => d.dataset.slot));
+  for (const d of card.querySelectorAll<HTMLDetailsElement>('details[data-slot]')) if (opened.has(d.dataset.slot)) d.open = true;
 }
 
 export function renderProposals(): void {
@@ -197,14 +250,15 @@ export function renderProposals(): void {
     : !requests.length ? 'There are no requests or proposals.' : '';
   const { open, closed } = splitRequests(requests);
   page.text('message', message).show('message', Boolean(message)).show('open', !message);
-  for (const r of open) page.append('open', requestCard(r, true));
+  for (const r of open) page.append('open', signedCard(r, true));
   if (closed.length) {
     page.text('history-title', `History (${closed.length})`)
       .prop('history', 'open', closed.some((r) => '#' + r.id === location.hash))
       .on('clear-history', 'click', () => {
-        if (confirm(`Delete the ${plural(closed.length, 'request', 'requests')} of the history? Their record is lost; the changes applied stay in the data.`)) deleteRequests(closed.map((r) => r.id));
+        const history = splitRequests(state.requests?.list || []).closed; // as it is now, after any poll
+        if (confirm(`Delete the ${plural(history.length, 'request', 'requests')} of the history? Their record is lost; the changes applied stay in the data.`)) deleteRequests(history.map((r) => r.id));
       });
-    for (const r of closed) page.append('closed', requestCard(r, false));
+    for (const r of closed) page.append('closed', signedCard(r, false));
   }
   page.show('history', closed.length > 0);
   page.text('poll-line', pollText(requests, state.requests?.checked, false, limits()));
