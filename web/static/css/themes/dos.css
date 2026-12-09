@@ -47,6 +47,10 @@
 [data-theme="dos"] .tablewrap tbody tr:hover td { background: #000088; }
 [data-theme="dos"] .tablewrap tbody tr.selected td, [data-theme="dos"] .tablewrap tbody tr.current td { background: #00aaaa; color: #000000; box-shadow: none; }
 [data-theme="dos"] .tablewrap tbody tr.selected td *, [data-theme="dos"] .tablewrap tbody tr.current td * { color: #000000; }
+/* the photo viewer's lists select like the table: black on cyan */
+[data-theme="dos"] #lightbox .pchoices .pchoice:hover, [data-theme="dos"] #lightbox .pchoices .pchoice:focus-visible,
+[data-theme="dos"] #lightbox .plinks a:hover { background: #00aaaa; color: #000000; }
+[data-theme="dos"] #lightbox .pchoices .pchoice:is(:hover, :focus-visible) * { color: #000000; }
 [data-theme="dos"] .bar { background: #000088; border-radius: 0; }
 [data-theme="dos"] .bar > span { background: repeating-linear-gradient(90deg, #55ffff 0 6px, #00aaaa 6px 8px); }
 [data-theme="dos"] .toast { background: #aaaaaa; color: #000000; box-shadow: 6px 6px 0 #000000; }

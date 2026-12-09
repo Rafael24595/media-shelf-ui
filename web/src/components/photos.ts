@@ -128,13 +128,18 @@ export function openLightbox(names: string[], index = 0, shownOf: (name: string)
     e.preventDefault();
     e.stopImmediatePropagation();
   }
+  // the page under the viewer does not scroll while it is open (the wheel would move it)
+  const page = document.documentElement;
+  const pageOverflow = page.style.overflow;
   function close(): void {
     loading = '';
     stopLoading();
     window.removeEventListener('keydown', onKey, true);
+    page.style.overflow = pageOverflow;
     box.remove();
   }
   window.addEventListener('keydown', onKey, true);
+  page.style.overflow = 'hidden';
   document.body.append(box);
   show(i);
 }

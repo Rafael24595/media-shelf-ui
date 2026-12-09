@@ -8,54 +8,65 @@
 .thumb .badge { position: absolute; top: 4px; left: 4px; background: var(--accent); color: var(--on-accent); font-size: 10px; font-weight: 600; padding: 0 5px; border-radius: 4px; }
 /* other open entries have the photo too (ADR-0027) */
 .thumb .badge.shared { top: auto; bottom: 4px; background: rgba(0, 0, 0, .72); color: #ffffff; font-family: var(--font-mono); }
-.lightbox { position: fixed; inset: 0; z-index: 50; background: rgba(8, 10, 14, .985); display: flex; flex-direction: column; color: #e8eaee; }
-.lightbox .lbbar { flex: none; display: flex; gap: 10px; align-items: center; padding: 8px 12px; font-size: 13px; }
-.lightbox .lbbar .name { font-family: var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lightbox .lbbar .hint { color: #9aa1ad; font-size: 12px; white-space: nowrap; }
-.lightbox button { background: rgba(255, 255, 255, .1); color: #fff; border: none; min-width: 36px; }
-.lightbox button:hover { background: rgba(255, 255, 255, .2); }
+/* above everything, the scanlines of the Terminal and Amber themes (z-index 100) included */
+#lightbox { position: fixed; inset: 0; z-index: 110; background: rgba(8, 10, 14, .985); display: flex; flex-direction: column; color: #e8eaee; }
+/* The viewer: the photo in a dark room, the same in every theme, under a bar in the theme's
+   own look (its panel, text, buttons and links), so it stays in character while the photo
+   keeps its colours. The id outranks the themes' rules where the viewer is not theirs: the
+   stage's arrows and the bar's lists (ADR-0028). */
+#lightbox .lbbar {
+  flex: none; display: flex; gap: 10px; align-items: center; padding: 6px 12px;
+  background: var(--panel); color: var(--text); border-bottom: 1px solid var(--line); font: var(--font);
+}
+#lightbox .lbbar .name { font-family: var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#lightbox .lbbar .hint { color: var(--muted); font-size: 12px; white-space: nowrap; }
+#lightbox .lbbar button { min-height: 28px; padding-top: 0; padding-bottom: 0; white-space: nowrap; }
+#lightbox .stage { text-shadow: none; font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; --font-mono: ui-monospace, Consolas, "DejaVu Sans Mono", monospace; }
+#lightbox .stage button {
+  min-height: 28px; min-width: 28px; padding: 0 10px; border: 1px solid rgba(255, 255, 255, .14); border-radius: 6px;
+  background: rgba(255, 255, 255, .1); color: #ffffff; font: inherit; text-shadow: none; box-shadow: none; filter: none;
+}
+#lightbox .stage button:hover:not(:disabled) { background: rgba(255, 255, 255, .2); border-color: rgba(255, 255, 255, .26); box-shadow: none; }
+#lightbox .stage button:focus-visible { outline: 2px solid #6ea0ff; outline-offset: 1px; }
 /* min-height: 0 lets the stage shrink to the window (a flex item grows with its content) */
 /* the tools of a review photo in the viewer's bar: where else it is, add it to an entry */
 /* the bar never pushes Close out of the window: the name and the hint give way first */
-.lightbox .lbbar > * { flex: none; }
-.lightbox .lbbar .name, .lightbox .lbbar [data-slot="hint"] { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.lightbox .lbbar .spacer { flex: 1 1 0; }
-.lightbox .ptools { display: inline-flex; align-items: center; gap: 10px; }
-.lightbox .palso { display: inline-flex; align-items: center; gap: 6px; color: #9aa1ad; font-size: 12px; white-space: nowrap; }
-.lightbox .palso a { color: #9cc4ff; font-family: var(--font-mono); }
-.lightbox .pmore, .lightbox .pchooser { position: relative; }
-.lightbox .ptools button { white-space: nowrap; }
-.lightbox .pchoices.plinks { width: min(420px, 80vw); max-height: 60vh; overflow-y: auto; }
-.lightbox .plinks a { display: block; padding: 4px 8px; border-radius: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lightbox .plinks a:hover { background: rgba(255, 255, 255, .12); text-decoration: none; }
-.lightbox .pchoices {
+#lightbox .lbbar > * { flex: none; }
+#lightbox .lbbar .name, #lightbox .lbbar [data-slot="hint"] { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#lightbox .lbbar .spacer { flex: 1 1 0; }
+#lightbox .ptools { display: inline-flex; align-items: center; gap: 10px; }
+#lightbox .palso { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; white-space: nowrap; }
+#lightbox .palso a { color: var(--accent); font-family: var(--font-mono); }
+#lightbox .pmore, #lightbox .pchooser { position: relative; }
+/* the bar's lists are part of the bar: the theme's panel, lines, text and selection */
+#lightbox .pchoices {
   position: absolute; z-index: 2; top: calc(100% + 6px); left: 0; width: min(460px, 80vw); padding: 8px;
-  background: #1c2028; border: 1px solid rgba(255, 255, 255, .16); border-radius: 8px; box-shadow: 0 10px 30px rgba(0, 0, 0, .5);
+  background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
 }
-/* the viewer is dark in every theme: its search box and choices keep its colours */
-.lightbox .pchoices input[type=search], .lightbox .pchoices input[type=search]:focus {
-  width: 100%; box-sizing: border-box; background: #0f1217; color: #e8eaee; border: 1px solid rgba(255, 255, 255, .2);
-  border-radius: 6px; padding: 6px 8px; box-shadow: none; font: inherit; font-size: 13px;
-}
-.lightbox .pchoices input[type=search]:focus { border-color: #6ea0ff; outline: none; }
-.lightbox .pchoice-list { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; max-height: 50vh; overflow-y: auto; }
-.lightbox .pchoices .pchoice {
+#lightbox .pchoices.plinks { width: min(420px, 80vw); max-height: 60vh; overflow-y: auto; }
+#lightbox .plinks a { display: block; padding: 4px 8px; border-radius: var(--control-radius); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#lightbox .plinks a:hover { background: var(--accent-soft); text-decoration: none; }
+#lightbox .pchoices input[type=search] { width: 100%; box-sizing: border-box; }
+#lightbox .pchoice-list > * { flex: none; } /* a long list scrolls, its rows keep their height */
+#lightbox .pchoice-list { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; max-height: 50vh; overflow-y: auto; }
+/* a choice is a row of the list, not a button of the theme */
+#lightbox .pchoices .pchoice {
   display: flex; gap: 8px; align-items: baseline; width: 100%; text-align: left; padding: 6px 8px; min-height: 0;
-  background: none; color: #e8eaee; border: none; border-radius: 6px; box-shadow: none; font: inherit; font-size: 13px; text-shadow: none;
+  background: none; color: var(--text); border: none; border-radius: var(--control-radius); box-shadow: none; text-shadow: none; filter: none;
 }
-.lightbox .pchoices .pchoice:hover, .lightbox .pchoices .pchoice:focus-visible { background: rgba(255, 255, 255, .12); outline: none; }
-.lightbox .pchoice .mono { flex: none; font-family: var(--font-mono); }
-.lightbox .pchoice .ptype { flex: none; color: #9aa1ad; font-size: 12px; }
-.lightbox .pchoice .ptext { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lightbox .pnone { color: #9aa1ad; font-size: 12px; padding: 6px 8px; }
-.lightbox .stage { position: relative; flex: 1; min-height: 0; overflow: hidden; }
-.lightbox .stage img { display: block; width: 100%; height: 100%; object-fit: contain; padding: 0 56px 16px; cursor: zoom-in; }
-.lightbox .nav { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 64px; font-size: 26px; border-radius: 8px; z-index: 1; }
-.lightbox .nav.prev { left: 6px; }
-.lightbox .nav.next { right: 6px; }
-.lightbox.zoom .stage { overflow: auto; }
-.lightbox.zoom .stage img { width: auto; height: auto; max-width: none; max-height: none; padding: 0; object-fit: initial; cursor: zoom-out; }
-.lightbox.zoom .nav { position: fixed; }
+#lightbox .pchoices .pchoice:hover, #lightbox .pchoices .pchoice:focus-visible { background: var(--accent-soft); color: var(--text); box-shadow: none; outline: none; }
+#lightbox .pchoice .mono { flex: none; font-family: var(--font-mono); }
+#lightbox .pchoice .ptype { flex: none; color: var(--muted); font-size: 12px; }
+#lightbox .pchoice .ptext { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#lightbox .pnone { color: var(--muted); font-size: 12px; padding: 6px 8px; }
+#lightbox .stage { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+#lightbox .stage img { display: block; width: 100%; height: 100%; object-fit: contain; padding: 0 56px 16px; cursor: zoom-in; }
+#lightbox .nav { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 64px; padding: 0; font-size: 26px; border: none; border-radius: 8px; z-index: 1; }
+#lightbox .nav.prev { left: 6px; }
+#lightbox .nav.next { right: 6px; }
+#lightbox.zoom .stage { overflow: auto; }
+#lightbox.zoom .stage img { width: auto; height: auto; max-width: none; max-height: none; padding: 0; object-fit: initial; cursor: zoom-out; }
+#lightbox.zoom .nav { position: fixed; }
 /* photo picker, uploads and the photos view (ADR-0007) */
 .picker { display: grid; gap: 8px; border-radius: var(--control-radius); }
 .picker.dropping, .qcard.dropping, .psection.dropping { outline: 2px dashed var(--accent); outline-offset: 3px; }
