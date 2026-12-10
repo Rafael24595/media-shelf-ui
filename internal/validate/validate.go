@@ -204,36 +204,8 @@ func CheckRow(s *schema.Schema, media string, r map[string]string, file string, 
 		add(Error, "reviewed", fmt.Sprintf("reviewed: '%s' must be 'true' or 'false'", rv))
 	}
 
-	// condition
-	if c := r["condition"]; c != "" {
-		if !contains([]string{"1", "2", "3", "4", "5"}, c) {
-			add(Error, "condition", fmt.Sprintf("condition: '%s' must be an integer 1-5", c))
-		} else if len(formats) > 0 {
-			allDigital := true
-			for _, f := range formats {
-				if !contains(s.Vocabularies.DigitalFormats, f) {
-					allDigital = false
-				}
-			}
-			if allDigital {
-				add(Warning, "condition", "condition: set on a digital-only item")
-			}
-		}
-	}
-
-	// missing_items
-	missing := splitList(r["missing_items"])
-	for _, m := range missing {
-		applies, ok := s.Vocabularies.MissingItems[m]
-		if !ok {
-			add(Error, "missing_items", fmt.Sprintf("missing_items: '%s' not in vocabulary %s", m, pyList(keys(s.Vocabularies.MissingItems))))
-		} else if !contains(applies, media) {
-			add(Warning, "missing_items", fmt.Sprintf("missing_items: '%s' does not usually apply to %s", m, media))
-		}
-	}
-	if contains(missing, "other") && r["notes"] == "" {
-		add(Error, "missing_items", "missing_items: 'other' requires an explanation in notes")
-	}
+	// condition and missing_items, with or without copies (media-shelf ADR-0022)
+	checkCopies(s, media, r, formats, add)
 
 	// rating
 	if rt := r["rating"]; rt != "" {

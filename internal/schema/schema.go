@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"sort"
+	"strings"
 )
 
 // Column describes one CSV column.
@@ -106,6 +107,12 @@ func Load(path string) (*Schema, error) {
 	}
 	for k, mt := range s.MediaTypes {
 		mt.Key = k
+		// a copy's formats are joined by "+" and come before ":" (media-shelf ADR-0022)
+		for _, f := range mt.Formats {
+			if strings.ContainsAny(f, ":+|") {
+				return nil, fmt.Errorf("%s: format '%s' of %s contains ':', '+' or '|'", path, f, k)
+			}
+		}
 	}
 	s.Raw = raw
 	return &s, nil

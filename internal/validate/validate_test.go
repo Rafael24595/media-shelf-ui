@@ -3,6 +3,7 @@ package validate
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/Rafael24595/go-assert/assert"
@@ -135,4 +136,58 @@ func writeManifest(t *testing.T, dir, version string) {
 	t.Helper()
 	body := []byte(`{"schema_version":"` + version + `"}`)
 	require.Nil(t, os.WriteFile(filepath.Join(dir, "shelf.json"), body, 0o644))
+}
+
+func TestCopies(t *testing.T) {
+	s := loadSchema(t)
+	issues := func(formats, condition, missing string) []string {
+		row := map[string]string{"id": "MOV-0001", "original_title": "X", "edition_title": "X", "formats": formats,
+			"consumed": "false", "reviewed": "false", "condition": condition, "missing_items": missing}
+		var out []string
+		for _, i := range CheckRow(s, "movie", row, "movies.csv", 2) {
+			out = append(out, i.Severity+" "+i.Message)
+		}
+		return out
+	}
+	clean := []struct{ name, formats, condition, missing string }{
+		{"unprefixed values apply to the edition", "DVD|Blu-ray", "3", "slipcover"},
+		{"one value per copy", "DVD|Blu-ray|4K UHD", "DVD:3|Blu-ray+4K UHD:5", "Blu-ray+4K UHD:slipcover|DVD:inserts"},
+		{"a format named by no prefix is a copy of its own", "DVD|Blu-ray|Digital", "DVD:3|Blu-ray:5", ""},
+		{"a copy may have only missing items", "DVD|Blu-ray", "DVD:4", "Blu-ray:slipcover"},
+	}
+	for _, c := range clean {
+		assert.Empty(t, issues(c.formats, c.condition, c.missing), c.name)
+	}
+	broken := []struct{ name, formats, condition, missing, want string }{
+		{"prefixed and unprefixed mixed", "DVD|Blu-ray", "DVD:3", "slipcover",
+			"error condition and missing_items: either every value names its copy (DVD:3) or none does"},
+		{"a format not in the row", "DVD|Blu-ray", "DVD:3|VHS:2", "",
+			"error condition: copy 'VHS' names 'VHS', which is not a format of the row"},
+		{"a format in two copies", "DVD|Blu-ray|4K UHD", "Blu-ray+4K UHD:5", "Blu-ray:slipcover",
+			"error missing_items: 'Blu-ray' is in copies 'Blu-ray+4K UHD' and 'Blu-ray'"},
+		{"a format twice in a copy", "DVD|Blu-ray", "DVD+DVD:3", "",
+			"error condition: copy 'DVD+DVD' names 'DVD' twice"},
+		{"an empty prefix", "DVD|Blu-ray", ":3", "",
+			"error condition: copy '' has an empty format or spaces around '+'"},
+		{"two conditions for a copy", "DVD|Blu-ray", "DVD:3|DVD:4", "",
+			"error condition: copy 'DVD' has more than one condition"},
+		{"a condition off the scale", "DVD|Blu-ray", "DVD:7", "",
+			"error condition of 'DVD': '7' must be an integer 1-5"},
+		{"a condition on a digital copy", "DVD|Digital", "DVD:4|Digital:5", "",
+			"warning condition: set on 'Digital', a digital-only copy"},
+		{"a missing item off the vocabulary", "DVD|Blu-ray", "", "Blu-ray:poster",
+			"error missing_items: 'poster' not in vocabulary"},
+		{"other without notes", "DVD|Blu-ray", "", "DVD:other",
+			"error missing_items: 'other' requires an explanation in notes"},
+		{"two unprefixed conditions", "DVD", "3|4", "",
+			"error condition: '3|4' must be an integer 1-5"},
+	}
+	for _, c := range broken {
+		got := issues(c.formats, c.condition, c.missing)
+		found := false
+		for _, g := range got {
+			found = found || strings.HasPrefix(g, c.want)
+		}
+		assert.True(t, found, "%s: want %q in %v", c.name, c.want, got)
+	}
 }
