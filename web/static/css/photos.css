@@ -101,9 +101,11 @@
 .psection summary::-webkit-details-marker { display: none; }
 
 /* images of an item (components/images.js) */
-.iimages { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; }
-.iimages.dropping { border-color: var(--accent); background: var(--bg); }
-.iimages-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+/* a section of the form like the others (ADR-0032): its heading has the same rule below */
+.iimages { margin-bottom: 22px; }
+.iimages.dropping { outline: 2px dashed var(--accent); outline-offset: 4px; background: var(--bg); }
+.iimages-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+.iimages-head h3 { margin: 0; }
 .iimages-head .spacer { flex: 1; }
 .iimages-list { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; align-items: flex-start; }
 .iimage, .icand { margin: 0; display: flex; flex-direction: column; gap: 4px; }

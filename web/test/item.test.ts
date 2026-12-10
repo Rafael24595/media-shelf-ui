@@ -1,7 +1,8 @@
 import { strict as assert } from 'node:assert';
 import { beforeEach, describe, it } from 'node:test';
 
-import { changedItemFields, hasChanges, itemDraft, showsRequired } from '../src/core/item.js';
+import { changedItemFields, formSections, hasChanges, itemDraft, showsRequired } from '../src/core/item.js';
+import { columns } from '../src/core/model.js';
 import { resetState } from './fixture.js';
 
 beforeEach(() => resetState());
@@ -54,5 +55,24 @@ describe('showsRequired', () => {
     assert.ok(!showsRequired({ name: 'x', required: true, type: 'boolean' }));
     assert.ok(!showsRequired({ name: 'x', required: true, type: 'id' }));
     assert.ok(!showsRequired({ name: 'x', type: 'string' }));
+  });
+});
+
+describe('formSections', () => {
+  const section = (media: string, title: string) => formSections(media).find((s) => s.title === title)?.columns.map((c) => c.name) ?? [];
+  it('puts every column in one section, keeping the schema order inside each', () => {
+    const sections = formSections('movie');
+    assert.deepEqual(sections.map((s) => s.title), ['Edition', 'Content', 'Personal', 'Copy']);
+    const all = sections.flatMap((s) => s.columns.map((c) => c.name));
+    assert.equal(new Set(all).size, all.length);
+    assert.deepEqual([...all].sort(), columns('movie').map((c) => c.name).sort());
+  });
+  it('leaves the columns it does not name, extra ones included, in Content', () => {
+    const content = section('movie', 'Content');
+    assert.deepEqual(content, ['genre', 'creator', 'countries', 'actors']);
+  });
+  it('puts the platform and the ISBN with the edition', () => {
+    assert.ok(section('video_game', 'Edition').includes('platform'));
+    assert.ok(section('book', 'Edition').includes('isbn'));
   });
 });

@@ -1,5 +1,5 @@
-// The item form without the DOM: the starting draft, which fields to send, and whether there
-// are unsaved changes. views/item.ts draws it.
+// The item form without the DOM: the starting draft, which fields to send, whether there are
+// unsaved changes and the sections the fields go in. views/item.ts draws it.
 
 import type { Column, Fields, Item } from './api-types.js';
 import { columns } from './model.js';
@@ -29,3 +29,27 @@ export const hasChanges = (media: string, draft: Fields, initial: Fields): boole
 // showsRequired tells whether a column is marked as required: booleans always have a value
 // and the id is assigned by the server.
 export const showsRequired = (col: Column): boolean => Boolean(col.required) && col.type !== 'boolean' && col.type !== 'id';
+
+// FormSection is a heading of the item form and the columns shown under it.
+export interface FormSection { title: string; columns: Column[] }
+
+// The item form goes in sections (ADR-0032): the edition in hand, what the work is, what is
+// personal and the state of the copy. Content takes every column not named here, so a new
+// column of the schema shows up in the form without changing this list.
+const EDITION = ['id', 'original_title', 'edition_title', 'formats', 'platform', 'isbn', 'publisher'];
+const PERSONAL = ['consumed', 'rating', 'tags', 'notes', 'reviewed'];
+const COPY = ['condition', 'missing_items'];
+
+// formSections are the sections of a media type's form, in the order shown, without the
+// empty ones; the columns keep the schema's order inside each.
+export function formSections(media: string): FormSection[] {
+  const cols = columns(media);
+  const named = new Set([...EDITION, ...PERSONAL, ...COPY]);
+  const sections: FormSection[] = [
+    { title: 'Edition', columns: cols.filter((c) => EDITION.includes(c.name)) },
+    { title: 'Content', columns: cols.filter((c) => !named.has(c.name)) },
+    { title: 'Personal', columns: cols.filter((c) => PERSONAL.includes(c.name)) },
+    { title: 'Copy', columns: cols.filter((c) => COPY.includes(c.name)) },
+  ];
+  return sections.filter((s) => s.columns.length > 0);
+}

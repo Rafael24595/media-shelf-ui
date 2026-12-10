@@ -9,9 +9,9 @@ import { loadReport } from '../components/status.js';
 import { api, loadMedia } from '../core/api.js';
 import type { Fields, Item, ItemResponse } from '../core/api-types.js';
 import { $, el, toast } from '../core/dom.js';
-import { changedItemFields, hasChanges, itemDraft, showsRequired } from '../core/item.js';
+import { changedItemFields, formSections, hasChanges, itemDraft, showsRequired } from '../core/item.js';
 import { label, MEDIA_LABELS } from '../core/labels.js';
-import { columns, loaded, openEntriesFor } from '../core/model.js';
+import { loaded, openEntriesFor } from '../core/model.js';
 import { state } from '../core/state.js';
 import { render } from '../core/template.js';
 import { currentURL, slugOf } from '../core/urls.js';
@@ -49,14 +49,17 @@ export function openItem(media: string, id: string | null, opts: ItemOptions = {
   const form = render('views/item').mount($('#drawer .body'));
   const general = form.slot('general');
   const errBoxes: Record<string, HTMLElement> = {};
-  for (const col of columns(media)) {
-    form.add('form', 'field', (f) => {
-      errBoxes[col.name] = f.slot('error');
-      f.text('label', label(media, col.name))
-        .replace('control', fieldControl(media, col, draft[col.name], (val) => { draft[col.name] = val; }))
-        .show('required', showsRequired(col))
-        .show('help', col.name === 'reviewed');
-    });
+  for (const section of formSections(media)) {
+    form.add('form', 'section', (s) => s.text('title', section.title));
+    for (const col of section.columns) {
+      form.add('form', 'field', (f) => {
+        errBoxes[col.name] = f.slot('error');
+        f.text('label', label(media, col.name))
+          .replace('control', fieldControl(media, col, draft[col.name], (val) => { draft[col.name] = val; }))
+          .show('required', showsRequired(col))
+          .show('help', col.name === 'reviewed');
+      });
+    }
   }
   const entries = original ? openEntriesFor(original.id) : [];
   form.text('queue-title', `Pending in the review queue (${entries.length}):`);
