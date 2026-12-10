@@ -100,3 +100,16 @@ export function openEntriesFor(id: string): Item[] {
 export const canNotify = (): boolean => !!state.requests?.configured && state.requests.notifiers.length > 0;
 
 export const proposedCount = (): number => (state.requests?.list || []).filter((r) => r.status === 'proposed' && !r.problem).length;
+
+// readVocab is the value of a vocabulary that was typed, by its value or the way it is shown
+// and whatever its case ("ps3" is PS3, "cover art" is cover_art); null when it is none of them
+// (ADR-0031).
+export function readVocab(values: string[], typed: string, show: (value: string) => string = (v) => v): string | null {
+  const t = typed.trim().toLowerCase();
+  return values.find((v) => v.toLowerCase() === t || show(v).toLowerCase() === t) ?? null;
+}
+
+// inVocabOrder keeps the chosen values in the order of their vocabulary, as a list column
+// is written, and drops those not in it.
+export const inVocabOrder = (values: string[], chosen: string[]): string[] => values.filter((v) => chosen.includes(v));
+

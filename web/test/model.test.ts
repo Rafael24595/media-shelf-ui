@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { beforeEach, describe, it } from 'node:test';
 
-import { canNotify, columns, dataSignature, findItem, formatField, mediaKeys, openEntriesFor, proposedCount, vocab } from '../src/core/model.js';
+import { canNotify, columns, dataSignature, findItem, formatField, inVocabOrder, mediaKeys, openEntriesFor, proposedCount, readVocab, vocab } from '../src/core/model.js';
 import { state } from '../src/core/state.js';
 import type { Column } from '../src/core/api-types.js';
 import { items, photo, photos, request, requests, resetState, testSchema } from './fixture.js';
@@ -124,5 +124,24 @@ describe('dataSignature', () => {
     const base = dataSignature();
     state.requests!.list[0]!.heartbeat_at = '2026-12-02T21:01:00Z';
     assert.equal(dataSignature(), base);
+  });
+});
+
+describe('values typed from a vocabulary', () => {
+  const platforms = ['PS2', 'PS3', 'Xbox 360', 'Switch'];
+  it('readVocab takes a value whatever its case and refuses the rest', () => {
+    assert.equal(readVocab(platforms, 'ps3'), 'PS3');
+    assert.equal(readVocab(platforms, '  xbox 360 '), 'Xbox 360');
+    assert.equal(readVocab(platforms, 'PS9'), null);
+    assert.equal(readVocab(platforms, ''), null);
+  });
+  it('readVocab takes a value by the way it is shown too', () => {
+    const show = (v: string) => v.replace('_', ' ');
+    assert.equal(readVocab(['cover_art', 'box'], 'Cover Art', show), 'cover_art');
+    assert.equal(readVocab(['cover_art', 'box'], 'cover_art', show), 'cover_art');
+  });
+  it('inVocabOrder writes them in the order of the vocabulary', () => {
+    assert.deepEqual(inVocabOrder(platforms, ['Switch', 'PS2']), ['PS2', 'Switch']);
+    assert.deepEqual(inVocabOrder(platforms, ['Gone', 'PS3']), ['PS3']);
   });
 });

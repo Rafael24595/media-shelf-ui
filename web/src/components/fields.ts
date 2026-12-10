@@ -5,9 +5,9 @@
 import type { Column } from '../core/api-types.js';
 import { checkedOf, el, fold, list, sameSet, valueOf } from '../core/dom.js';
 import { countryName, countryOptions, parseCountry } from '../core/countries.js';
-import { valueLabel } from '../core/labels.js';
+import { label, valueLabel } from '../core/labels.js';
 import type { ListFilter } from '../core/listview.js';
-import { schema, vocab } from '../core/model.js';
+import { inVocabOrder, readVocab, schema, vocab } from '../core/model.js';
 import { state } from '../core/state.js';
 
 // multiSelect renders a dropdown button with a checkbox list (searchable when long). The list
@@ -154,6 +154,9 @@ export function chipEditor(values: string[], opts: ChipOptions, onChange: (value
   return wrap;
 }
 
+// CHOSEN_BY_TYPING are the list columns with a vocabulary edited by typing, not ticking.
+const CHOSEN_BY_TYPING = new Set(['platform', 'formats', 'missing_items']);
+
 // fieldControl is the control that edits a column's value; set receives the new value.
 export function fieldControl(media: string, col: Column, value: string | undefined, set: (value: string) => void): HTMLElement {
   const v = vocab(col, media);
@@ -173,6 +176,16 @@ export function fieldControl(media: string, col: Column, value: string | undefin
   if (col.type === 'enum' && v) {
     return el('select', { onchange: (e: Event) => set(valueOf(e)) }, col.required ? null : el('option', { value: '' }, '—'),
       v.map((k) => el('option', { value: k, selected: value === k }, k)));
+  }
+  // the platform, the formats and the missing items are typed and chosen from their
+  // vocabulary (ADR-0031): the platforms are too many to tick, the others follow for
+  // consistency
+  if (col.type === 'list' && v && CHOSEN_BY_TYPING.has(col.name)) {
+    const show = (k: string) => valueLabel(col.name, k);
+    return chipEditor(list(value), {
+      suggestions: v.map(show), show, read: (typed) => readVocab(v, typed, show),
+      invalid: `${label(media, col.name)}: not in the list; type part of a name and choose it`,
+    }, (arr) => set(inVocabOrder(v, arr).join('|')));
   }
   if (col.type === 'list' && v) {
     const cur = new Set(list(value));
