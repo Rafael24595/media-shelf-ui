@@ -19,9 +19,18 @@
 .form textarea { width: 100%; min-height: 64px; resize: vertical; }
 .form input[type=text] { width: 100%; }
 /* the form's sections (ADR-0032): a heading across both columns, with room above it */
-.form > .form-section { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; margin-top: 22px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+.form > .form-section, .form > .copies { grid-column: 1 / -1; }
+.form-section { display: flex; align-items: center; gap: 8px; margin-top: 22px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
 .form > .form-section:first-child { margin-top: 0; }
 .form-section h3 { margin: 0; }
+.form-section .spacer { flex: 1; }
+/* the copies (media-shelf ADR-0022): one card per copy, its fields lined up with the form's */
+.copies { display: flex; flex-direction: column; gap: 10px; }
+.copies .copy { border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px 10px; }
+.copies .copy-title { font-weight: 600; margin-bottom: 8px; }
+.copies .copy .form { grid-template-columns: 139px 1fr; }
+.copies .copy select { width: 100%; }
+.copies .checks { gap: 4px 14px; }
 .checks { display: flex; flex-wrap: wrap; gap: 4px 14px; padding-top: 5px; }
 .checks label { display: inline-flex; gap: 5px; align-items: center; white-space: nowrap; }
 .chipedit { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; border: 1px solid var(--line); border-radius: var(--control-radius); padding: 3px 5px; min-height: 32px; background: var(--panel); }

@@ -3,6 +3,7 @@
 
 import { closeDrawer, openDrawer } from '../components/drawer.js';
 import { handleWriteError } from '../components/errors.js';
+import { copiesEditor } from '../components/copies.js';
 import { itemImages } from '../components/images.js';
 import { fieldControl } from '../components/fields.js';
 import { loadReport } from '../components/status.js';
@@ -11,7 +12,7 @@ import type { Fields, Item, ItemResponse } from '../core/api-types.js';
 import { $, el, toast } from '../core/dom.js';
 import { changedItemFields, formSections, hasChanges, itemDraft, showsRequired } from '../core/item.js';
 import { label, MEDIA_LABELS } from '../core/labels.js';
-import { loaded, openEntriesFor } from '../core/model.js';
+import { columns, loaded, openEntriesFor } from '../core/model.js';
 import { state } from '../core/state.js';
 import { render } from '../core/template.js';
 import { currentURL, slugOf } from '../core/urls.js';
@@ -49,13 +50,24 @@ export function openItem(media: string, id: string | null, opts: ItemOptions = {
   const form = render('views/item').mount($('#drawer .body'));
   const general = form.slot('general');
   const errBoxes: Record<string, HTMLElement> = {};
+  const copies = copiesEditor(media, draft, columns(media));
   for (const section of formSections(media)) {
+    // the Copy section is the copies editor, with its own heading (media-shelf ADR-0022)
+    if (section.title === 'Copy') {
+      form.add('form', 'block', (b) => b.replace('body', copies.root));
+      errBoxes.condition = copies.errors;
+      errBoxes.missing_items = copies.errors;
+      continue;
+    }
     form.add('form', 'section', (s) => s.text('title', section.title));
     for (const col of section.columns) {
       form.add('form', 'field', (f) => {
         errBoxes[col.name] = f.slot('error');
         f.text('label', label(media, col.name))
-          .replace('control', fieldControl(media, col, draft[col.name], (val) => { draft[col.name] = val; }))
+          .replace('control', fieldControl(media, col, draft[col.name], (val) => {
+            draft[col.name] = val;
+            if (col.name === 'formats') copies.refresh();
+          }))
           .show('required', showsRequired(col))
           .show('help', col.name === 'reviewed');
       });

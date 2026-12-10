@@ -3,6 +3,7 @@
 // views/collection.ts draws it.
 
 import type { Item } from './api-types.js';
+import { withoutCopy } from './copies.js';
 import { fold, list } from './dom.js';
 import { countriesText } from './countries.js';
 import { CONSUMED_LABEL, label, valueLabel } from './labels.js';
@@ -160,7 +161,8 @@ export function matches(item: Item, vs: ListView, searched: string[], inQueue: (
   if (vs.queued && !inQueue(item.id)) return false;
   for (const [field, f] of Object.entries(vs.lists)) {
     if (!f.values.size) continue;
-    const have = new Set(list(item[field]));
+    // a missing item counts whatever its copy (media-shelf ADR-0022)
+    const have = new Set(list(item[field]).map(field === 'missing_items' ? withoutCopy : (v: string) => v));
     const hits = [...f.values].filter((v) => have.has(v)).length;
     if (f.all ? hits !== f.values.size : hits === 0) return false;
   }

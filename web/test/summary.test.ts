@@ -80,6 +80,11 @@ describe('crossCount', () => {
     });
     assert.deepEqual(crossCount('genre').find((v) => v.value === 'Comedy')!.perMedia.map((p) => p.media), ['book', 'movie', 'video_game']);
   });
+  it('counts a missing item once per item, whatever its copies (media-shelf ADR-0022)', () => {
+    resetState({ data: { ...data(), movie: items({ formats: 'DVD|Blu-ray', missing_items: 'DVD:box|Blu-ray:box|Blu-ray:slipcover' }) } });
+    const counts = Object.fromEntries(crossCount('missing_items').map((v) => [v.value, v.total]));
+    assert.deepEqual(counts, { box: 2, manual: 1, slipcover: 1 });
+  });
   it('only looks at media types that have the field', () => {
     // platform is an extra column of video games only; a stray value elsewhere is ignored
     resetState({ data: { ...data(), movie: items({ platform: 'Switch' }) } });

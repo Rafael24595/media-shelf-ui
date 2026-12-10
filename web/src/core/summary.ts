@@ -2,7 +2,8 @@
 // reason, values of a list field counted across media types, and photo counts. Pure
 // calculations over the loaded data; views/home.ts turns them into links and text.
 
-import { countBy } from './dom.js';
+import { withoutCopy } from './copies.js';
+import { countBy, list } from './dom.js';
 import { columns, formatField, mediaKeys, proposedCount } from './model.js';
 import { state } from './state.js';
 
@@ -92,7 +93,10 @@ export function crossCount(field: string): CrossCount[] {
   const byValue = new Map<string, { media: string; count: number }[]>();
   for (const m of mediaKeys()) {
     if (!columns(m).some((c) => c.name === field)) continue;
-    for (const [value, count] of countBy(state.data[m]?.items ?? [], field)) {
+    // a missing item counts once per item, whatever its copies (media-shelf ADR-0022)
+    const items = (state.data[m]?.items ?? []).map((it) =>
+      field === 'missing_items' ? { ...it, [field]: [...new Set(list(it[field]).map(withoutCopy))].join('|') } : it);
+    for (const [value, count] of countBy(items, field)) {
       let perMedia = byValue.get(value);
       if (!perMedia) byValue.set(value, (perMedia = []));
       perMedia.push({ media: m, count });

@@ -167,6 +167,12 @@ describe('matches', () => {
     const vs = view('movie', 'incomplete=1');
     assert.ok(!matches({ ...item, missing_items: '' }, vs, searchedFields('movie', vs), never));
   });
+  it('finds a missing item whatever its copy (media-shelf ADR-0022)', () => {
+    const vs = view('movie', 'missing_items=slipcover');
+    const split = { ...item, formats: 'DVD|Blu-ray', missing_items: 'Blu-ray:slipcover|DVD:box' };
+    assert.ok(matches(split, vs, searchedFields('movie', vs), never));
+    assert.ok(!matches({ ...split, missing_items: 'DVD:box' }, vs, searchedFields('movie', vs), never));
+  });
   it('asks whether the item is in the review queue', () => {
     assert.ok(!check('queued=1'));
     assert.ok(check('queued=1', (id) => id === 'MOV-0001'));
