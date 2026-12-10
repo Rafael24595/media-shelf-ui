@@ -2,7 +2,7 @@
 // items of the edition, or of each of its copies once split. The rules are in core/copies.ts.
 
 import type { Column, Fields } from '../core/api-types.js';
-import { type Copy, joinCopies, moveFormat, normalize, readCopies, splitCopy, writeCopies } from '../core/copies.js';
+import { type Copy, joinCopies, joinWarning, moveFormat, moveWarning, normalize, readCopies, removalWarning, splitCopy, writeCopies } from '../core/copies.js';
 import { checkedOf, el, list, toast } from '../core/dom.js';
 import { fieldControl } from './fields.js';
 
@@ -10,6 +10,7 @@ export interface CopiesEditor {
   root: HTMLElement;
   errors: HTMLElement; // where the errors of condition and missing_items go
   refresh: () => void; // draws it again after the formats change
+  removalWarning: (next: string[]) => string | null; // what keeping only these formats would lose
 }
 
 // copiesEditor edits draft.condition and draft.missing_items; columns are the media type's.
@@ -48,6 +49,8 @@ export function copiesEditor(media: string, draft: Fields, columns: Column[]): C
     }
     root.replaceChildren(
       heading(`Copies (${copies.length})`, button('Join into one copy', () => {
+        const warning = joinWarning(copies);
+        if (warning && !confirm(warning)) return;
         change([joinCopies(fs, copies)]);
         toast('Joined: the worst condition and every missing item were kept');
       })),
@@ -55,7 +58,12 @@ export function copiesEditor(media: string, draft: Fields, columns: Column[]): C
         el('div', { class: 'copy-title' }, `Copy ${i + 1}`, el('span', { class: 'sub' }, ` · ${c.formats.join(' + ')}`)),
         el('div', { class: 'form' },
           ...row('Formats', el('div', { class: 'checks' }, fs.map((f) => el('label', {},
-            el('input', { type: 'checkbox', checked: c.formats.includes(f), onchange: (e: Event) => change(moveFormat(fs, copies, f, checkedOf(e) ? i : null)) }),
+            el('input', { type: 'checkbox', checked: c.formats.includes(f), onchange: (e: Event) => {
+              const to = checkedOf(e) ? i : null;
+              const warning = moveWarning(copies, f, to);
+              if (warning && !confirm(warning)) { (e.target as HTMLInputElement).checked = !checkedOf(e); return; }
+              change(moveFormat(fs, copies, f, to));
+            } }),
             f)))),
           ...fields(c)))),
       errors);
@@ -71,5 +79,5 @@ export function copiesEditor(media: string, draft: Fields, columns: Column[]): C
   }
 
   draw();
-  return { root, errors, refresh };
+  return { root, errors, refresh, removalWarning: (next) => removalWarning(copies, next) };
 }

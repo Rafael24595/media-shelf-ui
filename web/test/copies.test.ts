@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { describe, it } from 'node:test';
 
-import { joinCopies, moveFormat, normalize, readCopies, splitCopy, withoutCopy, writeCopies } from '../src/core/copies.js';
+import { joinCopies, joinWarning, moveFormat, moveWarning, removalWarning, normalize, readCopies, splitCopy, withoutCopy, writeCopies } from '../src/core/copies.js';
 
 const F = ['DVD', 'Blu-ray', '4K UHD'];
 const keys = (cs: { formats: string[] }[]) => cs.map((c) => c.formats.join('+'));
@@ -68,5 +68,43 @@ describe('split, join and move', () => {
     const joined = moveFormat(F, cs, '4K UHD', 1);
     assert.deepEqual(keys(joined), ['DVD', 'Blu-ray+4K UHD']);
     assert.deepEqual(keys(moveFormat(F, joined, '4K UHD', null)), ['DVD', 'Blu-ray', '4K UHD']);
+  });
+});
+
+describe('joinWarning', () => {
+  it('says nothing when joining loses nothing', () => {
+    assert.equal(joinWarning([{ formats: ['DVD'], condition: '4', missing: [] }, { formats: ['Blu-ray'], condition: '4', missing: [] }]), null);
+    assert.equal(joinWarning([{ formats: ['DVD'], condition: '', missing: [] }, { formats: ['Blu-ray'], condition: '', missing: [] }]), null);
+  });
+  it('lists what each copy has when conditions differ or something is missing', () => {
+    const w = joinWarning([{ formats: ['DVD'], condition: '3', missing: [] }, { formats: ['Blu-ray', '4K UHD'], condition: '5', missing: ['slipcover'] }]);
+    assert.ok(w?.includes('- DVD: condition 3'));
+    assert.ok(w?.includes('- Blu-ray + 4K UHD: condition 5, missing slipcover'));
+    assert.ok(joinWarning([{ formats: ['DVD'], condition: '4', missing: ['box'] }, { formats: ['Blu-ray'], condition: '4', missing: [] }]));
+  });
+});
+
+describe('moveWarning', () => {
+  const cs = [{ formats: ['DVD'], condition: '3', missing: [] }, { formats: ['Blu-ray'], condition: '5', missing: [] }, { formats: ['4K UHD'], condition: '', missing: [] }];
+  it('warns when the move empties a copy that records something', () => {
+    assert.ok(moveWarning(cs, 'DVD', 1)?.includes('- DVD: condition 3'));
+  });
+  it('says nothing when the copy keeps formats, records nothing, or the format leaves to a copy of its own', () => {
+    assert.equal(moveWarning([{ formats: ['Blu-ray', '4K UHD'], condition: '5', missing: [] }, cs[0]!], '4K UHD', 1), null);
+    assert.equal(moveWarning(cs, '4K UHD', 1), null);
+    assert.equal(moveWarning(cs, 'DVD', null), null);
+  });
+});
+
+describe('removalWarning', () => {
+  const cs = [{ formats: ['DVD'], condition: '3', missing: [] }, { formats: ['Blu-ray', '4K UHD'], condition: '5', missing: ['slipcover'] }];
+  it('warns when every format of a copy that records something is removed', () => {
+    const w = removalWarning(cs, ['Blu-ray', '4K UHD']);
+    assert.ok(w?.startsWith('Remove DVD?'));
+    assert.ok(w?.includes('- DVD: condition 3'));
+  });
+  it('says nothing when the copy keeps a format, or there is only one copy', () => {
+    assert.equal(removalWarning(cs, ['DVD', 'Blu-ray']), null);
+    assert.equal(removalWarning([{ formats: F, condition: '4', missing: ['box'] }], ['DVD']), null);
   });
 });

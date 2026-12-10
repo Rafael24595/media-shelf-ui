@@ -88,3 +88,42 @@ export function moveFormat(formats: string[], copies: Copy[], format: string, to
   if (to === null) out.push({ formats: [format], condition: '', missing: [] });
   return normalize(formats, out);
 }
+
+// recorded tells whether a copy has a condition or missing items.
+const recorded = (c: Copy): boolean => Boolean(c.condition) || c.missing.length > 0;
+
+// describe is a copy and what it records, for the warnings.
+const describe = (c: Copy): string =>
+  `- ${c.formats.join(' + ')}: ` +
+  [c.condition ? `condition ${c.condition}` : 'no condition', ...(c.missing.length ? [`missing ${c.missing.join(', ')}`] : [])].join(', ');
+
+// joinWarning is what joining the copies would lose, to confirm first, or null when nothing
+// would: every copy with the same condition and nothing missing.
+export function joinWarning(copies: Copy[]): string | null {
+  const conds = new Set(copies.map((c) => c.condition));
+  if (conds.size <= 1 && copies.every((c) => !c.missing.length)) return null;
+  return [`Join the copies into one? Each copy's own condition and missing items are lost:`,
+    ...copies.map(describe),
+    'The edition keeps the worst condition and every missing item.'].join('\n');
+}
+
+// moveWarning is what moving a format into the copy at index to would lose, or null: moving
+// the last format of a copy that records something makes that copy, and its data, go.
+export function moveWarning(copies: Copy[], format: string, to: number | null): string | null {
+  const from = copies.findIndex((c) => c.formats.includes(format));
+  const source = copies[from];
+  if (to === null || to === from || !source || source.formats.length > 1 || !recorded(source)) return null;
+  return [`Move ${format} to copy ${to + 1}? Copy ${from + 1} is left without formats and is lost:`, describe(source)].join('\n');
+}
+
+// removalWarning is what keeping only the formats next would lose, or null: the copies whose
+// formats are all removed, when they record something. With one copy nothing is lost: it keeps
+// its condition and missing items for the formats left.
+export function removalWarning(copies: Copy[], next: string[]): string | null {
+  if (copies.length < 2) return null;
+  const gone = copies.filter((c) => recorded(c) && c.formats.every((f) => !next.includes(f)));
+  if (!gone.length) return null;
+  const removed = [...new Set(gone.flatMap((c) => c.formats))];
+  return [`Remove ${removed.join(', ')}? ${gone.length === 1 ? 'Its copy is lost' : 'Their copies are lost'}, with what ${gone.length === 1 ? 'it records' : 'they record'}:`,
+    ...gone.map(describe)].join('\n');
+}
