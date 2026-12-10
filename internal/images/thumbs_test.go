@@ -135,19 +135,24 @@ func TestCoversWithoutThumbnail(t *testing.T) {
 	require.Nil(t, os.MkdirAll(dir, 0o755))
 	webp := append([]byte("RIFF\x24\x00\x00\x00WEBPVP8 "), make([]byte, 40)...)
 	require.Nil(t, os.WriteFile(filepath.Join(dir, "cover.webp"), webp, 0o644))
-	_, _, err := g.Thumb("MOV-0002")
-	assert.ErrorIs(t, ErrNoThumb, err, "WebP cannot be reduced without another library")
+	path, version, err := g.Thumb("MOV-0002")
+	require.Nil(t, err)
+	assert.Equal(t, filepath.Join(dir, "cover.webp"), path, "WebP cannot be reduced: the cover itself is the preview (ADR-0030)")
 	thumbs, _ := g.Thumbs()
-	_, listed := thumbs["MOV-0002"]
-	assert.False(t, listed, "so the page does not offer a preview")
+	assert.Equal(t, version, thumbs["MOV-0002"], "so the page offers its preview")
+	list, _ := g.List("MOV-0002")
+	assert.False(t, list[0].Thumbnail, "and says it has no thumbnail")
 
-	// a cover that sniffs as PNG but cannot be decoded: no thumbnail, nothing left behind
+	// a cover that sniffs as PNG but cannot be decoded: served as it is, nothing left behind
 	dir = filepath.Join(root, "MOV-0003")
 	require.Nil(t, os.MkdirAll(dir, 0o755))
 	require.Nil(t, os.WriteFile(filepath.Join(dir, "cover.png"), append([]byte("\x89PNG\r\n\x1a\n"), make([]byte, 600)...), 0o644))
-	_, _, err = g.Thumb("MOV-0003")
-	assert.ErrorIs(t, ErrNoThumb, err)
+	path, _, err = g.Thumb("MOV-0003")
+	require.Nil(t, err)
+	assert.Equal(t, filepath.Join(dir, "cover.png"), path)
 	assert.DeepEqual(t, []string{}, thumbFiles(t, root))
+	_, _, err = g.Thumb("MOV-0004")
+	assert.NotNil(t, err, "no folder, no cover")
 	_, _, err = g.Thumb("../x")
 	assert.NotNil(t, err)
 }

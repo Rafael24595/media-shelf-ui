@@ -165,6 +165,7 @@ export interface Photo {
   folder: string; // relative to photos_dir, with "/"; "" for the folder itself
   size: number;
   modified: string;
+  thumbnail?: boolean; // a thumbnail can be made of it; not of WebP, shown as it is (ADR-0030)
 }
 
 export interface PhotoList {
@@ -190,6 +191,7 @@ export interface Image {
   cover: boolean;
   size: number;
   modified: string;
+  thumbnail: boolean; // a thumbnail can be made of it; not of WebP, shown as it is (ADR-0030)
 }
 
 export interface ImageList {

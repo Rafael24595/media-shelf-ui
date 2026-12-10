@@ -6,7 +6,7 @@ import { chipEditor } from './fields.js';
 import { loadPhotos } from '../core/api.js';
 import type { ErrorResponse, Photo, UploadResponse } from '../core/api-types.js';
 import { el, toast } from '../core/dom.js';
-import { plural } from '../core/labels.js';
+import { noThumbnail, plural } from '../core/labels.js';
 import { PHOTO_FOLDERS, photoExists, photoShown, photosIn, photoThumbURL, skipReason, wrapIndex, zoomPoint } from '../core/photos.js';
 import type { Shown } from '../core/photos.js';
 import { state } from '../core/state.js';
@@ -171,6 +171,7 @@ export async function uploadPhotos(chosen: FileList | File[], { folder, entry = 
   const fresh = res.photos.filter((p) => !reused.has(p.name)).length;
   if (fresh) toast(`${plural(fresh, 'photo', 'photos')} uploaded${entry ? ' to ' + entry : ''}`);
   for (const name of reused) toast(`${name} was already there with the same picture: it is used instead of a copy`);
+  for (const p of res.photos) if (p.thumbnail === false && !reused.has(p.name)) toast(noThumbnail(p.name));
   for (const s of res.skipped) toast(`${s.name || 'A file'} was not uploaded: ${skipReason(s.reason)}`, 'err');
   return res.photos;
 }

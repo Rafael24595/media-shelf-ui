@@ -2,7 +2,6 @@ package images
 
 import (
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -15,8 +14,7 @@ import (
 // preview of the collection tables, and a thumbnail whose image changed (even by hand) is
 // made again. The folder can be deleted at any time.
 
-// ErrNoThumb is returned for an item without a cover, or whose cover cannot be reduced
-// (WebP, damaged).
+// ErrNoThumb is returned for an item without a cover.
 var ErrNoThumb = errors.New("no cover thumbnail")
 
 // ErrUnsupported is returned for an image that cannot be reduced: serve the original.
@@ -27,8 +25,8 @@ func (g *Gallery) source(id, name string) (thumbs.Source, error) {
 	return thumbs.Stat(id+"/"+name, filepath.Join(g.root, id, name))
 }
 
-// Thumbs returns the version of the cover thumbnail of every item that can have one, by
-// id. The page asks for each thumbnail with its version, so it can keep it in its cache.
+// Thumbs returns the version of the cover preview of every item with a cover, by id. The
+// page asks for each with its version, so it can keep it in its cache.
 func (g *Gallery) Thumbs() (map[string]string, error) {
 	covers, err := g.Covers()
 	if err != nil {
@@ -36,9 +34,6 @@ func (g *Gallery) Thumbs() (map[string]string, error) {
 	}
 	out := map[string]string{}
 	for id, name := range covers {
-		if !thumbs.Reducible(name) {
-			continue
-		}
 		if s, err := g.source(id, name); err == nil {
 			out[id] = s.Version()
 		}
@@ -46,8 +41,9 @@ func (g *Gallery) Thumbs() (map[string]string, error) {
 	return out, nil
 }
 
-// Thumb returns the file of the thumbnail of an item's cover and its version, making it
-// when it is missing or stale. Without a cover, or with one that cannot be reduced, it
+// Thumb returns the file of the preview of an item's cover and its version: its thumbnail,
+// made when missing or stale, or the cover itself when it cannot be reduced (WebP, or a file
+// the decoder refuses), which the browser can still show (ADR-0030). Without a cover it
 // returns ErrNoThumb.
 func (g *Gallery) Thumb(id string) (string, string, error) {
 	if _, err := g.dir(id); err != nil {
@@ -57,16 +53,19 @@ func (g *Gallery) Thumb(id string) (string, string, error) {
 	if err != nil {
 		return "", "", err
 	}
-	if len(list) == 0 || !list[0].Cover || !thumbs.Reducible(list[0].Name) {
+	if len(list) == 0 || !list[0].Cover {
 		return "", "", ErrNoThumb
 	}
 	s, err := g.source(id, list[0].Name)
 	if err != nil {
 		return "", "", err
 	}
+	if !thumbs.Reducible(list[0].Name) {
+		return s.Path, s.Version(), nil
+	}
 	p, err := g.thumbs.Get(s)
 	if errors.Is(err, thumbs.ErrUnsupported) {
-		return "", "", fmt.Errorf("%w: %v", ErrNoThumb, err)
+		return s.Path, s.Version(), nil
 	}
 	return p, s.Version(), err
 }

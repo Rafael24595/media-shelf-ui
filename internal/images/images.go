@@ -48,6 +48,9 @@ type Image struct {
 	Cover    bool      `json:"cover"`
 	Size     int64     `json:"size"`
 	Modified time.Time `json:"modified"`
+	// Thumbnail tells whether a thumbnail can be made of it; WebP cannot (the standard
+	// library does not decode it), so it is shown as it is (ADR-0030).
+	Thumbnail bool `json:"thumbnail"`
 }
 
 // Gallery is the images folder.
@@ -104,7 +107,7 @@ func (g *Gallery) List(id string) ([]Image, error) {
 		if err != nil {
 			continue
 		}
-		img := Image{Name: name, Size: info.Size(), Modified: info.ModTime()}
+		img := Image{Name: name, Size: info.Size(), Modified: info.ModTime(), Thumbnail: thumbs.Reducible(name)}
 		if !cover && isCover(name) {
 			img.Cover, cover = true, true
 		}
@@ -332,7 +335,7 @@ func (g *Gallery) stat(dir, name string) (Image, error) {
 	if err != nil {
 		return Image{}, err
 	}
-	return Image{Name: name, Cover: isCover(name), Size: info.Size(), Modified: info.ModTime()}, nil
+	return Image{Name: name, Cover: isCover(name), Size: info.Size(), Modified: info.ModTime(), Thumbnail: thumbs.Reducible(name)}, nil
 }
 
 func exists(p string) bool {

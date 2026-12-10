@@ -8,7 +8,7 @@
 import { dropTarget, openLightbox, uploadButton } from './photos.js';
 import type { CoverCandidate, CoverCandidates, ErrorResponse, Image, ImageList, ImageUploadResponse } from '../core/api-types.js';
 import { toast } from '../core/dom.js';
-import { plural } from '../core/labels.js';
+import { noThumbnail, plural } from '../core/labels.js';
 import { candidateNote, groupNote, groupTitle, imageCount, imageThumbURL, imageURL, lookupMessage, noCandidates, previewURL } from '../core/images.js';
 import { skipReason } from '../core/photos.js';
 import { Fragment, render } from '../core/template.js';
@@ -83,11 +83,12 @@ export async function itemImages(media: string, id: string): Promise<HTMLElement
     if (!files.length) return;
     const form = new FormData();
     for (const f of files) form.append('files', f, f.name);
-    const cover = !images.some((im) => im.cover);
-    const res = await fetch(`${base}?cover=${cover}`, { method: 'POST', body: form, headers: { 'X-Media-Shelf': 'upload' } });
+    // an upload never chooses the cover: "Use as cover" or the cover lookup do (ADR-0030)
+    const res = await fetch(base, { method: 'POST', body: form, headers: { 'X-Media-Shelf': 'upload' } });
     const body: Partial<ImageUploadResponse & ErrorResponse> = await res.json().catch(() => ({}));
     if (!body.images) { toast('The images could not be uploaded: ' + (body.message || body.error), 'err'); return; }
-    if (body.images.length) toast(`${plural(body.images.length, 'image', 'images')} added${cover ? '; the first one is the cover' : ''}`);
+    if (body.images.length) toast(`${plural(body.images.length, 'image', 'images')} added`);
+    for (const im of body.images) if (!im.thumbnail) toast(noThumbnail(im.name));
     for (const s of body.skipped || []) toast(`${s.name || 'A file'} was not uploaded: ${skipReason(s.reason)}`, 'err');
     await reload();
   }

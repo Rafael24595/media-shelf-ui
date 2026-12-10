@@ -57,10 +57,11 @@ var imageExt = imagefile.Extensions
 
 // Photo describes one image file.
 type Photo struct {
-	Name     string    `json:"name"`
-	Folder   string    `json:"folder"` // relative to the root, with "/" ("" for the root itself)
-	Size     int64     `json:"size"`
-	Modified time.Time `json:"modified"`
+	Name      string    `json:"name"`
+	Folder    string    `json:"folder"` // relative to the root, with "/" ("" for the root itself)
+	Size      int64     `json:"size"`
+	Modified  time.Time `json:"modified"`
+	Thumbnail bool      `json:"thumbnail"` // a thumbnail can be made of it; not of WebP (ADR-0030)
 }
 
 // ErrUnsupported is returned by Thumb for a photo that cannot be reduced: serve the original.
@@ -124,7 +125,7 @@ func (l *Library) List() ([]Photo, error) {
 		if rel == "." {
 			rel = ""
 		}
-		out = append(out, Photo{Name: d.Name(), Folder: filepath.ToSlash(rel), Size: info.Size(), Modified: info.ModTime()})
+		out = append(out, Photo{Name: d.Name(), Folder: filepath.ToSlash(rel), Size: info.Size(), Modified: info.ModTime(), Thumbnail: thumbs.Reducible(d.Name())})
 		return nil
 	})
 	sort.Slice(out, func(i, j int) bool {
@@ -242,7 +243,7 @@ func (l *Library) Save(folder, base string, r io.Reader) (Photo, error) {
 	if err != nil {
 		return Photo{}, err
 	}
-	return Photo{Name: name, Folder: folder, Size: info.Size(), Modified: info.ModTime()}, nil
+	return Photo{Name: name, Folder: folder, Size: info.Size(), Modified: info.ModTime(), Thumbnail: thumbs.Reducible(name)}, nil
 }
 
 // SaveUnique is Save, but when a photo with the same bytes is already directly in folder it
@@ -350,7 +351,7 @@ func (l *Library) Unbind(name, entry string) (Photo, error) {
 	if err != nil {
 		return Photo{}, err
 	}
-	return Photo{Name: to, Folder: ReviewFolder, Size: info.Size(), Modified: info.ModTime()}, nil
+	return Photo{Name: to, Folder: ReviewFolder, Size: info.Size(), Modified: info.ModTime(), Thumbnail: thumbs.Reducible(to)}, nil
 }
 
 // Thumb returns the file of a photo's thumbnail (ADR-0019), making it when it is missing or

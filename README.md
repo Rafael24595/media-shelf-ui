@@ -105,8 +105,10 @@ named `cover.<ext>` (ADR-0015); for example `media-shelf-data\.images`, ignored 
 is created on start if the folder that should contain it exists. Without it, the interface
 shows no images. With it, each item's drawer shows its images, lets you upload more, choose
 the cover and, when `covers` is configured, look up a cover; nothing is downloaded until you
-pick one. The tables mark the items that have a cover with a small icon after the title;
-hovering over the title shows it (ADR-0017).
+pick one; an upload never chooses the cover by itself (ADR-0030). The tables mark the items
+that have a cover with a small icon after the title; hovering over the title shows it
+(ADR-0017). WebP images get no thumbnail (the system cannot reduce them): they are shown as
+they are, and uploading one says so (ADR-0030).
 
 Every photo and item image has a small copy for the grids, kept in `.thumbs/` inside
 `photos_dir` and `images_dir` and made in the background: at start-up, after an upload and
