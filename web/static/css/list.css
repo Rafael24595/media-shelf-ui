@@ -32,12 +32,13 @@ input[type=search] { min-width: 260px; }
 .tablewrap > .empty { background: var(--panel); border: 1px solid var(--line); border-bottom: none; border-radius: var(--radius) var(--radius) 0 0; }
 table { width: 100%; border-collapse: collapse; }
 th, td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
-th { position: sticky; top: 52px; z-index: 2; background: var(--panel); font-size: 12px; color: var(--muted); font-weight: 600; cursor: pointer; user-select: none; white-space: nowrap; }
-th.nosort { cursor: default; }
-th .arrow { opacity: .6; }
-tbody tr { cursor: pointer; }
-tbody tr:hover { background: var(--bg); }
-tbody tr.selected { background: var(--accent-soft); }
+/* the collection's list: a header that sorts, rows that open the item */
+.tablewrap th { position: sticky; top: 52px; z-index: 2; background: var(--panel); font-size: 12px; color: var(--muted); font-weight: 600; cursor: pointer; user-select: none; white-space: nowrap; }
+.tablewrap th.nosort { cursor: default; }
+.tablewrap th .arrow { opacity: .6; }
+.tablewrap tbody tr { cursor: pointer; }
+.tablewrap tbody tr:hover { background: var(--bg); }
+.tablewrap tbody tr.selected { background: var(--accent-soft); }
 td.id { font-family: var(--font-mono); font-size: 12px; color: var(--muted); white-space: nowrap; }
 td .orig { display: block; font-size: 12px; color: var(--muted); }
 td.check, th.check { width: 32px; text-align: center; cursor: default; }
