@@ -115,6 +115,10 @@ func runServe(args []string) int {
 	stop, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 
+	if _, err := startPhone(stop, c, route.Handler()); err != nil {
+		log.Warningf("%v; phone access disabled", err)
+	}
+
 	openUI := !*noBrowser && c.ShouldOpenBrowser()
 	err = route.
 		Context(stop).

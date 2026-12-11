@@ -1,0 +1,106 @@
+package api
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"sort"
+	"testing"
+	"testing/fstest"
+
+	"github.com/Rafael24595/go-assert/assert"
+	"github.com/Rafael24595/go-assert/require"
+
+	"media-shelf-ui/internal/phone"
+	"media-shelf-ui/internal/photos"
+	"media-shelf-ui/internal/store"
+)
+
+// TestRoutesOpenToThePhone fixes which routes the phone may use (ADR-0033): reading, and
+// sending photos. A route added to the API is closed to it until this list says otherwise.
+func TestRoutesOpenToThePhone(t *testing.T) {
+	want := []string{
+		"GET /api/items/{%s}",
+		"GET /api/items/{%s}/{%s}/images",
+		"GET /api/items/{%s}/{%s}/images/{%s}",
+		"GET /api/items/{%s}/{%s}/images/{%s}/thumb",
+		"GET /api/photos",
+		"GET /api/photos/{%s}",
+		"GET /api/photos/{%s}/thumb",
+		"GET /api/queue",
+		"GET /api/schema",
+		"GET /api/thumbs",
+		"GET /api/thumbs/{%s}",
+		"GET /api/wishlist",
+		"POST /api/photos",
+	}
+	var got []string
+	for _, rt := range (&server{}).routes() {
+		if rt.phone != nil {
+			got = append(got, rt.method+" "+rt.pattern)
+		}
+		if rt.method != http.MethodGet && rt.method != http.MethodHead && rt.phone != nil {
+			assert.Equal(t, "POST /api/photos", rt.method+" "+rt.pattern, "the only write open to the phone")
+		}
+	}
+	sort.Strings(got)
+	assert.Equal(t, len(want), len(got))
+	for i := range want {
+		assert.Equal(t, want[i], got[i])
+	}
+}
+
+func TestPhoneAllows(t *testing.T) {
+	cases := []struct {
+		method, target string
+		allowed        bool
+	}{
+		{http.MethodGet, "/api/items/movie", true},
+		{http.MethodGet, "/api/items/movie/MOV-0001/images/cover.jpg/thumb", true},
+		{http.MethodGet, "/api/queue", true},
+		{http.MethodPost, "/api/photos?folder=pending", true},
+		{http.MethodPost, "/api/photos?folder=review&entry=REV-0001", true},
+		{http.MethodPost, "/api/photos?folder=wishlist", false},
+		{http.MethodPost, "/api/photos", false},
+		{http.MethodPatch, "/api/items/movie/MOV-0001", false},
+		{http.MethodPost, "/api/items/movie", false},
+		{http.MethodGet, "/api/info", false},
+		{http.MethodGet, "/api/requests", false},
+		{http.MethodPost, "/api/sync/pull", false},
+		{http.MethodGet, "/api/covers/preview", false},
+		{http.MethodGet, "/api/nothing", false},
+	}
+	for _, c := range cases {
+		assert.Equal(t, c.allowed, PhoneAllows(httptest.NewRequest(c.method, c.target, nil)), "%s %s", c.method, c.target)
+	}
+}
+
+func TestMuxPattern(t *testing.T) {
+	assert.Equal(t, "/api/items/{p0}/{p1}/images/{p2}", muxPattern("/api/items/{%s}/{%s}/images/{%s}"))
+	assert.Equal(t, "/api/queue", muxPattern("/api/queue"))
+}
+
+// TestThePhoneThroughItsGuard runs the API behind the phone's guard, as the phone's
+// listener does: a foreign Host the computer's listener refuses is served once the guard
+// has checked it and the phone has the code; closed routes stay closed.
+func TestThePhoneThroughItsGuard(t *testing.T) {
+	dataDir, schemaFile := copyTestProject(t)
+	st, err := store.New(dataDir, schemaFile)
+	require.Nil(t, err)
+	h := New(st, photos.New(""), fstest.MapFS{"index.html": {Data: []byte("shell")}}, Info{Version: "test"}, Options{}).Handler()
+	codes, err := phone.LoadCodes(filepath.Join(t.TempDir(), "code"))
+	require.Nil(t, err)
+	guard := phone.NewGuard(h, PhoneAllows, codes, []string{"192.168.1.34"})
+	request := func(method, target string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, target, nil)
+		req.Host = "192.168.1.34:8738"
+		req.AddCookie(&http.Cookie{Name: phone.CookieName, Value: codes.Current()})
+		rec := httptest.NewRecorder()
+		guard.ServeHTTP(rec, req)
+		return rec
+	}
+	assert.Equal(t, http.StatusOK, request(http.MethodGet, "/api/items/movie").Code)
+	assert.Equal(t, http.StatusOK, request(http.MethodGet, "/movies").Code, "the page")
+	assert.Equal(t, http.StatusForbidden, request(http.MethodGet, "/api/info").Code)
+	assert.Equal(t, http.StatusForbidden, request(http.MethodPatch, "/api/items/movie/MOV-0001").Code)
+}

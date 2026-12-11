@@ -56,8 +56,21 @@ type Config struct {
 	// system.
 	Theme string `json:"theme,omitempty"`
 
+	// PhoneAccess opens a limited, encrypted listener for a phone on the home network
+	// (ADR-0033). None, or no address: off.
+	PhoneAccess *PhoneAccess `json:"phone_access,omitempty"`
+
 	Source string `json:"-"` // file the settings were read from ("" when only flags)
 }
+
+// PhoneAccess is the phone's listener (ADR-0033). Its code, certificate and key are not
+// settings: the server keeps them in the folder phone-access next to the configuration file.
+type PhoneAccess struct {
+	Addr string `json:"addr,omitempty"` // e.g. 0.0.0.0:8738
+}
+
+// PhoneAccessOn tells whether the phone's listener is configured.
+func (c *Config) PhoneAccessOn() bool { return c.PhoneAccess != nil && c.PhoneAccess.Addr != "" }
 
 // Notifier is one way of telling a reviewer about a request: a command run without a shell
 // ("{request}" in an argument is replaced by the request file's path; the request JSON is

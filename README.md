@@ -58,6 +58,20 @@ media-shelf-ui version
 changes it at once and the browser remembers its choice; the configured theme is marked ★
 there, and choosing it goes back to following this setting.
 
+`phone_access` opens a second, limited and encrypted listener for a phone on the home
+network (ADR-0033): it can read the collection, the queue and the wishlist and send photos to
+`pending/` or for a review-queue entry; nothing else. Off unless set:
+
+```json
+"phone_access": { "addr": "0.0.0.0:8738" }
+```
+
+Its code, self-signed certificate and key are kept in the folder `phone-access` next to the
+configuration file, made when missing; the certificate is made again when it is about to
+expire or does not name one of the computer's private addresses. The console shows the
+addresses to open and the certificate's fingerprint. Windows asks once to let the program
+through its firewall: allow it on private networks only.
+
 Optionally, `notifiers` lists the reviewers that can be asked for a catalog or a review
 (ADR-0008). Each one is a command (run without a shell; `{request}` becomes the request
 file's path and the request JSON arrives on standard input) or a URL the request JSON is

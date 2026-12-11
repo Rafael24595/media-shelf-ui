@@ -19,3 +19,6 @@ logs/
 
 # leftovers of files deleted while open on a shared (FUSE) folder
 .fuse_hidden*
+
+# the phone access's code, certificate and key, next to a configuration file (ADR-0033)
+phone-access/

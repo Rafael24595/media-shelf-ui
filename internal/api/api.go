@@ -30,11 +30,13 @@ import (
 
 	"github.com/Rafael24595/go-log/log"
 	"github.com/Rafael24595/go-web/router"
+	"github.com/Rafael24595/go-web/router/docs"
 	"github.com/Rafael24595/go-web/router/result"
 
 	"media-shelf-ui/internal/config"
 	"media-shelf-ui/internal/covers"
 	"media-shelf-ui/internal/images"
+	"media-shelf-ui/internal/phone"
 	"media-shelf-ui/internal/photos"
 	"media-shelf-ui/internal/remote"
 	"media-shelf-ui/internal/requests"
@@ -88,50 +90,70 @@ func New(st *store.Store, ph *photos.Library, static fs.FS, info Info, opts Opti
 			s.info.Notifiers = append(s.info.Notifiers, n.Name)
 		}
 	}
-	return router.NewRouterWithMux(nil).
+	r := router.NewRouterWithMux(nil).
 		Use(localOnly, noCache).
-		DocViewer(documentation(info.Version)).
-		RouteDocument(http.MethodGet, s.infoGet, "/api/info", docInfo).
-		RouteDocument(http.MethodGet, s.schema, "/api/schema", docSchema).
-		RouteDocument(http.MethodGet, s.validate, "/api/validate", docValidate).
-		RouteDocument(http.MethodGet, s.list, "/api/items/{%s}", docList).
-		RouteDocument(http.MethodPost, s.create, "/api/items/{%s}", docCreate).
-		RouteDocument(http.MethodPost, s.reviewed, "/api/items/{%s}/reviewed", docReviewed).
-		RouteDocument(http.MethodPatch, s.update, "/api/items/{%s}/{%s}", docUpdate).
-		RouteDocument(http.MethodGet, s.imageList, "/api/items/{%s}/{%s}/images", docImageList).
-		RouteDocument(http.MethodGet, s.image, "/api/items/{%s}/{%s}/images/{%s}", docImage).
-		RouteDocument(http.MethodGet, s.imageThumb, "/api/items/{%s}/{%s}/images/{%s}/thumb", docImageThumb).
-		RouteDocument(http.MethodPost, s.imageUpload, "/api/items/{%s}/{%s}/images", docImageUpload).
-		RouteDocument(http.MethodPost, requireHeader(s.imageCover), "/api/items/{%s}/{%s}/images/{%s}/cover", docImageCover).
-		RouteDocument(http.MethodDelete, requireHeader(s.imageRemove), "/api/items/{%s}/{%s}/images/{%s}", docImageRemove).
-		RouteDocument(http.MethodPost, requireHeader(s.imageFetch), "/api/items/{%s}/{%s}/images/fetch", docImageFetch).
-		RouteDocument(http.MethodGet, s.coverCandidates, "/api/items/{%s}/{%s}/covers", docCoverCandidates).
-		RouteDocument(http.MethodGet, s.coverPreview, "/api/covers/preview", docCoverPreview).
-		RouteDocument(http.MethodGet, s.thumbList, "/api/thumbs", docThumbList).
-		RouteDocument(http.MethodGet, s.thumb, "/api/thumbs/{%s}", docThumb).
-		RouteDocument(http.MethodGet, s.queue, "/api/queue", docQueue).
-		RouteDocument(http.MethodPost, s.createQueue, "/api/queue", docCreateQueue).
-		RouteDocument(http.MethodPatch, s.updateQueue, "/api/queue/{%s}", docUpdateQueue).
-		RouteDocument(http.MethodGet, s.wishlist, "/api/wishlist", docWishlist).
-		RouteDocument(http.MethodPost, s.createWish, "/api/wishlist", docCreateWish).
-		RouteDocument(http.MethodPatch, s.updateWish, "/api/wishlist/{%s}", docUpdateWish).
-		RouteDocument(http.MethodPost, s.acquireWish, "/api/wishlist/{%s}/acquire", docAcquireWish).
-		RouteDocument(http.MethodGet, s.photoList, "/api/photos", docPhotoList).
-		RouteDocument(http.MethodGet, s.photo, "/api/photos/{%s}", docPhoto).
-		RouteDocument(http.MethodGet, s.photoThumb, "/api/photos/{%s}/thumb", docPhotoThumb).
-		RouteDocument(http.MethodPost, s.upload, "/api/photos", docUpload).
-		RouteDocument(http.MethodGet, s.requestList, "/api/requests", docRequestList).
-		RouteDocument(http.MethodGet, s.requestGet, "/api/requests/{%s}", docRequestGet).
-		RouteDocument(http.MethodPost, requireHeader(s.requestCreate), "/api/requests", docRequestCreate).
-		RouteDocument(http.MethodPost, requireHeader(s.requestApply), "/api/requests/{%s}/apply", docRequestApply).
-		RouteDocument(http.MethodPost, requireHeader(s.requestReject), "/api/requests/{%s}/reject", docRequestReject).
-		RouteDocument(http.MethodPost, requireHeader(s.requestAbandon), "/api/requests/{%s}/abandon", docRequestAbandon).
-		RouteDocument(http.MethodDelete, requireHeader(s.requestDelete), "/api/requests/{%s}", docRequestDelete).
-		RouteDocument(http.MethodGet, s.syncStatus, "/api/sync", docSyncStatus).
-		RouteDocument(http.MethodPost, requireHeader(s.syncCheck), "/api/sync/check", docSyncCheck).
-		RouteDocument(http.MethodPost, requireHeader(s.syncPublish), "/api/sync/publish", docSyncPublish).
-		RouteDocument(http.MethodPost, requireHeader(s.syncPull), "/api/sync/pull", docSyncPull).
-		Route(http.MethodGet, serve(appShell(static, opts.Theme)), "/")
+		DocViewer(documentation(info.Version))
+	for _, rt := range s.routes() {
+		r.RouteDocument(rt.method, rt.handler, rt.pattern, rt.doc)
+	}
+	return r.Route(http.MethodGet, serve(appShell(static, opts.Theme)), "/")
+}
+
+// route is an API route: its method, go-web pattern ("{%s}" for each parameter of its doc),
+// handler, documentation and whether a phone may use it (ADR-0033).
+type route struct {
+	method  string
+	pattern string
+	handler router.RequestHandler
+	doc     docs.DocRoute
+	phone   phoneRule
+}
+
+// routes are the API routes, in the order they are documented. A new route is closed to
+// the phone until its phone column says otherwise (phone.go).
+func (s *server) routes() []route {
+	return []route{
+		{http.MethodGet, "/api/info", s.infoGet, docInfo, closed},
+		{http.MethodGet, "/api/schema", s.schema, docSchema, open},
+		{http.MethodGet, "/api/validate", s.validate, docValidate, closed},
+		{http.MethodGet, "/api/items/{%s}", s.list, docList, open},
+		{http.MethodPost, "/api/items/{%s}", s.create, docCreate, closed},
+		{http.MethodPost, "/api/items/{%s}/reviewed", s.reviewed, docReviewed, closed},
+		{http.MethodPatch, "/api/items/{%s}/{%s}", s.update, docUpdate, closed},
+		{http.MethodGet, "/api/items/{%s}/{%s}/images", s.imageList, docImageList, open},
+		{http.MethodGet, "/api/items/{%s}/{%s}/images/{%s}", s.image, docImage, open},
+		{http.MethodGet, "/api/items/{%s}/{%s}/images/{%s}/thumb", s.imageThumb, docImageThumb, open},
+		{http.MethodPost, "/api/items/{%s}/{%s}/images", s.imageUpload, docImageUpload, closed},
+		{http.MethodPost, "/api/items/{%s}/{%s}/images/{%s}/cover", requireHeader(s.imageCover), docImageCover, closed},
+		{http.MethodDelete, "/api/items/{%s}/{%s}/images/{%s}", requireHeader(s.imageRemove), docImageRemove, closed},
+		{http.MethodPost, "/api/items/{%s}/{%s}/images/fetch", requireHeader(s.imageFetch), docImageFetch, closed},
+		{http.MethodGet, "/api/items/{%s}/{%s}/covers", s.coverCandidates, docCoverCandidates, closed},
+		{http.MethodGet, "/api/covers/preview", s.coverPreview, docCoverPreview, closed},
+		{http.MethodGet, "/api/thumbs", s.thumbList, docThumbList, open},
+		{http.MethodGet, "/api/thumbs/{%s}", s.thumb, docThumb, open},
+		{http.MethodGet, "/api/queue", s.queue, docQueue, open},
+		{http.MethodPost, "/api/queue", s.createQueue, docCreateQueue, closed},
+		{http.MethodPatch, "/api/queue/{%s}", s.updateQueue, docUpdateQueue, closed},
+		{http.MethodGet, "/api/wishlist", s.wishlist, docWishlist, open},
+		{http.MethodPost, "/api/wishlist", s.createWish, docCreateWish, closed},
+		{http.MethodPatch, "/api/wishlist/{%s}", s.updateWish, docUpdateWish, closed},
+		{http.MethodPost, "/api/wishlist/{%s}/acquire", s.acquireWish, docAcquireWish, closed},
+		{http.MethodGet, "/api/photos", s.photoList, docPhotoList, open},
+		{http.MethodGet, "/api/photos/{%s}", s.photo, docPhoto, open},
+		{http.MethodGet, "/api/photos/{%s}/thumb", s.photoThumb, docPhotoThumb, open},
+		{http.MethodPost, "/api/photos", s.upload, docUpload, phoneUpload},
+		{http.MethodGet, "/api/requests", s.requestList, docRequestList, closed},
+		{http.MethodGet, "/api/requests/{%s}", s.requestGet, docRequestGet, closed},
+		{http.MethodPost, "/api/requests", requireHeader(s.requestCreate), docRequestCreate, closed},
+		{http.MethodPost, "/api/requests/{%s}/apply", requireHeader(s.requestApply), docRequestApply, closed},
+		{http.MethodPost, "/api/requests/{%s}/reject", requireHeader(s.requestReject), docRequestReject, closed},
+		{http.MethodPost, "/api/requests/{%s}/abandon", requireHeader(s.requestAbandon), docRequestAbandon, closed},
+		{http.MethodDelete, "/api/requests/{%s}", requireHeader(s.requestDelete), docRequestDelete, closed},
+		{http.MethodGet, "/api/sync", s.syncStatus, docSyncStatus, closed},
+		{http.MethodPost, "/api/sync/check", requireHeader(s.syncCheck), docSyncCheck, closed},
+		{http.MethodPost, "/api/sync/publish", requireHeader(s.syncPublish), docSyncPublish, closed},
+		{http.MethodPost, "/api/sync/pull", requireHeader(s.syncPull), docSyncPull, closed},
+	}
 }
 
 func (s *server) infoGet(_ http.ResponseWriter, _ *http.Request, _ *router.Context) result.Result {
@@ -147,9 +169,14 @@ func serve(h http.Handler) router.RequestHandler {
 }
 
 // localOnly rejects requests whose Host is not localhost, as a guard against DNS
-// rebinding (the server is only meant to be used from the same machine).
+// rebinding (the server is only meant to be used from the same machine). Requests from the
+// phone's listener pass: its guard has checked their Host already (ADR-0033).
 func localOnly(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if phone.FromPhone(r) {
+			next.ServeHTTP(w, r)
+			return
+		}
 		host := r.Host
 		if i := strings.LastIndex(host, ":"); i >= 0 {
 			host = host[:i]
