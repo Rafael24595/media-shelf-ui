@@ -1,35 +1,65 @@
 // Review (ADR-0035): the review queue, or the requests and their proposals, read only. Which
-// one is the address: /review (?all=1 with the closed entries) or /proposals.
+// one, and how it is narrowed and ordered, is the address:
+//   /review?q=&status=&reason=&media=&order=   the queue; the filters are the computer's
+//                                               (parseQueue: open entries by default)
+//   /proposals?show=&kind=&order=               the requests: all, ready, waiting or history
 
-import type { Item } from '../core/api-types.js';
-import { queueFile } from '../core/model.js';
+import { MEDIA_SINGULAR, REASON_LABELS, REQ_KIND } from '../core/labels.js';
+import { mediaKeys, queueFile, schema } from '../core/model.js';
 import { statusTone } from '../core/proposals.js';
 import { photoExists, photoThumbURL } from '../core/photos.js';
-import { entryPhotos } from '../core/queue.js';
+import { entryPhotos, filterEntries, parseQueue, queueQuery, type QueueView } from '../core/queue.js';
 import { state } from '../core/state.js';
-import { render } from '../core/template.js';
-import { entrySub, entryTitle, queueShown, requestStatus, requestSub, requestTitle, requestsShown } from './review-show.js';
+import { type Fragment, render } from '../core/template.js';
+import {
+  entrySub, entryTitle, QUEUE_ORDERS, queueOrdered, readyCount, REQUEST_ORDERS, REQUEST_SHOWS, type RequestFilter,
+  requestStatus, requestSub, requestTitle, requestsShown,
+} from './review-show.js';
 
 export function renderReview(view: HTMLElement, show: 'queue' | 'proposals'): void {
   const page = render('phone/review').mount(view);
-  const entries = queueFile().items;
-  const requests = requestsShown(state.requests?.list || []);
-  const open = entries.filter((e) => e.status === 'open').length;
-  page.text('queue-count', String(open)).text('proposals-count', String(requests.open.length))
+  const open = queueFile().items.filter((e) => e.status === 'open').length;
+  page.text('queue-count', String(open)).text('proposals-count', String(readyCount(state.requests?.list || [])))
     .toggle('queue-tab', 'on', show === 'queue').toggle('proposals-tab', 'on', show === 'proposals')
     .prop('queue-part', 'hidden', show !== 'queue').prop('proposals-part', 'hidden', show !== 'proposals');
-  if (show === 'queue') drawQueue(page, entries);
-  else drawRequests(page, requests);
+  if (show === 'queue') drawQueue(page);
+  else drawRequests(page);
 }
 
-function drawQueue(page: ReturnType<typeof render>, entries: Item[]): void {
-  let all = new URLSearchParams(location.search).get('all') === '1';
-  const box = page.slot<HTMLInputElement>('all');
-  box.checked = all;
-  const draw = () => {
+// fill puts options in a select of the page and chooses one.
+function fill(page: Fragment, select: string, pairs: [value: string, text: string][], chosen: string): HTMLSelectElement {
+  for (const [value, text] of pairs) page.add(select, 'option', (o) => o.text('name', text).prop('name', 'value', value));
+  const el = page.slot<HTMLSelectElement>(select);
+  el.value = chosen;
+  return el;
+}
+
+function drawQueue(page: Fragment): void {
+  const params = new URLSearchParams(location.search);
+  const view: QueueView = parseQueue(params);
+  let order = QUEUE_ORDERS.some((o) => o.key === params.get('order')) ? params.get('order')! : QUEUE_ORDERS[0]!.key;
+  const remember = () => {
+    const q = new URLSearchParams(queueQuery(view));
+    if (order !== QUEUE_ORDERS[0]!.key) q.set('order', order);
+    const s = q.toString();
+    history.replaceState(history.state, '', `/review${s ? `?${s}` : ''}`);
+  };
+  const entries = queueFile().items;
+  const drawStatuses = () => {
+    page.clear('statuses');
+    const statuses: [string, string][] = [['open', 'Open'], ['resolved', 'Resolved'], ['discarded', 'Discarded'], ['', 'All']];
+    for (const [value, name] of statuses) {
+      const count = value ? entries.filter((e) => e.status === value).length : entries.length;
+      page.add('statuses', 'status', (c) => c.text('label', `${name} ${count}`).toggle('label', 'on', view.status === value)
+        .on('label', 'click', () => { view.status = value; remember(); drawStatuses(); drawRows(); }));
+    }
+  };
+  const drawRows = () => {
     page.clear('entries');
-    const rows = queueShown(entries, all);
-    page.text('no-entries', rows.length ? '' : all ? 'The review queue is empty.' : 'No open entries.');
+    const rows = queueOrdered(filterEntries(entries, view), order);
+    const narrowed = Boolean(view.q || view.reason || view.media);
+    page.text('entries-hint', !rows.length ? (narrowed || view.status !== 'open' ? 'Nothing found.' : 'No open entries.')
+      : narrowed ? `${rows.length} found.` : '');
     for (const e of rows) {
       const photos = entryPhotos(e).filter(photoExists); // a photo listed may be gone from the folders
       page.add('entries', 'entry', (r) => {
@@ -39,30 +69,69 @@ function drawQueue(page: ReturnType<typeof render>, entries: Item[]): void {
       });
     }
   };
-  box.addEventListener('change', () => {
-    all = box.checked;
-    history.replaceState(history.state, '', all ? '/review?all=1' : '/review');
-    draw();
-  });
-  draw();
+  const input = page.slot<HTMLInputElement>('query');
+  input.value = view.q;
+  input.addEventListener('input', () => { view.q = input.value; remember(); drawRows(); });
+  const reasons = Object.keys(schema().review_queue.reasons);
+  const reason = fill(page, 'reason', reasons.map((r) => [r, REASON_LABELS[r] || r]), view.reason);
+  reason.addEventListener('change', () => { view.reason = reason.value; remember(); drawRows(); });
+  const media = fill(page, 'media', mediaKeys().map((m) => [m, MEDIA_SINGULAR[m] || m]), view.media);
+  media.addEventListener('change', () => { view.media = media.value; remember(); drawRows(); });
+  const sort = fill(page, 'order', QUEUE_ORDERS.map((o) => [o.key, o.name]), order);
+  sort.addEventListener('change', () => { order = sort.value; remember(); drawRows(); });
+  remember();
+  drawStatuses();
+  drawRows();
 }
 
-function drawRequests(page: ReturnType<typeof render>, requests: ReturnType<typeof requestsShown>): void {
-  const configured = state.requests?.configured !== false;
-  const none = !requests.open.length && !requests.closed.length;
-  page.text('no-requests', !configured ? 'Requests need a photo folder, configured on the computer.' : none ? 'No requests yet.' : '');
-  const groups: [string, typeof requests.open][] = [['Open', requests.open], ['History', requests.closed]];
-  for (const [heading, list] of groups) {
-    if (!list.length) continue;
-    page.add('groups', 'group', (g) => {
-      g.text('title', `${heading} (${list.length})`);
-      for (const r of list) {
-        g.add('requests', 'request', (row) => {
-          const tone = r.problem ? 'err' : statusTone(r.status);
-          row.href('link', `/proposal/${encodeURIComponent(r.id)}`).text('title', requestTitle(r)).text('sub', requestSub(r))
-            .text('status', requestStatus(r)).toggle('status', tone || 'plain', true);
-        });
-      }
-    });
-  }
+function drawRequests(page: Fragment): void {
+  const params = new URLSearchParams(location.search);
+  const requests = state.requests?.list || [];
+  const f: RequestFilter = {
+    show: REQUEST_SHOWS.some((s) => s.key === params.get('show')) ? params.get('show')! : REQUEST_SHOWS[0]!.key,
+    kind: REQ_KIND[params.get('kind') || ''] ? params.get('kind')! : '',
+    order: REQUEST_ORDERS.some((o) => o.key === params.get('order')) ? params.get('order')! : REQUEST_ORDERS[0]!.key,
+  };
+  const remember = () => {
+    const q = new URLSearchParams();
+    if (f.show !== REQUEST_SHOWS[0]!.key) q.set('show', f.show);
+    if (f.kind) q.set('kind', f.kind);
+    if (f.order !== REQUEST_ORDERS[0]!.key) q.set('order', f.order);
+    const s = q.toString();
+    history.replaceState(history.state, '', `/proposals${s ? `?${s}` : ''}`);
+  };
+  const drawShows = () => {
+    page.clear('shows');
+    for (const s of REQUEST_SHOWS) {
+      const count = requestsShown(requests, { ...f, show: s.key }).reduce((n, g) => n + g.list.length, 0);
+      page.add('shows', 'show', (c) => c.text('label', `${s.name} ${count}`).toggle('label', 'on', f.show === s.key)
+        .on('label', 'click', () => { f.show = s.key; remember(); drawShows(); drawList(); }));
+    }
+  };
+  const drawList = () => {
+    page.clear('groups');
+    const configured = state.requests?.configured !== false;
+    const groups = requestsShown(requests, f).filter((g) => g.list.length);
+    page.text('requests-hint', !configured ? 'Requests need a photo folder, configured on the computer.'
+      : !requests.length ? 'No requests yet.' : !groups.length ? 'Nothing found.' : '');
+    for (const { title, list } of groups) {
+      page.add('groups', 'group', (g) => {
+        g.text('title', `${title} (${list.length})`);
+        for (const r of list) {
+          g.add('requests', 'request', (row) => {
+            const tone = r.problem ? 'err' : statusTone(r.status);
+            row.href('link', `/proposal/${encodeURIComponent(r.id)}`).text('title', requestTitle(r)).text('sub', requestSub(r))
+              .text('status', requestStatus(r)).toggle('status', tone || 'plain', true);
+          });
+        }
+      });
+    }
+  };
+  const kind = fill(page, 'kind', Object.entries(REQ_KIND), f.kind);
+  kind.addEventListener('change', () => { f.kind = kind.value; remember(); drawShows(); drawList(); });
+  const sort = fill(page, 'request-order', REQUEST_ORDERS.map((o) => [o.key, o.name]), f.order);
+  sort.addEventListener('change', () => { f.order = sort.value; remember(); drawList(); });
+  remember();
+  drawShows();
+  drawList();
 }

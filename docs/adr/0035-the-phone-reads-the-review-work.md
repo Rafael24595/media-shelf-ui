@@ -23,13 +23,17 @@ stays on the computer, where the check and the whole data are at hand.
    The queue and the photos were already readable (ADR-0033).
 2. **A Review tab on the phone**, between Look up and Photos, with a count of the proposals
    ready to decide:
-   - **Queue** (`/review`): the open entries, newest first, each with its first photo,
-     description, reason and type; a check box lists the resolved and discarded ones too
-     (`?all=1`). An entry (`/review/{id}`) shows its photos, description, question, fields and
+   - **Queue** (`/review`): the entries, each with its first photo, description, reason and
+     type, narrowed and ordered as the address says. The filters are the computer's, with
+     the same parameters and defaults (`q`, `status`: the open ones unless asked, `reason`,
+     `media`); the order (`order`) is the id, as on the computer, or the last added, or the
+     reason. An entry (`/review/{id}`) shows its photos, description, question, fields and
      the rows it is related to, linked to their records, and, while open, a button that opens
      Photos with the entry chosen (`/photos?entry={id}`).
-   - **Proposals** (`/proposals`): the requests that still need something, then the history,
-     newest first, with their status. A request (`/proposal/{id}`) shows its note, entries,
+   - **Proposals** (`/proposals`): by default as on the computer, the requests that still
+     need something, then the history, newest first, with their status. They can be narrowed
+     to those ready to decide, waiting for the reviewer or in the history (`show`), to one
+     kind (`kind`), and put oldest first (`order`). A request (`/proposal/{id}`) shows its note, entries,
      photos, the proposal's operations as the computer describes them, and, once decided, the
      outcome of each and the owner's comment. It says that proposals are applied or rejected
      on the computer; there are no buttons for it.

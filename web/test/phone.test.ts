@@ -3,7 +3,9 @@ import { describe, it } from 'node:test';
 
 import type { Column, Item, Request } from '../src/core/api-types.js';
 import { phoneState, seenWhen } from '../src/core/phone.js';
-import { entrySub, entryTitle, entryValue, firstLine, newestFirst, queueShown, requestStatus, requestSub, requestTitle, requestsShown } from '../src/phone/review-show.js';
+import {
+  entrySub, entryTitle, entryValue, firstLine, newestFirst, QUEUE_ORDERS, queueOrdered, readyCount, requestStatus, requestSub, requestTitle, requestsShown,
+} from '../src/phone/review-show.js';
 import { browse, copiesShown, fold, ordered, shown, subtitle } from '../src/phone/show.js';
 
 const movies: Item[] = [
@@ -113,10 +115,13 @@ describe('phoneState', () => {
 
 describe('the review pages (ADR-0035)', () => {
   const entry = (id: string, status: string, more: Record<string, string> = {}) => ({ id, status, ...more });
-  it('list the open entries, or all with the open first, newest first', () => {
-    const items = [entry('REV-0001', 'open'), entry('REV-0002', 'resolved'), entry('REV-0003', 'open'), entry('REV-0004', 'discarded')];
-    assert.deepEqual(queueShown(items, false).map((e) => e.id), ['REV-0003', 'REV-0001']);
-    assert.deepEqual(queueShown(items, true).map((e) => e.id), ['REV-0003', 'REV-0001', 'REV-0004', 'REV-0002']);
+  it('order the queue by id by default, as the computer does', () => {
+    const items = [entry('REV-0003', 'open', { reason: 'needs_check' }), entry('REV-0001', 'open', { reason: 'schema_gap' }), entry('REV-0002', 'resolved', { reason: 'ambiguous' })];
+    assert.deepEqual(queueOrdered(items, 'id').map((e) => e.id), ['REV-0001', 'REV-0002', 'REV-0003']);
+    assert.deepEqual(queueOrdered(items, 'nonsense').map((e) => e.id), ['REV-0001', 'REV-0002', 'REV-0003']);
+    assert.deepEqual(queueOrdered(items, 'newest').map((e) => e.id), ['REV-0003', 'REV-0002', 'REV-0001']);
+    assert.deepEqual(queueOrdered(items, 'reason').map((e) => e.id), ['REV-0002', 'REV-0003', 'REV-0001'], 'Ambiguous, Needs check, Schema gap');
+    assert.equal(QUEUE_ORDERS[0]!.key, 'id');
   });
   it('name an entry by its description, else its question', () => {
     assert.equal(entryTitle(entry('REV-0001', 'open', { description: 'A box set\nsecond line', question: 'Which?' })), 'A box set');
@@ -129,15 +134,21 @@ describe('the review pages (ADR-0035)', () => {
     assert.equal(entryValue('reason', 'needs_check'), 'Needs check');
     assert.equal(entryValue('notes', ''), '—');
   });
-  it('list the requests that need something first, newest first', () => {
+  it('list the requests as the computer does, or the group and kind asked for', () => {
     const req = (id: string, status: string, created: string, more = {}) =>
       ({ contract: '', id, kind: 'review', status, created, photos: [], entries: [], ...more }) as Request;
-    const shown = requestsShown([
+    const all = [
       req('REQ-1', 'applied', '2026-12-01T10:00:00Z'), req('REQ-2', 'proposed', '2026-12-02T10:00:00Z'),
-      req('REQ-3', 'pending', '2026-12-03T10:00:00Z'), req('REQ-4', 'failed', '2026-12-04T10:00:00Z', { superseded_by: 'REQ-3' }),
-    ]);
-    assert.deepEqual(shown.open.map((r) => r.id), ['REQ-3', 'REQ-2']);
-    assert.deepEqual(shown.closed.map((r) => r.id), ['REQ-4', 'REQ-1']);
+      req('REQ-3', 'pending', '2026-12-03T10:00:00Z', { kind: 'catalog' }), req('REQ-4', 'failed', '2026-12-04T10:00:00Z', { superseded_by: 'REQ-3' }),
+    ];
+    const ids = (groups: { title: string; list: Request[] }[]) => groups.map((g) => `${g.title}: ${g.list.map((r) => r.id).join(' ')}`);
+    assert.deepEqual(ids(requestsShown(all)), ['Open: REQ-3 REQ-2', 'History: REQ-4 REQ-1'], 'newest first, open then history');
+    assert.deepEqual(ids(requestsShown(all, { show: 'all', kind: '', order: 'oldest' })), ['Open: REQ-2 REQ-3', 'History: REQ-1 REQ-4']);
+    assert.deepEqual(ids(requestsShown(all, { show: 'ready', kind: '', order: 'newest' })), ['Ready to decide: REQ-2']);
+    assert.deepEqual(ids(requestsShown(all, { show: 'waiting', kind: '', order: 'newest' })), ['Waiting for the reviewer: REQ-3']);
+    assert.deepEqual(ids(requestsShown(all, { show: 'history', kind: '', order: 'newest' })), ['History: REQ-4 REQ-1']);
+    assert.deepEqual(ids(requestsShown(all, { show: 'all', kind: 'catalog', order: 'newest' })), ['Open: REQ-3', 'History: ']);
+    assert.equal(readyCount(all), 1);
     assert.equal(requestTitle(req('REQ-2', 'proposed', '', { proposal: { summary: 'Add a film', operations: [] }, note: 'n' })), 'Add a film');
     assert.equal(requestTitle(req('REQ-2', 'pending', '', { note: 'The back' })), 'The back');
     assert.equal(requestTitle(req('REQ-2', 'pending', '', { kind: 'catalog' })), 'Cataloging request');

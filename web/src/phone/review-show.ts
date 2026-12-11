@@ -5,12 +5,27 @@ import type { Item, Photo, Request } from '../core/api-types.js';
 import { MEDIA_SINGULAR, REASON_LABELS, REQ_KIND, REQ_STATUS, STATUS_LABELS, plural } from '../core/labels.js';
 import { LOCALE, splitRequests } from '../core/proposals.js';
 
-// queueShown are the entries listed: the open ones, or all of them with the open first; the
-// newest first.
-export function queueShown(items: Item[], all: boolean): Item[] {
-  const rows = all ? items : items.filter((e) => e.status === 'open');
-  const rank = (e: Item): number => (e.status === 'open' ? 0 : 1);
-  return [...rows].sort((a, b) => rank(a) - rank(b) || b.id.localeCompare(a.id));
+// QUEUE_ORDERS are the orders of the queue's list; the first is the default, the computer's:
+// the order of the file, which is the order the entries were added in.
+export const QUEUE_ORDERS: { key: string; name: string }[] = [
+  { key: 'id', name: 'Id' },
+  { key: 'newest', name: 'Last added' },
+  { key: 'reason', name: 'Reason' },
+];
+
+// queueOrdered puts the entries in an order of QUEUE_ORDERS; an unknown one is the default.
+export function queueOrdered(items: Item[], key: string): Item[] {
+  const byId = (a: Item, b: Item): number => a.id.localeCompare(b.id);
+  switch (key) {
+    case 'newest':
+      return [...items].sort((a, b) => byId(b, a));
+    case 'reason': {
+      const name = (e: Item): string => REASON_LABELS[e.reason || ''] || e.reason || '';
+      return [...items].sort((a, b) => name(a).localeCompare(name(b)) || byId(a, b));
+    }
+    default:
+      return [...items].sort(byId);
+  }
 }
 
 // firstLine is the first line of a text, cut at max characters.
@@ -39,13 +54,48 @@ export function entryValue(field: string, value: string): string {
   return value;
 }
 
-// requestsShown are the requests listed: the ones that still need something, then the
-// history, each newest first.
-export function requestsShown(requests: Request[]): { open: Request[]; closed: Request[] } {
-  const newest = (a: Request, b: Request): number => (b.created || '').localeCompare(a.created || '') || b.id.localeCompare(a.id);
-  const { open, closed } = splitRequests(requests);
-  return { open: [...open].sort(newest), closed: [...closed].sort(newest) };
+// REQUEST_SHOWS are the groups of requests the list can be narrowed to; the first is the
+// default, the computer's: the ones that still need something, then the history.
+export const REQUEST_SHOWS: { key: string; name: string }[] = [
+  { key: 'all', name: 'All' },
+  { key: 'ready', name: 'Ready' },
+  { key: 'waiting', name: 'Waiting' },
+  { key: 'history', name: 'History' },
+];
+
+// REQUEST_ORDERS are the orders of the requests; the first is the default, the computer's.
+export const REQUEST_ORDERS: { key: string; name: string }[] = [
+  { key: 'newest', name: 'Newest first' },
+  { key: 'oldest', name: 'Oldest first' },
+];
+
+// RequestFilter is how the list of requests is narrowed and ordered, as the address says it.
+export interface RequestFilter {
+  show: string;  // a key of REQUEST_SHOWS
+  kind: string;  // '' for any
+  order: string; // a key of REQUEST_ORDERS
 }
+
+// requestsShown are the requests listed, in groups with their headings: those that still need
+// something, then the history (split as on the computer), or the one group asked for.
+export function requestsShown(requests: Request[], f: RequestFilter = { show: 'all', kind: '', order: 'newest' }): { title: string; list: Request[] }[] {
+  const dir = f.order === 'oldest' ? 1 : -1;
+  const sorted = [...requests].filter((r) => !f.kind || r.kind === f.kind).sort((a, b) => dir * a.id.localeCompare(b.id));
+  const { open, closed } = splitRequests(sorted);
+  switch (f.show) {
+    case 'ready':
+      return [{ title: 'Ready to decide', list: open.filter((r) => r.status === 'proposed' && !r.problem) }];
+    case 'waiting':
+      return [{ title: 'Waiting for the reviewer', list: open.filter((r) => ['pending', 'in_progress'].includes(r.status) && !r.problem) }];
+    case 'history':
+      return [{ title: 'History', list: closed }];
+    default:
+      return [{ title: 'Open', list: open }, { title: 'History', list: closed }];
+  }
+}
+
+// readyCount is how many proposals wait to be decided.
+export const readyCount = (requests: Request[]): number => requests.filter((r) => r.status === 'proposed' && !r.problem).length;
 
 // requestTitle is what a request is about: the proposal's summary, else its note, else its kind.
 export const requestTitle = (r: Request): string =>

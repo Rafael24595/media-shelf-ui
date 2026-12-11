@@ -89,3 +89,6 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .op .why { margin: 0; color: var(--muted); font-size: 14px; font-style: italic; }
 .record .big { margin-top: 18px; text-decoration: none; }
 .sent a { display: block; }
+.pickers { display: flex; gap: 8px; margin: 6px 0 2px; }
+.pickers select { flex: 1; min-width: 0; padding: 7px 10px; font-size: 15px; }
+.review .chips { margin-top: 8px; }

@@ -1,13 +1,19 @@
 <!-- Review (phone/review.ts; ADR-0035): the review queue or the requests and their proposals,
-     read only. -->
+     read only, narrowed and ordered as the address says. -->
 <div class="review">
   <nav class="segments">
     <a data-slot="queue-tab" href="/review">Queue <small data-slot="queue-count"></small></a>
     <a data-slot="proposals-tab" href="/proposals">Proposals <small data-slot="proposals-count"></small></a>
   </nav>
   <div data-slot="queue-part">
-    <label class="check"><input type="checkbox" data-slot="all"> Resolved and discarded too</label>
-    <p class="hint" data-slot="no-entries"></p>
+    <input type="search" data-slot="query" placeholder="Search: description, question, id…" autocomplete="off" enterkeyhint="search" aria-label="Search">
+    <div class="chips" data-slot="statuses"><template data-slot="status"><button type="button" data-slot="label"></button></template></div>
+    <div class="pickers">
+      <select data-slot="reason" aria-label="Reason"><option value="">All reasons</option><template data-slot="option"><option data-slot="name"></option></template></select>
+      <select data-slot="media" aria-label="Type"><option value="">All types</option><template data-slot="option"><option data-slot="name"></option></template></select>
+    </div>
+    <label class="order">Order <select data-slot="order"><template data-slot="option"><option data-slot="name"></option></template></select></label>
+    <p class="hint" data-slot="entries-hint"></p>
     <ul class="results" data-slot="entries">
       <template data-slot="entry">
         <li><a data-slot="link"><span class="cover"><img data-slot="cover" alt="" loading="lazy"></span><span><span class="t" data-slot="title"></span><br><span class="s" data-slot="sub"></span></span></a></li>
@@ -15,7 +21,12 @@
     </ul>
   </div>
   <div data-slot="proposals-part">
-    <p class="hint" data-slot="no-requests"></p>
+    <div class="chips" data-slot="shows"><template data-slot="show"><button type="button" data-slot="label"></button></template></div>
+    <div class="pickers">
+      <select data-slot="kind" aria-label="Kind"><option value="">All kinds</option><template data-slot="option"><option data-slot="name"></option></template></select>
+      <select data-slot="request-order" aria-label="Order"><template data-slot="option"><option data-slot="name"></option></template></select>
+    </div>
+    <p class="hint" data-slot="requests-hint"></p>
     <div data-slot="groups">
       <template data-slot="group">
         <section>

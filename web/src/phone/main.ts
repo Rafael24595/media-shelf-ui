@@ -13,7 +13,7 @@ import { renderPhotos } from './photos.js';
 import { renderRecord } from './record.js';
 import { renderRequest } from './request.js';
 import { renderReview } from './review.js';
-import { requestsShown } from './review-show.js';
+import { readyCount } from './review-show.js';
 import { queueFile } from '../core/model.js';
 import { state } from '../core/state.js';
 
@@ -56,7 +56,7 @@ function draw(): void {
 
 // drawCount says on the Review tab how many proposals wait to be decided on the computer.
 function drawCount(): void {
-  const ready = requestsShown(state.requests?.list || []).open.filter((r) => r.status === 'proposed' && !r.problem).length;
+  const ready = readyCount(state.requests?.list || []);
   $('#review-count').textContent = ready ? String(ready) : '';
 }
 
