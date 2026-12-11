@@ -62,6 +62,14 @@ async function start(): Promise<void> {
     e.preventDefault();
     navigate(u.pathname + u.search + u.hash, { histState: a.dataset.drawer ? { drawer: true } : null });
   });
+  // a select half hidden at the edge of a scrolling area (the drawer's form) would be scrolled
+  // into view when the click focuses it, and Chrome closes a select's list when its area
+  // scrolls: the list opened and closed at once. Focusing it first, without scrolling, keeps
+  // the click from moving anything.
+  document.addEventListener('mousedown', (e) => {
+    const select = (e.target as Element | null)?.closest?.('select');
+    if (select && document.activeElement !== select) select.focus({ preventScroll: true });
+  }, true);
   window.addEventListener('popstate', () => {
     if (state.drawerGuard && state.drawerGuard() && !confirm(UNSAVED)) {
       // stay: put back the entry the user tried to leave
