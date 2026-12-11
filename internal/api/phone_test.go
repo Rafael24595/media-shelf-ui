@@ -20,8 +20,8 @@ import (
 	"media-shelf-ui/internal/store"
 )
 
-// TestRoutesOpenToThePhone fixes which routes the phone may use (ADR-0033): reading, and
-// sending photos. A route added to the API is closed to it until this list says otherwise.
+// TestRoutesOpenToThePhone fixes which routes the phone may use (ADR-0033): reading, the
+// requests too (ADR-0035), and sending photos. A route added to the API is closed to it until this list says otherwise.
 func TestRoutesOpenToThePhone(t *testing.T) {
 	want := []string{
 		"GET /api/items/{%s}",
@@ -32,6 +32,7 @@ func TestRoutesOpenToThePhone(t *testing.T) {
 		"GET /api/photos/{%s}",
 		"GET /api/photos/{%s}/thumb",
 		"GET /api/queue",
+		"GET /api/requests",
 		"GET /api/schema",
 		"GET /api/thumbs",
 		"GET /api/thumbs/{%s}",
@@ -69,7 +70,12 @@ func TestPhoneAllows(t *testing.T) {
 		{http.MethodPatch, "/api/items/movie/MOV-0001", false},
 		{http.MethodPost, "/api/items/movie", false},
 		{http.MethodGet, "/api/info", false},
-		{http.MethodGet, "/api/requests", false},
+		{http.MethodGet, "/api/requests", true},
+		{http.MethodGet, "/api/requests/REQ-20261211-0001", false}, // the list holds the proposals; the check is for deciding
+		{http.MethodPost, "/api/requests", false},
+		{http.MethodPost, "/api/requests/REQ-20261211-0001/apply", false},
+		{http.MethodPost, "/api/requests/REQ-20261211-0001/reject", false},
+		{http.MethodDelete, "/api/requests/REQ-20261211-0001", false},
 		{http.MethodPost, "/api/sync/pull", false},
 		{http.MethodGet, "/api/covers/preview", false},
 		{http.MethodGet, "/api/nothing", false},

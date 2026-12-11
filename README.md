@@ -59,8 +59,9 @@ changes it at once and the browser remembers its choice; the configured theme is
 there, and choosing it goes back to following this setting.
 
 `phone_access` opens a second, limited and encrypted listener for a phone on the home
-network (ADR-0033): it can read the collection, the queue and the wishlist and send photos to
-`pending/` or for a review-queue entry; nothing else. Off unless set:
+network (ADR-0033): it can read the collection, the queue, the wishlist, the photos and the
+review requests with their proposals (ADR-0035), and send photos to `pending/` or for a
+review-queue entry; nothing else. Proposals are applied or rejected on the computer. Off unless set:
 
 ```json
 "phone_access": { "addr": "0.0.0.0:8738" }

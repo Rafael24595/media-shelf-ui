@@ -145,7 +145,7 @@ func (s *server) routes() []route {
 		{http.MethodGet, "/api/photos/{%s}", s.photo, docPhoto, open},
 		{http.MethodGet, "/api/photos/{%s}/thumb", s.photoThumb, docPhotoThumb, open},
 		{http.MethodPost, "/api/photos", s.upload, docUpload, phoneUpload},
-		{http.MethodGet, "/api/requests", s.requestList, docRequestList, closed},
+		{http.MethodGet, "/api/requests", s.requestList, docRequestList, open},
 		{http.MethodGet, "/api/requests/{%s}", s.requestGet, docRequestGet, closed},
 		{http.MethodPost, "/api/requests", requireHeader(s.requestCreate), docRequestCreate, closed},
 		{http.MethodPost, "/api/requests/{%s}/apply", requireHeader(s.requestApply), docRequestApply, closed},
