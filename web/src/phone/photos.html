@@ -1,11 +1,12 @@
 <!-- Photos (phone/photos.ts): sending photos to catalog (pending/) or for a review-queue
      entry (review/, named after it); the only thing the phone can write (ADR-0033). -->
 <div class="photos">
+  <h3>To catalog</h3>
   <div class="row2">
     <label class="big"><input type="file" accept="image/*" capture="environment" hidden data-slot="camera">📷 Take a photo</label>
     <label class="big alt"><input type="file" accept="image/*" multiple hidden data-slot="gallery">From the gallery</label>
   </div>
-  <p class="hint">To catalog: they go to <b>pending</b>, to request a review from the computer.</p>
+  <p class="hint">They go to <b>pending</b>, to request a review from the computer.</p>
   <h3>For a review-queue entry</h3>
   <select data-slot="entry" aria-label="Review-queue entry"><template data-slot="option"><option data-slot="label"></option></template></select>
   <div class="row2">

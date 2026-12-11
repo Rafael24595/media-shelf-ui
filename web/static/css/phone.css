@@ -60,3 +60,4 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .toast { background: var(--fg); color: var(--bg); padding: 10px 12px; border-radius: 10px; font-size: 14px; }
 .toast.err { background: var(--err); color: #fff; }
 .notice.err { color: var(--err); }
+.photos > h3:first-child { margin-top: 0; }
