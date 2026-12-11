@@ -127,28 +127,36 @@ export function chipEditor(values: string[], opts: ChipOptions, onChange: (value
       }, '×'))),
       input, dl);
   }
-  // commit adds what was typed; report: say why when it cannot be read (not on blur, where
-  // the message would pull the focus back)
-  function commit(report: boolean) {
+  // commit adds what was typed. typing: the box keeps the focus to type the next value, and
+  // says why when what was typed cannot be read. Not on blur: the focus has moved on (to a
+  // select being opened, say), and taking it back would close that select.
+  function commit(typing: boolean) {
     const typed = input.value.trim();
     if (!typed) return;
     const v = read(typed);
     if (v === null) {
       input.setCustomValidity(invalid || 'Invalid value');
-      if (report) input.reportValidity();
+      if (typing) input.reportValidity();
       return;
     }
     if (!current.includes(v)) { current.push(v); onChange(current); }
     input.value = '';
     draw();
-    input.focus();
+    if (typing) input.focus();
   }
-  input.addEventListener('input', () => input.setCustomValidity(''));
+  // a suggestion picked from the list is added at once; the box keeps the focus
+  input.addEventListener('input', (e) => {
+    input.setCustomValidity('');
+    const picked = (e as InputEvent).inputType === 'insertReplacementText' || !(e as InputEvent).inputType;
+    if (picked && suggestions.includes(input.value.trim())) commit(true);
+  });
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); commit(true); }
     else if (e.key === 'Backspace' && !input.value && current.length) { current.pop(); onChange(current); draw(); input.focus(); }
   });
-  input.addEventListener('change', () => { if (suggestions.includes(input.value.trim())) commit(true); });
+  // leaving the box (change comes just before blur) adds what was typed, without taking the
+  // focus back
+  input.addEventListener('change', () => commit(false));
   input.addEventListener('blur', () => commit(false));
   draw();
   return wrap;
