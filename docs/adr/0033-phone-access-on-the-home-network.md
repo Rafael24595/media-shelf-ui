@@ -1,6 +1,6 @@
 # ADR-0033: Phone access on the home network
 
-- **Status:** Accepted; decisions 4 and 7 amended by ADR-0034 (a key per phone, the pause)
+- **Status:** Accepted; decisions 4 and 7 amended by ADR-0034 (a key per phone, the pause); 2 and 6 by ADR-0035 (the phone reads the requests)
 - **Date:** 2026-12-11
 
 ## Context
