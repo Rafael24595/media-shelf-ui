@@ -1,0 +1,161 @@
+package phone
+
+import (
+	"context"
+	"net"
+	"net/http"
+	"strings"
+	"sync"
+	"time"
+)
+
+// CookieName holds a phone's code once given.
+const CookieName = "media_shelf_phone"
+
+// codePath is where a phone gives the code.
+const codePath = "/phone/code"
+
+// Guard stands in front of the server on the phone's listener: it lets in requests that
+// carry the code, and of those only the API routes allows opens to the phone, and GETs of
+// the page and its files. Without the code a phone gets the page that asks for it.
+type Guard struct {
+	next   http.Handler
+	allows func(*http.Request) bool
+	codes  *Codes
+	hosts  map[string]bool
+	// Wait is how long a wrong code waits before its answer; wrong codes wait one after
+	// another, so guessing in parallel is not faster.
+	Wait     time.Duration
+	failures sync.Mutex
+}
+
+// NewGuard returns a guard for next. hosts are the names and addresses the phone may use
+// to reach the server (the Host header), as a guard against DNS rebinding.
+func NewGuard(next http.Handler, allows func(*http.Request) bool, codes *Codes, hosts []string) *Guard {
+	g := &Guard{next: next, allows: allows, codes: codes, hosts: map[string]bool{}, Wait: time.Second}
+	for _, h := range hosts {
+		g.hosts[strings.ToLower(h)] = true
+	}
+	return g
+}
+
+type phoneKey struct{}
+
+// FromPhone tells whether a request came through the guard, from the phone's listener.
+func FromPhone(r *http.Request) bool {
+	v, _ := r.Context().Value(phoneKey{}).(bool)
+	return v
+}
+
+func (g *Guard) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	host := r.Host
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	if !g.hosts[strings.ToLower(host)] {
+		http.Error(w, "forbidden host", http.StatusForbidden)
+		return
+	}
+	path := r.URL.Path
+	if path == codePath {
+		g.giveCode(w, r)
+		return
+	}
+	api := strings.HasPrefix(path, "/api/")
+	read := r.Method == http.MethodGet || r.Method == http.MethodHead
+	if !g.signedIn(r) {
+		switch {
+		case api || !read:
+			jsonError(w, http.StatusUnauthorized, "the phone code is needed")
+		default:
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = w.Write([]byte(codePage))
+		}
+		return
+	}
+	switch {
+	case api && !g.allows(r):
+		jsonError(w, http.StatusForbidden, "not open to the phone")
+		return
+	case !api && (path == "/swagger" || strings.HasPrefix(path, "/swagger/")):
+		http.NotFound(w, r)
+		return
+	case !api && !read:
+		jsonError(w, http.StatusForbidden, "not open to the phone")
+		return
+	}
+	g.next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), phoneKey{}, true)))
+}
+
+func (g *Guard) signedIn(r *http.Request) bool {
+	c, err := r.Cookie(CookieName)
+	return err == nil && g.codes.Matches(c.Value)
+}
+
+// giveCode takes the code from the form field code; when it is right it answers with the
+// cookie that holds it, for a year.
+func (g *Guard) giveCode(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		w.Header().Set("Allow", http.MethodPost)
+		jsonError(w, http.StatusMethodNotAllowed, "POST the code")
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 1024)
+	if err := r.ParseForm(); err != nil || !g.codes.Matches(r.PostForm.Get("code")) {
+		g.failures.Lock()
+		time.Sleep(g.Wait)
+		g.failures.Unlock()
+		jsonError(w, http.StatusUnauthorized, "wrong code")
+		return
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name: CookieName, Value: g.codes.Current(), Path: "/",
+		MaxAge: 365 * 24 * 60 * 60, Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode,
+	})
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func jsonError(w http.ResponseWriter, status int, msg string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_, _ = w.Write([]byte(`{"error":"` + msg + `"}`))
+}
+
+// codePage asks for the code, or gives the one in the address (#code=…, which the browser
+// does not send) as soon as it opens, then removes it from the address and opens the app.
+const codePage = `<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>media-shelf · phone access</title>
+<style>
+  body { font: 16px system-ui, sans-serif; margin: 0; display: grid; place-items: center; min-height: 100vh; }
+  form { width: min(90vw, 340px); display: grid; gap: 12px; }
+  h1 { font-size: 20px; margin: 0; }
+  p { margin: 0; opacity: .75; font-size: 14px; }
+  input { font: 600 22px ui-monospace, monospace; letter-spacing: .08em; padding: 10px; text-transform: uppercase; }
+  button { font-size: 17px; padding: 12px; }
+  .err { color: #c33; opacity: 1; }
+</style></head>
+<body><form id="f">
+  <h1>media-shelf</h1>
+  <p>Scan the code shown on the computer (Phone access), or type it.</p>
+  <input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX">
+  <button>Open</button>
+  <p id="msg"></p>
+</form>
+<script>
+  const f = document.getElementById('f'), input = document.getElementById('code'), msg = document.getElementById('msg');
+  async function give(code) {
+    msg.textContent = ''; msg.className = '';
+    const res = await fetch('/phone/code', { method: 'POST', body: new URLSearchParams({ code }) });
+    if (res.ok) { location.replace('/'); return; }
+    msg.textContent = 'That code is not right: check it on the computer.'; msg.className = 'err';
+  }
+  f.addEventListener('submit', (e) => { e.preventDefault(); give(input.value); });
+  const fromQR = new URLSearchParams(location.hash.slice(1)).get('code');
+  if (fromQR) { history.replaceState(null, '', location.pathname); input.value = fromQR; give(fromQR); }
+</script>
+</body></html>
+`
