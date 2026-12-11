@@ -42,19 +42,31 @@ export async function loadSchema(): Promise<void> {
   state.schema = await api<Schema>('GET', '/api/schema');
 }
 
-export async function loadMedia(media: string): Promise<Loaded> {
+// Load options. keep: when the file is still at the version loaded, keep what is loaded instead
+// of the new copy. The views drawn from it hold its objects and change them on each write;
+// replacing them without drawing the views again (a reload on coming back to the tab that
+// finds nothing new) would leave the views writing to objects nobody reads, such as the
+// counts of the navigation bar.
+export interface LoadOptions { keep?: boolean }
+
+// kept is what a loader stores: the current file when keep applies, otherwise the new one.
+export function kept<T extends { version: string }>(current: T | null | undefined, loaded: T, opts: LoadOptions = {}): T {
+  return opts.keep && current?.version === loaded.version ? current : loaded;
+}
+
+export async function loadMedia(media: string, opts: LoadOptions = {}): Promise<Loaded> {
   const c = await api<Collection>('GET', `/api/items/${media}`);
-  return (state.data[media] = { version: c.version, items: c.items });
+  return (state.data[media] = kept(state.data[media], { version: c.version, items: c.items }, opts));
 }
 
-export async function loadQueue(): Promise<Loaded> {
+export async function loadQueue(opts: LoadOptions = {}): Promise<Loaded> {
   const c = await api<Collection>('GET', '/api/queue');
-  return (state.queue = { version: c.version, items: c.items });
+  return (state.queue = kept(state.queue, { version: c.version, items: c.items }, opts));
 }
 
-export async function loadWishlist(): Promise<Wishlist> {
+export async function loadWishlist(opts: LoadOptions = {}): Promise<Wishlist> {
   const c = await api<WishlistResponse>('GET', '/api/wishlist');
-  return (state.wishlist = { version: c.version, items: c.items, owned: c.owned || {} });
+  return (state.wishlist = kept(state.wishlist, { version: c.version, items: c.items, owned: c.owned || {} }, opts));
 }
 
 export async function loadPhotos(): Promise<Photos> {
@@ -67,8 +79,8 @@ export async function loadPhotos(): Promise<Photos> {
   return state.photos;
 }
 
-export async function loadAll(): Promise<void> {
-  await Promise.all([...mediaKeys().map(loadMedia), loadQueue(), loadWishlist(), loadPhotos(), loadRequests()]);
+export async function loadAll(opts: LoadOptions = {}): Promise<void> {
+  await Promise.all([...mediaKeys().map((m) => loadMedia(m, opts)), loadQueue(opts), loadWishlist(opts), loadPhotos(), loadRequests()]);
 }
 
 export async function loadRequests(): Promise<Requests> {

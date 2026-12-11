@@ -75,12 +75,13 @@ async function start(): Promise<void> {
     if (state.drawerGuard && state.drawerGuard()) { e.preventDefault(); e.returnValue = ''; }
   });
   // reload data when coming back to the tab (another tool may have changed the files); the
-  // view is drawn again only if something changed
+  // view is drawn again only if something changed, so the files that did not change keep
+  // the objects the view is drawn from
   document.addEventListener('visibilitychange', async () => {
     if (document.visibilityState !== 'visible' || !$('#drawer').hidden) return;
     try {
       const before = dataSignature();
-      await loadAll();
+      await loadAll({ keep: true });
       if (dataSignature() !== before) { state.stale = true; route(); }
       loadReport();
     } catch { /* ignore */ }
