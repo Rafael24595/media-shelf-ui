@@ -11,6 +11,9 @@ import { LOCALE } from '../core/proposals.js';
 import { state } from '../core/state.js';
 import { Fragment, render } from '../core/template.js';
 
+// REFRESH_MS is how often the open panel asks again for the phones signed in.
+const REFRESH_MS = 10000;
+
 const OFF: PhoneStatus = { on: false, addresses: [], paused: false, devices: [] };
 
 export function renderPhone(): void {
@@ -32,7 +35,8 @@ export function renderPhone(): void {
     }
     const qr = page.slot<HTMLImageElement>('qr');
     qr.hidden = !chosen;
-    if (chosen) qr.src = `/api/phone/qr?address=${encodeURIComponent(chosen)}&n=${renewals}`;
+    const src = `/api/phone/qr?address=${encodeURIComponent(chosen)}&n=${renewals}`;
+    if (chosen && qr.getAttribute('src') !== src) qr.src = src; // the same code: no new request
     page.text('code', now.code || '').text('fingerprint', now.fingerprint || '')
       .prop('paused-note', 'hidden', !now.paused).prop('pause', 'hidden', now.paused)
       .prop('no-devices', 'hidden', now.devices.length > 0).prop('devices-part', 'hidden', now.devices.length === 0);
@@ -102,6 +106,13 @@ export function renderPhone(): void {
     void act(() => signOutPhone(), 'The phones could not be signed out', 'Every phone signed out');
   });
   draw();
-  // the list as it is now: phones may have signed in since the page started
-  void loadPhone().then(() => { if (panel.isConnected && !editing) draw(); });
+  // the list as it is now, and again while the panel is open: phones sign in from elsewhere
+  const refresh = async () => {
+    if (!panel.isConnected) { clearInterval(timer); return; }
+    if (document.hidden || editing) return;
+    await loadPhone();
+    if (panel.isConnected && !editing) draw();
+  };
+  const timer = setInterval(() => { void refresh(); }, REFRESH_MS);
+  void refresh();
 }
