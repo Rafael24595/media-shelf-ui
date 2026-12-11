@@ -20,7 +20,7 @@ import {
 import { state } from '../core/state.js';
 import { Fragment, render } from '../core/template.js';
 import { parseRoute, route } from '../core/urls.js';
-import { renderNav } from './nav.js';
+import { refreshNav, renderNav } from './nav.js';
 
 // requestForm asks a configured reviewer for a catalog, a review or a wish (only offered when
 // at least one notifier is configured). Every photo offered is sent unless the owner leaves it
@@ -150,16 +150,14 @@ export function operation(op: Operation, refs?: Map<string, string>): Node {
 // requests every POLL_MS and, when they changed, brings the cards up to date one by one
 // (refreshProposals): the others stay as they are, with the scroll and what is open, ticked
 // or being written. It pauses while the tab is hidden or the drawer is open. The
-// line under the title (pollText) says so and when it last asked.
+// line under the title (pollText) says so and when it last asked. Meanwhile, and on any other
+// page, the watch (startRequestsWatch) asks every WATCH_MS, with the tab hidden too.
 const POLL_MS = 5000;
+const WATCH_MS = 60000; // a minute: enough to hear of a proposal, and hidden tabs are throttled to it anyway
 let poll: ReturnType<typeof setTimeout> | undefined;
 
 // limits are how long a reviewer may go on (reviewerWatch), as the server reports them.
 const limits = (): Limits => ({ review: state.requests?.review_limit_seconds || 0, heartbeat: state.requests?.heartbeat_grace_seconds || 0 });
-
-// activities is what every request with its reviewer shows now (reviewerActivity), to tell
-// when one has changed, e.g. stalled since the view was drawn.
-const activities = (now: Date): string => (state.requests?.list || []).map((r) => `${r.id}:${reviewerActivity(r, now, limits())}`).join();
 
 // showPoll refreshes what changes with time alone: the poll line and the cards' notes.
 function showPoll(paused: boolean): void {
@@ -175,23 +173,50 @@ function showPoll(paused: boolean): void {
 function schedulePoll(): void {
   clearTimeout(poll);
   if (!waitingForReviewer(state.requests?.list || [], new Date(), limits())) return;
-  const drawn = activities(new Date());
   poll = setTimeout(async () => {
-    if (parseRoute(location.pathname, location.search).kind !== 'proposals') return;
-    if (document.visibilityState === 'visible' && $('#drawer').hidden) {
-      const before = dataSignature();
+    if (!onProposals()) return;
+    if (pollShown()) {
       try { await loadRequests(); } catch { /* try again on the next tick */ }
-      if (dataSignature() !== before || activities(new Date()) !== drawn) {
-        if (!refreshProposals()) {
-          state.stale = true;
-          route(); // draws the view, which schedules the next poll
-          return;
-        }
-      }
+      // the cards are compared with the requests, not with the last poll: the watch may have
+      // loaded them while the tab was hidden
+      if (!showRequests()) return;
     }
     showPoll(!$('#drawer').hidden);
     schedulePoll();
   }, POLL_MS);
+}
+
+const onProposals = (): boolean => parseRoute(location.pathname, location.search).kind === 'proposals';
+// pollShown: the page's own poll is asking (the page shown, the tab visible, no drawer)
+const pollShown = (): boolean => onProposals() && !document.hidden && $('#drawer').hidden === true;
+
+// showRequests shows the requests as loaded: on the proposals page, its cards (drawing the
+// page whole when it has to, answering false then, as that schedules the next poll); on any
+// page, the counts of the navigation bar and the tab's title.
+function showRequests(): boolean {
+  if (!onProposals()) { refreshNav(); return true; }
+  if (!refreshProposals()) {
+    state.stale = true;
+    route();
+    return false;
+  }
+  return true;
+}
+
+// startRequestsWatch asks for the requests every WATCH_MS while one is waiting for its
+// reviewer, on any page and with the tab hidden, so that the navigation bar and the tab's
+// title count a proposal as soon as it arrives. The proposals page's poll asks more often
+// while it is shown; the watch leaves it alone then.
+export function startRequestsWatch(): void {
+  const tick = async () => {
+    if (state.requests?.configured && !pollShown() && waitingForReviewer(state.requests.list, new Date(), limits())) {
+      const before = dataSignature();
+      try { await loadRequests(); } catch { /* try again on the next tick */ }
+      if (dataSignature() !== before) showRequests();
+    }
+    setTimeout(tick, WATCH_MS);
+  };
+  setTimeout(tick, WATCH_MS);
 }
 
 // signedCard draws a request's card and marks it with what it shows (cardSignature), so that
@@ -264,6 +289,12 @@ export function renderProposals(): void {
   page.text('poll-line', pollText(requests, state.requests?.checked, false, limits()));
   if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: 'start' });
   schedulePoll();
+  // coming to the page asks at once when the requests were last read a while ago, instead of
+  // waiting for the next poll (or for none, when no reviewer seemed to be working)
+  const checked = state.requests?.checked?.getTime() ?? 0;
+  if (state.requests?.configured && Date.now() - checked > POLL_MS) {
+    loadRequests().then(() => { if (onProposals()) { showRequests(); showPoll(!$('#drawer').hidden); schedulePoll(); } }, () => {});
+  }
 }
 
 // requestCard draws a request; active is true in the list of open ones, where its proposal

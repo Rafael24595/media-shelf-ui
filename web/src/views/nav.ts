@@ -10,9 +10,15 @@ import { listHref } from '../core/urls.js';
 
 // links are the bar's links in order, wherever they are now (the bar or the More menu)
 let links: HTMLAnchorElement[] = [];
+// current is the key of the entry shown as current, to draw the bar again on the same page
+let current = '';
+// the tab's own title, before the count of proposals is put in front of it
+const TITLE = document.title;
 
-// renderNav draws the bar; active is the key of the entry shown as current.
+// renderNav draws the bar; active is the key of the entry shown as current. The tab's title
+// starts with the count of proposals waiting for the owner, to see it from another tab.
 export function renderNav(active: string): void {
+  current = active;
   links = [];
   const link = (href: string, text: string, key: string, count?: number) =>
     el('a', { href, class: active === key ? 'active' : '' }, text, count !== undefined ? el('span', { class: 'count' }, count) : null);
@@ -30,9 +36,13 @@ export function renderNav(active: string): void {
   if (state.requests?.configured && (state.requests.list.length || canNotify())) {
     links.push(link('/proposals', 'Proposals', 'proposals', proposedCount()));
   }
+  document.title = proposedCount() ? `(${proposedCount()}) ${TITLE}` : TITLE;
   closeMenu();
   layoutNav();
 }
+
+// refreshNav draws the bar again for the page shown, after its counts changed.
+export const refreshNav = (): void => renderNav(current);
 
 // layoutNav puts every link back in the bar, measures them and moves those that do not fit to
 // the More menu. It runs when the bar is drawn and whenever its width or the theme changes.

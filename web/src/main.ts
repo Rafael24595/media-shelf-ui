@@ -15,6 +15,7 @@ import { loadTemplates } from './core/template.js';
 import { legacyHash, navigate, route, setRenderer } from './core/urls.js';
 import { renderRoute } from './router.js';
 import { startNav } from './views/nav.js';
+import { startRequestsWatch } from './views/proposals.js';
 
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawer(); });
 
@@ -97,6 +98,7 @@ async function start(): Promise<void> {
   route();
   loadReport();
   startSync();
+  startRequestsWatch();
 }
 
 setRenderer(renderRoute);
