@@ -22,7 +22,7 @@
 .form > .form-section, .form > .copies { grid-column: 1 / -1; }
 .form-section { display: flex; align-items: center; gap: 8px; margin-top: 22px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
 .form > .form-section:first-child { margin-top: 0; }
-.form-section h3 { margin: 0; }
+.form-section h3 { margin: 0; font-size: 12px; } /* smaller than other headings: many in one form */
 .form-section .spacer { flex: 1; }
 /* the copies (media-shelf ADR-0022): one card per copy, its fields lined up with the form's */
 .copies { display: flex; flex-direction: column; gap: 10px; }

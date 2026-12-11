@@ -45,7 +45,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 h1 { font-size: 20px; margin: 0 0 16px; }
 h2 { font-size: 16px; margin: 0 0 10px; }
 h3 { font-size: 14px; margin: 0 0 8px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
-html { scroll-padding-top: 60px; } /* keeps scrolled-to content below the sticky top bar */
+/* keeps scrolled-to content below the sticky top bar; the bar's own controls take the room
+   back, or focusing one (clicking the theme selector) would scroll the page up to clear it */
+html { --topbar-room: 60px; scroll-padding-top: var(--topbar-room); }
+.topbar, .topbar * { scroll-margin-top: calc(-1 * var(--topbar-room)); }
 .sub { color: var(--muted); font-size: 12px; }
 input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 button {
