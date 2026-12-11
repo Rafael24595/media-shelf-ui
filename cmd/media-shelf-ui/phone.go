@@ -58,7 +58,7 @@ func startPhone(ctx context.Context, c *config.Config, handler http.Handler) (*p
 	}
 	server := &http.Server{
 		Addr:              c.PhoneAccess.Addr,
-		Handler:           phone.NewGuard(handler, api.PhoneAllows, codes, hosts),
+		Handler:           phone.NewGuard(handler, api.PhoneAllows, codes, hosts, "/phone.html"),
 		TLSConfig:         &tls.Config{Certificates: []tls.Certificate{cert.TLS}, MinVersion: tls.VersionTLS12},
 		ReadHeaderTimeout: 10 * time.Second,
 	}

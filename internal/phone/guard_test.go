@@ -19,7 +19,7 @@ func newTestGuard(t *testing.T) (*Guard, *Codes, *[]*http.Request) {
 	var served []*http.Request
 	next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { served = append(served, r) })
 	allows := func(r *http.Request) bool { return r.Method == http.MethodGet && r.URL.Path == "/api/items/movie" }
-	g := NewGuard(next, allows, codes, []string{"192.168.1.34", "desktop"})
+	g := NewGuard(next, allows, codes, []string{"192.168.1.34", "desktop"}, "/phone.html")
 	g.Wait = 0
 	return g, codes, &served
 }
@@ -88,11 +88,14 @@ func TestGuardWithTheCode(t *testing.T) {
 	code := codes.Current()
 	assert.Equal(t, http.StatusOK, send(g, http.MethodGet, "/api/items/movie", code, nil).Code)
 	assert.True(t, FromPhone((*served)[0]), "marked as the phone's")
-	assert.Equal(t, http.StatusOK, send(g, http.MethodGet, "/movies", code, nil).Code, "the page and its files")
+	assert.Equal(t, http.StatusOK, send(g, http.MethodGet, "/item/movie/MOV-0001", code, nil).Code, "the page")
+	assert.Equal(t, "/phone.html", (*served)[1].URL.Path, "every address of the page is the phone's page")
+	assert.Equal(t, http.StatusOK, send(g, http.MethodGet, "/css/phone.css", code, nil).Code, "its files")
+	assert.Equal(t, "/css/phone.css", (*served)[2].URL.Path)
 	assert.Equal(t, http.StatusForbidden, send(g, http.MethodGet, "/api/info", code, nil).Code, "a route not open to the phone")
 	assert.Equal(t, http.StatusForbidden, send(g, http.MethodPost, "/movies", code, nil).Code, "writing outside the API")
 	assert.Equal(t, http.StatusNotFound, send(g, http.MethodGet, "/swagger/index.html", code, nil).Code, "no API documentation")
-	assert.Equal(t, 2, len(*served))
+	assert.Equal(t, 3, len(*served))
 
 	_, err := codes.Renew()
 	require.Nil(t, err)

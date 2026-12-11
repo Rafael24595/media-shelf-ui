@@ -1,0 +1,16 @@
+<!-- A whole record, read only (phone/record.ts): its images, its fields in the sections of the
+     item form (ADR-0032) and its copies (media-shelf ADR-0022). -->
+<article class="record">
+  <div class="images" data-slot="images">
+    <template data-slot="image"><a data-slot="link" target="_blank" rel="noopener"><img data-slot="img" alt="" loading="lazy"></a></template>
+  </div>
+  <div data-slot="sections">
+    <template data-slot="section">
+      <section><h3 data-slot="title"></h3><dl data-slot="fields"><template data-slot="field"><dt data-slot="label"></dt><dd data-slot="value"></dd></template></dl></section>
+    </template>
+  </div>
+  <section data-slot="copies-section">
+    <h3 data-slot="copies-title"></h3>
+    <div data-slot="copies"><template data-slot="copy"><div class="copy"><b data-slot="formats"></b><span data-slot="state"></span></div></template></div>
+  </section>
+</article>

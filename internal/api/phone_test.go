@@ -87,10 +87,11 @@ func TestThePhoneThroughItsGuard(t *testing.T) {
 	dataDir, schemaFile := copyTestProject(t)
 	st, err := store.New(dataDir, schemaFile)
 	require.Nil(t, err)
-	h := New(st, photos.New(""), fstest.MapFS{"index.html": {Data: []byte("shell")}}, Info{Version: "test"}, Options{}).Handler()
+	static := fstest.MapFS{"index.html": {Data: []byte("shell")}, "phone.html": {Data: []byte("phone page")}}
+	h := New(st, photos.New(""), static, Info{Version: "test"}, Options{}).Handler()
 	codes, err := phone.LoadCodes(filepath.Join(t.TempDir(), "code"))
 	require.Nil(t, err)
-	guard := phone.NewGuard(h, PhoneAllows, codes, []string{"192.168.1.34"})
+	guard := phone.NewGuard(h, PhoneAllows, codes, []string{"192.168.1.34"}, "/phone.html")
 	request := func(method, target string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(method, target, nil)
 		req.Host = "192.168.1.34:8738"
@@ -100,7 +101,9 @@ func TestThePhoneThroughItsGuard(t *testing.T) {
 		return rec
 	}
 	assert.Equal(t, http.StatusOK, request(http.MethodGet, "/api/items/movie").Code)
-	assert.Equal(t, http.StatusOK, request(http.MethodGet, "/movies").Code, "the page")
+	page := request(http.MethodGet, "/item/movie/MOV-0001")
+	assert.Equal(t, http.StatusOK, page.Code)
+	assert.Inside(t, "phone page", page.Body.String(), "the phone's page, not the computer's")
 	assert.Equal(t, http.StatusForbidden, request(http.MethodGet, "/api/info").Code)
 	assert.Equal(t, http.StatusForbidden, request(http.MethodPatch, "/api/items/movie/MOV-0001").Code)
 }

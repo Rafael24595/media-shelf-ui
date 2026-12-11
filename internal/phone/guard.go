@@ -4,6 +4,7 @@ import (
 	"context"
 	"net"
 	"net/http"
+	pathpkg "path"
 	"strings"
 	"sync"
 	"time"
@@ -17,12 +18,14 @@ const codePath = "/phone/code"
 
 // Guard stands in front of the server on the phone's listener: it lets in requests that
 // carry the code, and of those only the API routes allows opens to the phone, and GETs of
-// the page and its files. Without the code a phone gets the page that asks for it.
+// the page and its files. Every address of the page (a path without a file extension) is
+// served the phone's own page. Without the code a phone gets the page that asks for it.
 type Guard struct {
 	next   http.Handler
 	allows func(*http.Request) bool
 	codes  *Codes
 	hosts  map[string]bool
+	page   string
 	// Wait is how long a wrong code waits before its answer; wrong codes wait one after
 	// another, so guessing in parallel is not faster.
 	Wait     time.Duration
@@ -30,9 +33,10 @@ type Guard struct {
 }
 
 // NewGuard returns a guard for next. hosts are the names and addresses the phone may use
-// to reach the server (the Host header), as a guard against DNS rebinding.
-func NewGuard(next http.Handler, allows func(*http.Request) bool, codes *Codes, hosts []string) *Guard {
-	g := &Guard{next: next, allows: allows, codes: codes, hosts: map[string]bool{}, Wait: time.Second}
+// to reach the server (the Host header), as a guard against DNS rebinding; page is the path
+// of the phone's page among the server's files (/phone.html).
+func NewGuard(next http.Handler, allows func(*http.Request) bool, codes *Codes, hosts []string, page string) *Guard {
+	g := &Guard{next: next, allows: allows, codes: codes, hosts: map[string]bool{}, page: page, Wait: time.Second}
 	for _, h := range hosts {
 		g.hosts[strings.ToLower(h)] = true
 	}
@@ -84,6 +88,9 @@ func (g *Guard) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case !api && !read:
 		jsonError(w, http.StatusForbidden, "not open to the phone")
 		return
+	}
+	if !api && pathpkg.Ext(path) == "" {
+		r.URL.Path = g.page // the page's own addresses: /, /item/movie/MOV-0001, /photos…
 	}
 	g.next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), phoneKey{}, true)))
 }
