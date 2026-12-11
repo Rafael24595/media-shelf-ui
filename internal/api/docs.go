@@ -27,6 +27,7 @@ const (
 	tagRequests = "requests"
 	tagSync     = "sync"
 	tagImages   = "images"
+	tagPhone    = "phone"
 )
 
 const (
@@ -77,6 +78,7 @@ func definition(version string) swagger.OpenAPI3ViewerOption {
 			{Name: tagRequests, Description: "review requests and proposals (ADR-0008)"},
 			{Name: tagImages, Description: "the images of each item, one folder per id (ADR-0015)"},
 			{Name: tagSync, Description: "publishing and downloading the data with the configured commands (ADR-0014)"},
+			{Name: tagPhone, Description: "the phone's access on the home network, for the computer's panel (ADR-0033)"},
 		}
 		return nil
 	}
@@ -306,6 +308,22 @@ var (
 		Description: "The version of every cover thumbnail, by row id (ADR-0017); empty without images_dir.",
 		Tags:        docs.DocTags(tagImages),
 		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[thumbListResponse]()}),
+	}
+	docPhone = docs.DocRoute{
+		Description: "Whether the phone's listener is on, the addresses to open on the phone, the code and the certificate's fingerprint. The computer's only.",
+		Tags:        docs.DocTags(tagPhone),
+		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[phoneResponse]()}),
+	}
+	docPhoneRenew = docs.DocRoute{
+		Description: "Makes a new code, which signs out every phone. Needs the X-Media-Shelf header.",
+		Tags:        docs.DocTags(tagPhone),
+		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[phoneResponse]()}, docs.StatusNotFound),
+	}
+	docPhoneQR = docs.DocRoute{
+		Description: "The QR code (SVG) of an address with the code in its fragment, to open it from the phone's camera.",
+		Tags:        docs.DocTags(tagPhone),
+		Query:       docs.DocParameters{"address": "one of the addresses of GET /api/phone"},
+		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocText("the QR code")}, docs.StatusNotFound),
 	}
 	docThumb = docs.DocRoute{
 		Description: "The thumbnail of an item's cover (JPEG, made when missing or stale). Asked with ?v=<version> it may be cached for good.",

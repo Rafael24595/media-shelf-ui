@@ -62,6 +62,7 @@ type server struct {
 	sync      *remote.Remote // nil: no sync configured
 	img       *images.Gallery
 	covers    *covers.Finder // nil: no cover lookup
+	phone     PhoneAccess    // nil: the phone's listener is off (ADR-0033)
 	info      Info
 }
 
@@ -72,6 +73,7 @@ type Options struct {
 	Images    *images.Gallery   // item images (nil or not configured: none, ADR-0015)
 	Covers    *covers.Finder    // cover lookup in the configured sources (nil: none, ADR-0015, ADR-0016)
 	Theme     string            // the default theme of the page ("": system, ADR-0024)
+	Phone     PhoneAccess       // the phone's listener, for the computer's panel (nil: off, ADR-0033)
 }
 
 // New returns the router serving the API and the web UI. Requests live in the photo folder
@@ -80,6 +82,7 @@ func New(st *store.Store, ph *photos.Library, static fs.FS, info Info, opts Opti
 	s := &server{st: st, ph: ph, rq: requests.New(ph.Root()), notifiers: opts.Notifiers, info: info}
 	s.sync = opts.Sync
 	s.covers = opts.Covers
+	s.phone = opts.Phone
 	s.img = opts.Images
 	if s.img == nil {
 		s.img = images.New("")
@@ -153,6 +156,9 @@ func (s *server) routes() []route {
 		{http.MethodPost, "/api/sync/check", requireHeader(s.syncCheck), docSyncCheck, closed},
 		{http.MethodPost, "/api/sync/publish", requireHeader(s.syncPublish), docSyncPublish, closed},
 		{http.MethodPost, "/api/sync/pull", requireHeader(s.syncPull), docSyncPull, closed},
+		{http.MethodGet, "/api/phone", s.phoneGet, docPhone, closed},
+		{http.MethodPost, "/api/phone/code", requireHeader(s.phoneRenew), docPhoneRenew, closed},
+		{http.MethodGet, "/api/phone/qr", s.phoneQR, docPhoneQR, closed},
 	}
 }
 

@@ -18,22 +18,37 @@ import (
 	"media-shelf-ui/internal/phone"
 )
 
-// phoneAccess is the phone's listener as started (ADR-0033).
+// phoneAccess is the phone's listener (ADR-0033): what the computer's panel shows (it is
+// api.PhoneAccess) and what servePhone needs.
 type phoneAccess struct {
+	addr  string
 	codes *phone.Codes
 	cert  *phone.Certificate
+	hosts []string // the Host values a phone may use
 	urls  []string // what to open on the phone, one per private address
 }
 
-// startPhone starts the phone's encrypted listener in front of handler, when it is
-// configured, and stops it when ctx ends. Its code, certificate and key live in the folder
-// phone-access next to the configuration file.
-func startPhone(ctx context.Context, c *config.Config, handler http.Handler) (*phoneAccess, error) {
+func (p *phoneAccess) Addresses() []string { return p.urls }
+func (p *phoneAccess) Code() string        { return p.codes.Current() }
+func (p *phoneAccess) Fingerprint() string { return p.cert.Fingerprint }
+func (p *phoneAccess) Renew() error {
+	_, err := p.codes.Renew()
+	return err
+}
+
+// preparePhone reads or makes the phone listener's code and certificate, when it is
+// configured; nil when it is off. They live in the folder phone-access next to the
+// configuration file.
+func preparePhone(c *config.Config) (*phoneAccess, error) {
 	if !c.PhoneAccessOn() {
 		return nil, nil
 	}
 	if c.Source == "" {
 		return nil, errors.New("phone access needs a configuration file, to keep its code and certificate next to it")
+	}
+	_, port, err := net.SplitHostPort(c.PhoneAccess.Addr)
+	if err != nil {
+		return nil, fmt.Errorf("phone_access.addr: %w", err)
 	}
 	dir := filepath.Join(filepath.Dir(c.Source), "phone-access")
 	codes, err := phone.LoadCodes(filepath.Join(dir, "code"))
@@ -46,25 +61,26 @@ func startPhone(ctx context.Context, c *config.Config, handler http.Handler) (*p
 	if err != nil {
 		return nil, err
 	}
-	_, port, err := net.SplitHostPort(c.PhoneAccess.Addr)
-	if err != nil {
-		return nil, fmt.Errorf("phone_access.addr: %w", err)
-	}
-	hosts := []string{"127.0.0.1", host}
-	p := &phoneAccess{codes: codes, cert: cert}
+	p := &phoneAccess{addr: c.PhoneAccess.Addr, codes: codes, cert: cert, hosts: []string{"127.0.0.1", host}, urls: []string{}}
 	for _, ip := range ips {
-		hosts = append(hosts, ip.String())
+		p.hosts = append(p.hosts, ip.String())
 		p.urls = append(p.urls, "https://"+net.JoinHostPort(ip.String(), port)+"/")
 	}
+	return p, nil
+}
+
+// servePhone starts the phone's encrypted listener in front of handler and stops it when
+// ctx ends.
+func servePhone(ctx context.Context, p *phoneAccess, handler http.Handler) error {
 	server := &http.Server{
-		Addr:              c.PhoneAccess.Addr,
-		Handler:           phone.NewGuard(handler, api.PhoneAllows, codes, hosts, "/phone.html"),
-		TLSConfig:         &tls.Config{Certificates: []tls.Certificate{cert.TLS}, MinVersion: tls.VersionTLS12},
+		Addr:              p.addr,
+		Handler:           phone.NewGuard(handler, api.PhoneAllows, p.codes, p.hosts, "/phone.html"),
+		TLSConfig:         &tls.Config{Certificates: []tls.Certificate{p.cert.TLS}, MinVersion: tls.VersionTLS12},
 		ReadHeaderTimeout: 10 * time.Second,
 	}
-	listener, err := net.Listen("tcp", c.PhoneAccess.Addr)
+	listener, err := net.Listen("tcp", p.addr)
 	if err != nil {
-		return nil, fmt.Errorf("phone access: %w", err)
+		return fmt.Errorf("phone access: %w", err)
 	}
 	go func() {
 		if err := server.ServeTLS(listener, "", ""); err != nil && !errors.Is(err, http.ErrServerClosed) {
@@ -77,7 +93,7 @@ func startPhone(ctx context.Context, c *config.Config, handler http.Handler) (*p
 		defer cancel()
 		_ = server.Shutdown(stop)
 	}()
-	if cert.Renewed {
+	if p.cert.Renewed {
 		log.Messagef("phone access: new certificate; phones will warn once more about it")
 	}
 	if len(p.urls) == 0 {
@@ -86,6 +102,7 @@ func startPhone(ctx context.Context, c *config.Config, handler http.Handler) (*p
 	for _, u := range p.urls {
 		log.Messagef("phone access: %s", u)
 	}
-	log.Messagef("phone access: certificate %s", cert.Fingerprint)
-	return p, nil
+	log.Messagef("phone access: certificate %s", p.cert.Fingerprint)
+	log.Messagef("phone access: the code and its QR are in Phone access, on the computer")
+	return nil
 }

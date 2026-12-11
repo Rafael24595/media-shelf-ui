@@ -87,7 +87,16 @@ func runServe(args []string) int {
 		syncer = remote.New(*c.Sync)
 	}
 	library, gallery := photos.New(c.PhotosDir), images.New(c.ImagesDir)
-	route := api.New(st, library, ui, api.Info{Version: version, DataDir: c.DataDir, SchemaFile: c.SchemaFile, PhotosDir: c.PhotosDir, ImagesDir: c.ImagesDir, ConfigFile: c.Source}, api.Options{Notifiers: c.Notifiers, Sync: syncer, Images: gallery, Covers: finder, Theme: c.Theme})
+	phoneOn, err := preparePhone(c)
+	if err != nil {
+		log.Warningf("%v; phone access disabled", err)
+		phoneOn = nil
+	}
+	var phoneOpt api.PhoneAccess // a nil *phoneAccess would not be a nil interface
+	if phoneOn != nil {
+		phoneOpt = phoneOn
+	}
+	route := api.New(st, library, ui, api.Info{Version: version, DataDir: c.DataDir, SchemaFile: c.SchemaFile, PhotosDir: c.PhotosDir, ImagesDir: c.ImagesDir, ConfigFile: c.Source}, api.Options{Notifiers: c.Notifiers, Sync: syncer, Images: gallery, Covers: finder, Theme: c.Theme, Phone: phoneOpt})
 
 	log.Messagef("media-shelf-ui %s", version)
 	log.Messagef("data:   %s", c.DataDir)
@@ -115,8 +124,10 @@ func runServe(args []string) int {
 	stop, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 
-	if _, err := startPhone(stop, c, route.Handler()); err != nil {
-		log.Warningf("%v; phone access disabled", err)
+	if phoneOn != nil {
+		if err := servePhone(stop, phoneOn, route.Handler()); err != nil {
+			log.Warningf("%v; phone access disabled", err)
+		}
 	}
 
 	openUI := !*noBrowser && c.ShouldOpenBrowser()

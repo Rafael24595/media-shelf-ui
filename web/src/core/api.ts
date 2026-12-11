@@ -1,6 +1,6 @@
 // HTTP access to the server (/api/...) and the loaders that fill state from it.
 
-import type { Collection, ErrorResponse, PhotoList, RequestList, Schema, ThumbList, WishlistResponse } from './api-types.js';
+import type { Collection, ErrorResponse, PhoneStatus, PhotoList, RequestList, Schema, ThumbList, WishlistResponse } from './api-types.js';
 import { mediaKeys } from './model.js';
 import { state, type Loaded, type Photos, type Requests, type Wishlist } from './state.js';
 
@@ -102,6 +102,21 @@ export async function postJSON<T>(url: string, body: unknown): Promise<T> {
   if (!r.ok) throw new Error(out.error || out.message || r.statusText);
   for (const fn of writeListeners) fn();
   return out as T;
+}
+
+// loadPhone fills state.phone with the phone's access (ADR-0033); off when it cannot be read.
+export async function loadPhone(): Promise<PhoneStatus> {
+  try {
+    state.phone = await api<PhoneStatus>('GET', '/api/phone');
+  } catch {
+    state.phone = { on: false, addresses: [] };
+  }
+  return state.phone;
+}
+
+// renewPhoneCode makes a new code, which signs out every phone.
+export async function renewPhoneCode(): Promise<PhoneStatus> {
+  return (state.phone = await postJSON<PhoneStatus>('/api/phone/code', {}));
 }
 
 // loadThumbs fills state.thumbs with the version of every cover thumbnail, by id (ADR-0017);

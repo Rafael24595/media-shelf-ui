@@ -9,6 +9,7 @@ import { renderCollection } from './views/collection.js';
 import { renderHome } from './views/home.js';
 import { openItem } from './views/item.js';
 import { renderNav } from './views/nav.js';
+import { renderPhone } from './views/phone.js';
 import { renderPhotos } from './views/photos.js';
 import { renderProposals } from './views/proposals.js';
 import { renderQueue } from './views/queue.js';
@@ -45,6 +46,9 @@ export function renderRoute(): void {
     } else if (r.kind === 'proposals') {
       renderNav('proposals');
       renderProposals();
+    } else if (r.kind === 'phone') {
+      renderNav('phone');
+      renderPhone();
     } else if (r.kind === 'home') {
       renderNav('home');
       renderHome();

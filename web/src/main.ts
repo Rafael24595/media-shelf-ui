@@ -5,7 +5,7 @@
 import { closeDrawer } from './components/drawer.js';
 import { loadReport } from './components/status.js';
 import { startSync } from './components/sync.js';
-import { loadAll, loadSchema } from './core/api.js';
+import { loadAll, loadPhone, loadSchema } from './core/api.js';
 import { $, el } from './core/dom.js';
 import { UNSAVED } from './core/labels.js';
 import { dataSignature } from './core/model.js';
@@ -43,8 +43,9 @@ async function start(): Promise<void> {
       'components/photo-picker',
       'components/sync-bar',
       'components/item-images',
+      'views/phone',
     )]);
-    await loadAll();
+    await Promise.all([loadAll(), loadPhone()]);
   } catch (err) {
     $('#view').replaceChildren(el('div', { class: 'notice err' }, 'The data could not be loaded: ' + (err instanceof Error ? err.message : String(err))));
     return;

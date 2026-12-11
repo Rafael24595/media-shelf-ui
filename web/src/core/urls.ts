@@ -19,7 +19,7 @@ import { state } from './state.js';
 
 // Route is what an address shows (parseRoute): key identifies the main view.
 export type Route =
-  | { kind: 'home' | 'queue' | 'validate' | 'photos' | 'proposals' | 'notfound'; key: string }
+  | { kind: 'home' | 'queue' | 'validate' | 'photos' | 'proposals' | 'phone' | 'notfound'; key: string }
   | { kind: 'collection'; media: string; id: string | null; key: string }
   | { kind: 'wishlist'; id: string | null; key: string }; // id 'new' for a new wish
 
@@ -43,6 +43,7 @@ export function parseRoute(pathname: string, search: string): Route {
   if (parts.length === 1 && parts[0] === 'validate') return { kind: 'validate', key: '/validate' };
   if (parts.length === 1 && parts[0] === 'photos') return { kind: 'photos', key: '/photos' };
   if (parts.length === 1 && parts[0] === 'proposals') return { kind: 'proposals', key: '/proposals' };
+  if (parts.length === 1 && parts[0] === 'phone') return { kind: 'phone', key: '/phone' };
   if (parts[0] === 'wishlist' && parts.length <= 2) return { kind: 'wishlist', id: parts[1] || null, key: '/wishlist' + search };
   const media = parts[0] === undefined ? undefined : mediaOfSlug(parts[0]);
   if (media && parts.length <= 2) {

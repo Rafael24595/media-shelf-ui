@@ -193,6 +193,9 @@ func TestOpenAPIDocumentation(t *testing.T) {
 		"/api/sync/check":                             {"post"},
 		"/api/sync/publish":                           {"post"},
 		"/api/sync/pull":                              {"post"},
+		"/api/phone":                                  {"get"},
+		"/api/phone/code":                             {"post"},
+		"/api/phone/qr":                               {"get"},
 	}
 	documented := 0
 	for path, methods := range routes {

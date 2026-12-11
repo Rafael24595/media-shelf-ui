@@ -1,0 +1,15 @@
+/* Phone access on the computer (views/phone.ts; ADR-0033). */
+.phone-panel { max-width: 860px; }
+.phone-panel .lead { max-width: 70ch; }
+.phone-grid { display: flex; gap: 28px; align-items: flex-start; flex-wrap: wrap; margin: 16px 0; }
+.phone-grid .qr { width: 260px; height: 260px; image-rendering: pixelated; border: 1px solid var(--line); background: #fff; }
+.phone-grid dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 12px 16px; flex: 1; min-width: 280px; }
+.phone-grid dt { color: var(--muted); }
+.phone-grid dd { margin: 0; }
+.phone-panel .code { font: 600 26px ui-monospace, monospace; letter-spacing: .08em; }
+.phone-panel .fingerprint { font-size: 12px; overflow-wrap: anywhere; }
+.phone-panel .addresses { display: flex; gap: 6px; flex-wrap: wrap; }
+.phone-panel .address { font: 14px ui-monospace, monospace; }
+.phone-panel .address.on { font-weight: 700; }
+.phone-panel .muted { color: var(--muted); font-size: 13px; max-width: 70ch; }
+.phone-panel pre { background: var(--bg); border: 1px solid var(--line); padding: 8px 12px; display: inline-block; }

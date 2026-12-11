@@ -1,7 +1,7 @@
 // The single mutable state of the page. Data comes from the API; what is shown comes from
 // the URL (see router.ts); nothing here is persisted.
 
-import type { Item, Photo, Report, Request, RequestList, Schema } from './api-types.js';
+import type { Item, Photo, PhoneStatus, Report, Request, RequestList, Schema } from './api-types.js';
 import type { ListView } from './listview.js';
 
 // Requests is GET /api/requests as the page keeps it: list is its requests (empty when they
@@ -39,6 +39,7 @@ export interface State {
   report: Report | null;        // validation report (status badge, Validation)
   photos: Photos | null;
   requests: Requests | null;
+  phone: PhoneStatus | null; // GET /api/phone: the phone's access, for the panel (ADR-0033)
   thumbs: Record<string, string> | null; // id -> version of its cover thumbnail, from /api/thumbs (ADR-0017)
   view: Record<string, ListView>; // media -> list state parsed from the URL
   selected: Record<string, Set<string>>; // media -> ids selected (not part of the URL)
@@ -61,6 +62,7 @@ export const state: State = {
   report: null,
   photos: null,
   requests: null,
+  phone: null,
   thumbs: null,
   view: {},
   selected: {},

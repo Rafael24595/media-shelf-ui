@@ -28,6 +28,7 @@ describe('parseRoute', () => {
     ['/', '', { kind: 'home', key: '/' }],
     ['/queue', '?reason=duplicate', { kind: 'queue', key: '/queue?reason=duplicate' }],
     ['/validate', '', { kind: 'validate', key: '/validate' }],
+    ['/phone', '', { kind: 'phone', key: '/phone' }],
     ['/photos', '', { kind: 'photos', key: '/photos' }],
     ['/proposals', '', { kind: 'proposals', key: '/proposals' }],
     ['/movies', '?page=2', { kind: 'collection', media: 'movie', id: null, key: '/movies?page=2' }],

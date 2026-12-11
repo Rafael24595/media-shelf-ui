@@ -1,8 +1,10 @@
 package api
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"path/filepath"
 	"sort"
 	"testing"
@@ -106,4 +108,65 @@ func TestThePhoneThroughItsGuard(t *testing.T) {
 	assert.Inside(t, "phone page", page.Body.String(), "the phone's page, not the computer's")
 	assert.Equal(t, http.StatusForbidden, request(http.MethodGet, "/api/info").Code)
 	assert.Equal(t, http.StatusForbidden, request(http.MethodPatch, "/api/items/movie/MOV-0001").Code)
+}
+
+// fakePhone is a phone access for the panel's routes.
+type fakePhone struct {
+	code    string
+	renewed int
+}
+
+func (f *fakePhone) Addresses() []string { return []string{"https://192.168.1.34:8738/"} }
+func (f *fakePhone) Code() string        { return f.code }
+func (f *fakePhone) Fingerprint() string { return "AB:CD" }
+func (f *fakePhone) Renew() error {
+	f.renewed++
+	f.code = "ZZZZYYYYXXXX"
+	return nil
+}
+
+func TestThePhonePanel(t *testing.T) {
+	dataDir, schemaFile := copyTestProject(t)
+	st, err := store.New(dataDir, schemaFile)
+	require.Nil(t, err)
+	local := func(h http.Handler, method, target string, header bool) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, target, nil)
+		req.Host = "127.0.0.1:8737"
+		if header {
+			req.Header.Set(UploadHeader, "1")
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+
+	read := func(rec *httptest.ResponseRecorder) phoneResponse {
+		var out phoneResponse
+		require.Nil(t, json.Unmarshal(rec.Body.Bytes(), &out))
+		return out
+	}
+
+	off := New(st, photos.New(""), fstest.MapFS{}, Info{}, Options{}).Handler()
+	assert.False(t, read(local(off, http.MethodGet, "/api/phone", false)).On)
+	assert.Equal(t, http.StatusNotFound, local(off, http.MethodPost, "/api/phone/code", true).Code)
+
+	fake := &fakePhone{code: "K7M2P9XQ4DTR"}
+	on := New(st, photos.New(""), fstest.MapFS{}, Info{}, Options{Phone: fake}).Handler()
+	status := read(local(on, http.MethodGet, "/api/phone", false))
+	assert.True(t, status.On)
+	assert.Equal(t, "K7M2-P9XQ-4DTR", status.Code)
+	assert.Equal(t, "https://192.168.1.34:8738/", status.Addresses[0])
+	assert.Equal(t, "AB:CD", status.Fingerprint)
+
+	assert.Equal(t, http.StatusForbidden, local(on, http.MethodPost, "/api/phone/code", false).Code, "needs the header")
+	renewed := local(on, http.MethodPost, "/api/phone/code", true)
+	assert.Equal(t, http.StatusOK, renewed.Code)
+	assert.Equal(t, 1, fake.renewed)
+	assert.Equal(t, "ZZZZ-YYYY-XXXX", read(renewed).Code)
+
+	svg := local(on, http.MethodGet, "/api/phone/qr?address="+url.QueryEscape("https://192.168.1.34:8738/"), false)
+	assert.Equal(t, http.StatusOK, svg.Code)
+	assert.Equal(t, "image/svg+xml", svg.Header().Get("Content-Type"))
+	assert.Inside(t, "<svg", svg.Body.String())
+	assert.Equal(t, http.StatusNotFound, local(on, http.MethodGet, "/api/phone/qr?address=https://evil/", false).Code)
 }

@@ -1,0 +1,30 @@
+<!-- Phone access (views/phone.ts; ADR-0033): what to open on the phone, as a QR code with the
+     code in it, the address and the code to type, and the certificate's fingerprint. -->
+<section class="phone-panel">
+  <h1>Phone access</h1>
+  <div data-slot="on">
+    <p class="lead">Scan the code with the phone's camera, on the home Wi-Fi. It can look the collection up and send photos to catalog or for a review entry; nothing else.</p>
+    <div class="phone-grid">
+      <img class="qr" data-slot="qr" alt="QR code to open media-shelf on the phone">
+      <dl>
+        <dt>Address</dt>
+        <dd>
+          <div class="addresses" data-slot="addresses"><template data-slot="address"><button type="button" class="address" data-slot="label"></button></template></div>
+        </dd>
+        <dt>Code</dt>
+        <dd><span class="code" data-slot="code"></span></dd>
+        <dt>Certificate</dt>
+        <dd><code class="fingerprint" data-slot="fingerprint"></code>
+          <p class="muted">The phone warns about this certificate the first time: its details must show this fingerprint (SHA-256). A new one is made when the computer's address changes.</p></dd>
+      </dl>
+    </div>
+    <p class="muted">Anyone on your network with the code can read the collection and send photos. A new code signs every phone out.</p>
+    <button type="button" data-slot="renew">New code</button>
+  </div>
+  <div data-slot="off">
+    <p class="lead">Phone access is off. To look the collection up and send photos from a phone on the home network, add this to the configuration and start again:</p>
+    <pre>"phone_access": { "addr": "0.0.0.0:8738" }</pre>
+    <p class="muted">Windows asks once to let the program through its firewall: allow it on private networks only.</p>
+  </div>
+  <p class="muted" data-slot="none">No private address was found: is the computer on the home network?</p>
+</section>

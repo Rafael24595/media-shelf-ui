@@ -358,3 +358,12 @@ export interface RequestList {
   heartbeat_grace_seconds: number;
   requests: Request[];
 }
+
+// PhoneStatus is GET /api/phone (api.phoneResponse; ADR-0033): the phone's access as the
+// computer's panel shows it.
+export interface PhoneStatus {
+  on: boolean;
+  addresses: string[];
+  code?: string;        // in groups: K7M2-P9XQ-4DTR
+  fingerprint?: string; // the certificate's SHA-256, AB:CD:…
+}
