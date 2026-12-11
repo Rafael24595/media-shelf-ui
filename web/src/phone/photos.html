@@ -1,5 +1,6 @@
 <!-- Photos (phone/photos.ts): sending photos to catalog (pending/) or for a review-queue
-     entry (review/, named after it); the only thing the phone can write (ADR-0033). -->
+     entry (review/, named after it), the only thing the phone can write (ADR-0033); and the
+     photos waiting in those folders on the computer (ADR-0035). -->
 <div class="photos">
   <h3>To catalog</h3>
   <div class="row2">
@@ -16,4 +17,13 @@
   <p class="hint">They go to <b>review</b>, named after the entry.</p>
   <h3 data-slot="sent-title">Sent now</h3>
   <div class="sent" data-slot="sent"><template data-slot="thumb"><img data-slot="img" alt=""></template></div>
+  <div data-slot="folders">
+    <template data-slot="folder">
+      <section>
+        <h3 data-slot="title"></h3>
+        <p class="hint" data-slot="empty"></p>
+        <div class="sent" data-slot="photos"><template data-slot="photo"><a data-slot="link" target="_blank" rel="noopener"><img data-slot="img" alt="" loading="lazy"></a></template></div>
+      </section>
+    </template>
+  </div>
 </div>

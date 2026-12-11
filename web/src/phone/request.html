@@ -1,0 +1,34 @@
+<!-- A request and its proposal, read only (phone/request.ts; ADR-0035): what was asked, the
+     photos and entries it names, and each proposed operation; decided on the computer. -->
+<article class="record request">
+  <p class="head"><span class="chip" data-slot="status"></span> <span class="s" data-slot="sub"></span></p>
+  <p class="notice err" data-slot="problem"></p>
+  <section data-slot="note-part"><h3>Note</h3><p class="text" data-slot="note"></p></section>
+  <section data-slot="entries-part">
+    <h3>Entries</h3>
+    <ul class="links" data-slot="entries"><template data-slot="entry"><li><a data-slot="link"></a></li></template></ul>
+  </section>
+  <div class="images" data-slot="images">
+    <template data-slot="image"><a data-slot="link" target="_blank" rel="noopener"><img data-slot="img" alt="" loading="lazy"></a></template>
+  </div>
+  <section data-slot="failure-part"><h3>Failure</h3><p class="text" data-slot="failure"></p></section>
+  <section data-slot="proposal-part">
+    <h3 data-slot="proposal-title"></h3>
+    <p class="text" data-slot="summary"></p>
+    <div data-slot="ops">
+      <template data-slot="op">
+        <div class="op">
+          <p class="op-head"><b data-slot="verb"></b><span data-slot="title"></span><span class="s" data-slot="detail"></span> <span class="chip" data-slot="result"></span></p>
+          <p class="text" data-slot="description"></p>
+          <p class="text" data-slot="question"></p>
+          <dl data-slot="changes"><template data-slot="change"><dt data-slot="field"></dt><dd><s data-slot="from"></s> → <span data-slot="to"></span></dd></template></dl>
+          <dl data-slot="fields"><template data-slot="field"><dt data-slot="name"></dt><dd data-slot="value"></dd></template></dl>
+          <p class="why" data-slot="why"></p>
+          <ul class="links" data-slot="evidence"><template data-slot="source"><li><a data-slot="link" target="_blank" rel="noopener"></a><span data-slot="text"></span></li></template></ul>
+        </div>
+      </template>
+    </div>
+  </section>
+  <section data-slot="review-part"><h3>Your comment</h3><p class="text" data-slot="comment"></p></section>
+  <p class="hint" data-slot="decide">Apply or reject it on the computer, in Proposals.</p>
+</article>

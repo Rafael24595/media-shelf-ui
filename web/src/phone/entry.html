@@ -1,0 +1,18 @@
+<!-- A review-queue entry, read only (phone/entry.ts; ADR-0035): its photos, what it asks and its
+     fields; photos for it are sent from Photos. -->
+<article class="record">
+  <div class="images" data-slot="images">
+    <template data-slot="image"><a data-slot="link" target="_blank" rel="noopener"><img data-slot="img" alt="" loading="lazy"></a></template>
+  </div>
+  <section data-slot="description-part"><h3>Description</h3><p class="text" data-slot="description"></p></section>
+  <section data-slot="question-part"><h3>Question</h3><p class="text" data-slot="question"></p></section>
+  <section>
+    <h3>Entry</h3>
+    <dl data-slot="fields"><template data-slot="field"><dt data-slot="label"></dt><dd data-slot="value"></dd></template></dl>
+  </section>
+  <section data-slot="related-part">
+    <h3>Related</h3>
+    <ul class="links" data-slot="related"><template data-slot="item"><li><a data-slot="link"></a></li></template></ul>
+  </section>
+  <a class="big alt" data-slot="send">📷 Send a photo for it</a>
+</article>

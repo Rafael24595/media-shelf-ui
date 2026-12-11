@@ -1,8 +1,9 @@
 import { strict as assert } from 'node:assert';
 import { describe, it } from 'node:test';
 
-import type { Column, Item } from '../src/core/api-types.js';
+import type { Column, Item, Request } from '../src/core/api-types.js';
 import { phoneState, seenWhen } from '../src/core/phone.js';
+import { entrySub, entryTitle, entryValue, firstLine, newestFirst, queueShown, requestStatus, requestSub, requestTitle, requestsShown } from '../src/phone/review-show.js';
 import { browse, copiesShown, fold, ordered, shown, subtitle } from '../src/phone/show.js';
 
 const movies: Item[] = [
@@ -107,5 +108,48 @@ describe('phoneState', () => {
     assert.equal(phoneState({ on: false, paused: true }), 'off');
     assert.equal(phoneState({ on: true, paused: false }), 'on');
     assert.equal(phoneState({ on: true, paused: true }), 'paused');
+  });
+});
+
+describe('the review pages (ADR-0035)', () => {
+  const entry = (id: string, status: string, more: Record<string, string> = {}) => ({ id, status, ...more });
+  it('list the open entries, or all with the open first, newest first', () => {
+    const items = [entry('REV-0001', 'open'), entry('REV-0002', 'resolved'), entry('REV-0003', 'open'), entry('REV-0004', 'discarded')];
+    assert.deepEqual(queueShown(items, false).map((e) => e.id), ['REV-0003', 'REV-0001']);
+    assert.deepEqual(queueShown(items, true).map((e) => e.id), ['REV-0003', 'REV-0001', 'REV-0004', 'REV-0002']);
+  });
+  it('name an entry by its description, else its question', () => {
+    assert.equal(entryTitle(entry('REV-0001', 'open', { description: 'A box set\nsecond line', question: 'Which?' })), 'A box set');
+    assert.equal(entryTitle(entry('REV-0001', 'open', { question: 'Which films?' })), 'Which films?');
+    assert.equal(entryTitle(entry('REV-0001', 'open')), 'REV-0001');
+    assert.equal(firstLine('x'.repeat(100), 10), `${'x'.repeat(9)}…`);
+    assert.equal(entrySub(entry('REV-0001', 'resolved', { reason: 'box_set_contents', media_type: 'movie' }), 2),
+      'REV-0001 · Box set contents · Movie · Resolved · 2 photos');
+    assert.equal(entrySub(entry('REV-0001', 'open'), 0), 'REV-0001');
+    assert.equal(entryValue('reason', 'needs_check'), 'Needs check');
+    assert.equal(entryValue('notes', ''), '—');
+  });
+  it('list the requests that need something first, newest first', () => {
+    const req = (id: string, status: string, created: string, more = {}) =>
+      ({ contract: '', id, kind: 'review', status, created, photos: [], entries: [], ...more }) as Request;
+    const shown = requestsShown([
+      req('REQ-1', 'applied', '2026-12-01T10:00:00Z'), req('REQ-2', 'proposed', '2026-12-02T10:00:00Z'),
+      req('REQ-3', 'pending', '2026-12-03T10:00:00Z'), req('REQ-4', 'failed', '2026-12-04T10:00:00Z', { superseded_by: 'REQ-3' }),
+    ]);
+    assert.deepEqual(shown.open.map((r) => r.id), ['REQ-3', 'REQ-2']);
+    assert.deepEqual(shown.closed.map((r) => r.id), ['REQ-4', 'REQ-1']);
+    assert.equal(requestTitle(req('REQ-2', 'proposed', '', { proposal: { summary: 'Add a film', operations: [] }, note: 'n' })), 'Add a film');
+    assert.equal(requestTitle(req('REQ-2', 'pending', '', { note: 'The back' })), 'The back');
+    assert.equal(requestTitle(req('REQ-2', 'pending', '', { kind: 'catalog' })), 'Cataloging request');
+    assert.equal(requestSub(req('REQ-2', 'pending', '2026-12-02T10:00:00Z')), 'REQ-2 · Review · 02/12/2026');
+    assert.equal(requestStatus(req('REQ-2', 'proposed', '')), 'Proposal ready');
+    assert.equal(requestStatus(req('REQ-2', 'proposed', '', { problem: 'bad json' })), 'Unreadable');
+  });
+  it('order the photos of a folder by when they changed', () => {
+    const photo = (name: string, folder: string, modified: string) => ({ name, folder, size: 1, modified });
+    const photos = [photo('a.jpg', 'pending', '2026-12-01T10:00:00Z'), photo('b.jpg', 'pending', '2026-12-03T10:00:00Z'),
+      photo('c.jpg', 'review', '2026-12-04T10:00:00Z'), photo('d.jpg', 'pending', '2026-12-02T10:00:00Z')];
+    assert.deepEqual(newestFirst(photos, 'pending'), ['b.jpg', 'd.jpg', 'a.jpg']);
+    assert.deepEqual(newestFirst(photos, 'review/processed'), []);
   });
 });

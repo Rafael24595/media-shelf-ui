@@ -181,8 +181,9 @@ export function toggled(offered: string[], chosen: Iterable<string>, name: strin
 const ENTRY_FIELDS: Record<string, string> = {
   status: 'Status', resolution: 'Resolution', related_ids: 'Related ids', photo: 'Photos', question: 'Question',
   description: 'Description', notes: 'Notes', reason: 'Reason', candidates: 'Candidates', location: 'Location', media_type: 'Type',
+  created: 'Created',
 };
-const entryLabel = (f: string): string => text(ENTRY_FIELDS, f);
+export const entryLabel = (f: string): string => text(ENTRY_FIELDS, f);
 
 const WISH_FIELDS: Record<string, string> = {
   status: 'Status', priority: 'Priority', media_type: 'Type', original_title: 'Original title', creator: 'Creator',

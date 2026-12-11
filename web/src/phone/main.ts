@@ -1,14 +1,21 @@
-// The phone's page (ADR-0033): loads the schema and the data the phone may read, and draws
-// Look up, a record or Photos from the address. Served by the phone's listener for every page
-// address; the desktop's entry point is main.ts.
+// The phone's page (ADR-0033, ADR-0035): loads the schema and the data the phone may read, and
+// draws Look up, a record, Review (the queue, an entry, the proposals, a request) or Photos
+// from the address. Served by the phone's listener for every page address; the desktop's entry
+// point is main.ts.
 
-import { loadMedia, loadPhotos, loadQueue, loadSchema, loadThumbs, loadWishlist } from '../core/api.js';
+import { loadMedia, loadPhotos, loadQueue, loadRequests, loadSchema, loadThumbs, loadWishlist } from '../core/api.js';
 import { $, el } from '../core/dom.js';
 import { mediaKeys } from '../core/model.js';
 import { loadTemplates } from '../core/template.js';
+import { renderEntry } from './entry.js';
 import { renderLookUp } from './look-up.js';
 import { renderPhotos } from './photos.js';
 import { renderRecord } from './record.js';
+import { renderRequest } from './request.js';
+import { renderReview } from './review.js';
+import { requestsShown } from './review-show.js';
+import { queueFile } from '../core/model.js';
+import { state } from '../core/state.js';
 
 const view = $('#view');
 
@@ -21,8 +28,18 @@ function draw(): void {
   let back = false;
   if (parts[0] === 'photos') {
     tab = 'photos';
-    heading = 'Send photos';
+    heading = 'Photos';
     renderPhotos(view);
+  } else if ((parts[0] === 'review' || parts[0] === 'proposals') && parts.length === 1) {
+    tab = 'review';
+    heading = 'Review';
+    renderReview(view, parts[0] === 'review' ? 'queue' : 'proposals');
+  } else if ((parts[0] === 'review' || parts[0] === 'proposal') && parts.length === 2) {
+    tab = 'review';
+    back = true;
+    const id = parts[1]!;
+    heading = (parts[0] === 'review' ? renderEntry(view, id) : renderRequest(view, id)) ?? id;
+    if (!view.children.length) view.append(el('p', { class: 'hint' }, `${id} is not in the data.`));
   } else if ((parts[0] === 'item' && parts.length === 3) || (parts[0] === 'wish' && parts.length === 2)) {
     const [media, id] = parts[0] === 'wish' ? ['wish', parts[1]!] : [parts[1]!, parts[2]!];
     back = true;
@@ -34,19 +51,49 @@ function draw(): void {
   $('#title').textContent = heading;
   $('#back').hidden = !back;
   for (const a of document.querySelectorAll<HTMLAnchorElement>('.tabs a')) a.classList.toggle('on', a.dataset.tab === tab);
+  drawCount();
+}
+
+// drawCount says on the Review tab how many proposals wait to be decided on the computer.
+function drawCount(): void {
+  const ready = requestsShown(state.requests?.list || []).open.filter((r) => r.status === 'proposed' && !r.problem).length;
+  $('#review-count').textContent = ready ? String(ready) : '';
+}
+
+// The review pages and Photos show what changes on the computer: opening one asks again for
+// the queue, the requests and the photos, and draws it again if it is still the page shown.
+const FRESH = new Set(['review', 'proposals', 'proposal', 'photos']);
+
+async function refresh(): Promise<void> {
+  const at = location.pathname + location.search;
+  if (!FRESH.has(location.pathname.split('/')[1] || '')) return;
+  const before = signature();
+  try {
+    await Promise.all([loadQueue(), loadRequests(), loadPhotos()]);
+  } catch {
+    return; // what was loaded stays
+  }
+  if (location.pathname + location.search === at && signature() !== before) draw();
+}
+
+const signature = (): string => JSON.stringify([queueFile().version, state.requests?.list, state.photos?.list]);
+
+function show(): void {
+  draw();
+  void refresh();
 }
 
 // go opens an address of the page; such entries are marked, so Back goes back to them
 // only when the page itself made them, not out of the page.
 function go(url: string): void {
   history.pushState({ inPage: true }, '', url);
-  draw();
+  show();
 }
 
 async function start(): Promise<void> {
   try {
-    await Promise.all([loadSchema(), loadTemplates('phone/look-up', 'phone/record', 'phone/photos')]);
-    await Promise.all([...mediaKeys().map((m) => loadMedia(m)), loadQueue(), loadWishlist(), loadPhotos(), loadThumbs()]);
+    await Promise.all([loadSchema(), loadTemplates('phone/look-up', 'phone/record', 'phone/photos', 'phone/review', 'phone/entry', 'phone/request')]);
+    await Promise.all([...mediaKeys().map((m) => loadMedia(m)), loadQueue(), loadWishlist(), loadPhotos(), loadThumbs(), loadRequests()]);
   } catch (err) {
     view.replaceChildren(el('p', { class: 'notice err' }, 'The data could not be loaded: ' + (err instanceof Error ? err.message : String(err))));
     return;
@@ -58,7 +105,11 @@ async function start(): Promise<void> {
     if (a.id === 'back' && history.state?.inPage) history.back();
     else go(a.pathname + a.search);
   });
-  window.addEventListener('popstate', draw);
+  window.addEventListener('popstate', show);
+  // back on the page: not on Photos, where coming back from the camera must not redraw it
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && !location.pathname.startsWith('/photos')) void refresh();
+  });
   draw();
 }
 

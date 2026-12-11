@@ -1,0 +1,33 @@
+<!-- Review (phone/review.ts; ADR-0035): the review queue or the requests and their proposals,
+     read only. -->
+<div class="review">
+  <nav class="segments">
+    <a data-slot="queue-tab" href="/review">Queue <small data-slot="queue-count"></small></a>
+    <a data-slot="proposals-tab" href="/proposals">Proposals <small data-slot="proposals-count"></small></a>
+  </nav>
+  <div data-slot="queue-part">
+    <label class="check"><input type="checkbox" data-slot="all"> Resolved and discarded too</label>
+    <p class="hint" data-slot="no-entries"></p>
+    <ul class="results" data-slot="entries">
+      <template data-slot="entry">
+        <li><a data-slot="link"><span class="cover"><img data-slot="cover" alt="" loading="lazy"></span><span><span class="t" data-slot="title"></span><br><span class="s" data-slot="sub"></span></span></a></li>
+      </template>
+    </ul>
+  </div>
+  <div data-slot="proposals-part">
+    <p class="hint" data-slot="no-requests"></p>
+    <div data-slot="groups">
+      <template data-slot="group">
+        <section>
+          <h3 data-slot="title"></h3>
+          <ul class="results" data-slot="requests">
+            <template data-slot="request">
+              <li><a data-slot="link"><span><span class="chip" data-slot="status"></span> <span class="t" data-slot="title"></span><br><span class="s" data-slot="sub"></span></span></a></li>
+            </template>
+          </ul>
+        </section>
+      </template>
+    </div>
+    <p class="hint">Apply or reject the proposals on the computer.</p>
+  </div>
+</div>
