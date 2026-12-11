@@ -43,6 +43,7 @@ var (
 	requestParam = docs.Parameter("id", "review request id (REQ-20261110-100000)")
 	photoParam   = docs.Parameter("name", "photo file name, looked for in every subfolder")
 	imageParam   = docs.Parameter("name", "image file name in the item's folder (cover.jpg, ...)")
+	deviceParam  = docs.Parameter("id", "id of a phone signed in (DEV-0001)")
 )
 
 // documentation builds the viewer that serves the API documentation at /swagger/: the
@@ -310,12 +311,12 @@ var (
 		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[thumbListResponse]()}),
 	}
 	docPhone = docs.DocRoute{
-		Description: "Whether the phone's listener is on, the addresses to open on the phone, the code and the certificate's fingerprint. The computer's only.",
+		Description: "Whether the phone's listener is on, the addresses to open on the phone, the code, the certificate's fingerprint, whether the access is paused and the phones signed in, the last seen first (ADR-0034). The computer's only.",
 		Tags:        docs.DocTags(tagPhone),
 		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[phoneResponse]()}),
 	}
 	docPhoneRenew = docs.DocRoute{
-		Description: "Makes a new code, which signs out every phone. Needs the X-Media-Shelf header.",
+		Description: "Makes a new code: the old one lets no new phone in; the phones signed in stay in (ADR-0034)." + headerNote,
 		Tags:        docs.DocTags(tagPhone),
 		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[phoneResponse]()}, docs.StatusNotFound),
 	}
@@ -324,6 +325,34 @@ var (
 		Tags:        docs.DocTags(tagPhone),
 		Query:       docs.DocParameters{"address": "one of the addresses of GET /api/phone"},
 		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocText("the QR code")}, docs.StatusNotFound),
+	}
+	docPhonePause = docs.DocRoute{
+		Description: "Pauses the phone's access: its listener answers every request with 503 until resumed, across restarts (ADR-0034)." + headerNote,
+		Tags:        docs.DocTags(tagPhone),
+		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[phoneResponse]()}, docs.StatusNotFound),
+	}
+	docPhoneResume = docs.DocRoute{
+		Description: "Resumes the phone's access." + headerNote,
+		Tags:        docs.DocTags(tagPhone),
+		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[phoneResponse]()}, docs.StatusNotFound),
+	}
+	docPhoneRename = docs.DocRoute{
+		Description: "Gives a phone signed in the owner's name for it (1 to 60 characters)." + headerNote,
+		Tags:        docs.DocTags(tagPhone),
+		Parameters:  docs.DocOrderParameters{deviceParam},
+		Request:     docs.DocJsonPayload[renameBody](),
+		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[phoneResponse]()}, docs.StatusBadRequest, docs.StatusNotFound),
+	}
+	docPhoneSignOut = docs.DocRoute{
+		Description: "Signs a phone out: its key lets it in no more, and it has to give the code again." + headerNote,
+		Tags:        docs.DocTags(tagPhone),
+		Parameters:  docs.DocOrderParameters{deviceParam},
+		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[phoneResponse]()}, docs.StatusNotFound),
+	}
+	docPhoneSignOutAll = docs.DocRoute{
+		Description: "Signs every phone out." + headerNote,
+		Tags:        docs.DocTags(tagPhone),
+		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[phoneResponse]()}, docs.StatusNotFound),
 	}
 	docThumb = docs.DocRoute{
 		Description: "The thumbnail of an item's cover (JPEG, made when missing or stale). Asked with ?v=<version> it may be cached for good.",

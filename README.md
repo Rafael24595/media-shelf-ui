@@ -68,9 +68,13 @@ network (ADR-0033): it can read the collection, the queue and the wishlist and s
 
 Its code, self-signed certificate and key are kept in the folder `phone-access` next to the
 configuration file, made when missing; the certificate is made again when it is about to
-expire or does not name one of the computer's private addresses. **Phone** in the top bar
-(on the computer only) shows the QR code to scan, the address and the code to type instead,
-the certificate's fingerprint and a button for a new code, which signs every phone out. Windows asks once to let the program
+expire or does not name one of the computer's private addresses. **Phone access**, in the
+settings menu (⚙, on the computer only), shows the QR code to scan, the address and the code
+to type instead, the certificate's fingerprint and a button for a new code. Each phone that
+gives the code gets a key of its own (ADR-0034), kept hashed in `phone-access/devices.json`:
+the panel lists the phones signed in, to rename or sign out, and pauses the whole access
+until resumed (`phone-access/paused`). A new code lets no new phone in with the old one; the
+phones signed in stay in. Windows asks once to let the program
 through its firewall: allow it on private networks only.
 
 Optionally, `notifiers` lists the reviewers that can be asked for a catalog or a review

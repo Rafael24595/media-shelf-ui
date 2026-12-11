@@ -7,8 +7,10 @@ import (
 	"net/url"
 	"path/filepath"
 	"sort"
+	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/Rafael24595/go-assert/assert"
 	"github.com/Rafael24595/go-assert/require"
@@ -91,13 +93,21 @@ func TestThePhoneThroughItsGuard(t *testing.T) {
 	require.Nil(t, err)
 	static := fstest.MapFS{"index.html": {Data: []byte("shell")}, "phone.html": {Data: []byte("phone page")}}
 	h := New(st, photos.New(""), static, Info{Version: "test"}, Options{}).Handler()
-	codes, err := phone.LoadCodes(filepath.Join(t.TempDir(), "code"))
+	dir := t.TempDir()
+	codes, err := phone.LoadCodes(filepath.Join(dir, "code"))
 	require.Nil(t, err)
-	guard := phone.NewGuard(h, PhoneAllows, codes, []string{"192.168.1.34"}, "/phone.html")
+	devices, err := phone.LoadDevices(filepath.Join(dir, "devices.json"))
+	require.Nil(t, err)
+	pause, err := phone.LoadPause(filepath.Join(dir, "paused"))
+	require.Nil(t, err)
+	key, _, err := devices.Add("", "192.168.1.50")
+	require.Nil(t, err)
+	access := phone.Access{Codes: codes, Devices: devices, Pause: pause}
+	guard := phone.NewGuard(h, PhoneAllows, access, []string{"192.168.1.34"}, "/phone.html")
 	request := func(method, target string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(method, target, nil)
 		req.Host = "192.168.1.34:8738"
-		req.AddCookie(&http.Cookie{Name: phone.CookieName, Value: codes.Current()})
+		req.AddCookie(&http.Cookie{Name: phone.CookieName, Value: key})
 		rec := httptest.NewRecorder()
 		guard.ServeHTTP(rec, req)
 		return rec
@@ -114,14 +124,53 @@ func TestThePhoneThroughItsGuard(t *testing.T) {
 type fakePhone struct {
 	code    string
 	renewed int
+	devices []phone.Device
+	paused  bool
 }
 
-func (f *fakePhone) Addresses() []string { return []string{"https://192.168.1.34:8738/"} }
-func (f *fakePhone) Code() string        { return f.code }
-func (f *fakePhone) Fingerprint() string { return "AB:CD" }
+func (f *fakePhone) Addresses() []string     { return []string{"https://192.168.1.34:8738/"} }
+func (f *fakePhone) Code() string            { return f.code }
+func (f *fakePhone) Fingerprint() string     { return "AB:CD" }
+func (f *fakePhone) Devices() []phone.Device { return f.devices }
+func (f *fakePhone) Paused() bool            { return f.paused }
+func (f *fakePhone) SetPaused(p bool) error {
+	f.paused = p
+	return nil
+}
 func (f *fakePhone) Renew() error {
 	f.renewed++
 	f.code = "ZZZZYYYYXXXX"
+	return nil
+}
+func (f *fakePhone) find(id string) int {
+	for i, d := range f.devices {
+		if d.ID == id {
+			return i
+		}
+	}
+	return -1
+}
+func (f *fakePhone) Rename(id, name string) error {
+	i := f.find(id)
+	switch {
+	case i < 0:
+		return phone.ErrNoDevice
+	case name == "":
+		return phone.ErrBadName
+	}
+	f.devices[i].Name = name
+	return nil
+}
+func (f *fakePhone) SignOut(id string) error {
+	i := f.find(id)
+	if i < 0 {
+		return phone.ErrNoDevice
+	}
+	f.devices = append(f.devices[:i], f.devices[i+1:]...)
+	return nil
+}
+func (f *fakePhone) SignOutAll() error {
+	f.devices = nil
 	return nil
 }
 
@@ -149,6 +198,8 @@ func TestThePhonePanel(t *testing.T) {
 	off := New(st, photos.New(""), fstest.MapFS{}, Info{}, Options{}).Handler()
 	assert.False(t, read(local(off, http.MethodGet, "/api/phone", false)).On)
 	assert.Equal(t, http.StatusNotFound, local(off, http.MethodPost, "/api/phone/code", true).Code)
+	assert.Equal(t, http.StatusNotFound, local(off, http.MethodPost, "/api/phone/pause", true).Code)
+	assert.Equal(t, 0, len(read(local(off, http.MethodGet, "/api/phone", false)).Devices))
 
 	fake := &fakePhone{code: "K7M2P9XQ4DTR"}
 	on := New(st, photos.New(""), fstest.MapFS{}, Info{}, Options{Phone: fake}).Handler()
@@ -169,4 +220,66 @@ func TestThePhonePanel(t *testing.T) {
 	assert.Equal(t, "image/svg+xml", svg.Header().Get("Content-Type"))
 	assert.Inside(t, "<svg", svg.Body.String())
 	assert.Equal(t, http.StatusNotFound, local(on, http.MethodGet, "/api/phone/qr?address=https://evil/", false).Code)
+}
+
+func TestThePhonePanelDevicesAndPause(t *testing.T) {
+	dataDir, schemaFile := copyTestProject(t)
+	st, err := store.New(dataDir, schemaFile)
+	require.Nil(t, err)
+	seen := time.Date(2026, 12, 11, 20, 0, 0, 0, time.UTC)
+	fake := &fakePhone{code: "K7M2P9XQ4DTR", devices: []phone.Device{
+		{ID: "DEV-0002", KeyHash: "secret", Name: "iPhone · Safari", LastSeen: seen, Address: "192.168.1.51"},
+		{ID: "DEV-0001", KeyHash: "secret", Name: "Android · Chrome", LastSeen: seen.Add(-time.Hour), Address: "192.168.1.50"},
+	}}
+	h := New(st, photos.New(""), fstest.MapFS{}, Info{}, Options{Phone: fake}).Handler()
+	call := func(method, target, body string, header bool) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, target, strings.NewReader(body))
+		req.Host = "127.0.0.1:8737"
+		if header {
+			req.Header.Set(UploadHeader, "1")
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+	read := func(rec *httptest.ResponseRecorder) phoneResponse {
+		var out phoneResponse
+		require.Nil(t, json.Unmarshal(rec.Body.Bytes(), &out))
+		return out
+	}
+
+	got := call(http.MethodGet, "/api/phone", "", false)
+	assert.NotInside(t, "secret", got.Body.String(), "no key hash leaves the server")
+	status := read(got)
+	require.Equal(t, 2, len(status.Devices))
+	assert.Equal(t, "DEV-0002", status.Devices[0].ID)
+	assert.Equal(t, "192.168.1.51", status.Devices[0].Address)
+	assert.False(t, status.Paused)
+
+	for _, c := range []struct{ method, target, body string }{
+		{http.MethodPost, "/api/phone/pause", ""},
+		{http.MethodPost, "/api/phone/resume", ""},
+		{http.MethodPatch, "/api/phone/devices/DEV-0001", `{"name":"x"}`},
+		{http.MethodDelete, "/api/phone/devices/DEV-0001", ""},
+		{http.MethodDelete, "/api/phone/devices", ""},
+	} {
+		assert.Equal(t, http.StatusForbidden, call(c.method, c.target, c.body, false).Code, "%s %s needs the header", c.method, c.target)
+	}
+
+	assert.True(t, read(call(http.MethodPost, "/api/phone/pause", "", true)).Paused)
+	assert.True(t, fake.paused)
+	assert.False(t, read(call(http.MethodPost, "/api/phone/resume", "", true)).Paused)
+
+	renamed := read(call(http.MethodPatch, "/api/phone/devices/DEV-0001", `{"name":"Rafa's phone"}`, true))
+	assert.Equal(t, "Rafa's phone", renamed.Devices[1].Name)
+	assert.Equal(t, http.StatusBadRequest, call(http.MethodPatch, "/api/phone/devices/DEV-0001", `{"name":""}`, true).Code)
+	assert.Equal(t, http.StatusBadRequest, call(http.MethodPatch, "/api/phone/devices/DEV-0001", `not json`, true).Code)
+	assert.Equal(t, http.StatusNotFound, call(http.MethodPatch, "/api/phone/devices/DEV-0009", `{"name":"x"}`, true).Code)
+
+	out := read(call(http.MethodDelete, "/api/phone/devices/DEV-0002", "", true))
+	require.Equal(t, 1, len(out.Devices))
+	assert.Equal(t, "DEV-0001", out.Devices[0].ID)
+	assert.Equal(t, http.StatusNotFound, call(http.MethodDelete, "/api/phone/devices/DEV-0002", "", true).Code)
+
+	assert.Equal(t, 0, len(read(call(http.MethodDelete, "/api/phone/devices", "", true)).Devices))
 }

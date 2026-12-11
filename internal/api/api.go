@@ -159,6 +159,11 @@ func (s *server) routes() []route {
 		{http.MethodGet, "/api/phone", s.phoneGet, docPhone, closed},
 		{http.MethodPost, "/api/phone/code", requireHeader(s.phoneRenew), docPhoneRenew, closed},
 		{http.MethodGet, "/api/phone/qr", s.phoneQR, docPhoneQR, closed},
+		{http.MethodPost, "/api/phone/pause", requireHeader(s.phonePause), docPhonePause, closed},
+		{http.MethodPost, "/api/phone/resume", requireHeader(s.phoneResume), docPhoneResume, closed},
+		{http.MethodPatch, "/api/phone/devices/{%s}", requireHeader(s.phoneRename), docPhoneRename, closed},
+		{http.MethodDelete, "/api/phone/devices/{%s}", requireHeader(s.phoneSignOut), docPhoneSignOut, closed},
+		{http.MethodDelete, "/api/phone/devices", requireHeader(s.phoneSignOutAll), docPhoneSignOutAll, closed},
 	}
 }
 

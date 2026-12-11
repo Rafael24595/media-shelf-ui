@@ -1,8 +1,10 @@
 package api
 
 import (
+	"errors"
 	"net/http"
 	"slices"
+	"time"
 
 	"github.com/Rafael24595/go-web/router"
 	"github.com/Rafael24595/go-web/router/result"
@@ -11,28 +13,79 @@ import (
 	"media-shelf-ui/internal/qr"
 )
 
-// PhoneAccess is the phone's listener as the computer's panel shows it (ADR-0033). These
-// routes are the computer's only: the phone never sees its own code.
+// PhoneAccess is the phone's listener as the computer's panel shows and changes it
+// (ADR-0033, ADR-0034). These routes are the computer's only: the phone never sees its own
+// code nor the other phones.
 type PhoneAccess interface {
 	Addresses() []string // what to open on the phone: https://<private address>:<port>/
 	Code() string        // the current code, without separators
 	Fingerprint() string // the certificate's SHA-256
-	Renew() error        // a new code, which signs out every phone
+	Renew() error        // a new code; the phones signed in stay in
+	Devices() []phone.Device
+	Rename(id, name string) error
+	SignOut(id string) error
+	SignOutAll() error
+	Paused() bool
+	SetPaused(paused bool) error
 }
 
 // phoneResponse is GET /api/phone.
 type phoneResponse struct {
-	On          bool     `json:"on"`
-	Addresses   []string `json:"addresses"`
-	Code        string   `json:"code,omitempty"`        // in groups: K7M2-P9XQ-4DTR
-	Fingerprint string   `json:"fingerprint,omitempty"` // AB:CD:…
+	On          bool             `json:"on"`
+	Addresses   []string         `json:"addresses"`
+	Code        string           `json:"code,omitempty"`        // in groups: K7M2-P9XQ-4DTR
+	Fingerprint string           `json:"fingerprint,omitempty"` // AB:CD:…
+	Paused      bool             `json:"paused"`
+	Devices     []deviceResponse `json:"devices"` // the last seen first
+}
+
+// deviceResponse is a phone signed in, without its key's hash.
+type deviceResponse struct {
+	ID       string    `json:"id"`
+	Name     string    `json:"name"`
+	SignedIn time.Time `json:"signed_in"`
+	LastSeen time.Time `json:"last_seen"`
+	Address  string    `json:"address"`
+}
+
+// renameBody is PATCH /api/phone/devices/{id}.
+type renameBody struct {
+	Name string `json:"name"`
 }
 
 func (s *server) phoneStatus() phoneResponse {
 	if s.phone == nil {
-		return phoneResponse{Addresses: []string{}}
+		return phoneResponse{Addresses: []string{}, Devices: []deviceResponse{}}
 	}
-	return phoneResponse{On: true, Addresses: s.phone.Addresses(), Code: phone.FormatCode(s.phone.Code()), Fingerprint: s.phone.Fingerprint()}
+	devices := []deviceResponse{}
+	for _, d := range s.phone.Devices() {
+		devices = append(devices, deviceResponse{ID: d.ID, Name: d.Name, SignedIn: d.SignedIn, LastSeen: d.LastSeen, Address: d.Address})
+	}
+	return phoneResponse{
+		On: true, Addresses: s.phone.Addresses(), Code: phone.FormatCode(s.phone.Code()), Fingerprint: s.phone.Fingerprint(),
+		Paused: s.phone.Paused(), Devices: devices,
+	}
+}
+
+// phoneChange runs a change of the panel and answers with the new state.
+func (s *server) phoneChange(change func(PhoneAccess) error) result.Result {
+	if s.phone == nil {
+		return phoneOff()
+	}
+	err := change(s.phone)
+	switch {
+	case errors.Is(err, phone.ErrNoDevice):
+		return result.JsonErr(http.StatusNotFound, errorResponse{Error: "not found"})
+	case errors.Is(err, phone.ErrBadName):
+		return result.JsonErr(http.StatusBadRequest, errorResponse{Error: err.Error()})
+	case err != nil:
+		return failure(err)
+	}
+	return result.JsonOk(s.phoneStatus())
+}
+
+func phoneOff() result.Result {
+	return result.JsonErr(http.StatusNotFound, errorResponse{Error: "phone access is off"})
 }
 
 func (s *server) phoneGet(_ http.ResponseWriter, _ *http.Request, _ *router.Context) result.Result {
@@ -40,13 +93,31 @@ func (s *server) phoneGet(_ http.ResponseWriter, _ *http.Request, _ *router.Cont
 }
 
 func (s *server) phoneRenew(_ http.ResponseWriter, _ *http.Request, _ *router.Context) result.Result {
-	if s.phone == nil {
-		return result.JsonErr(http.StatusNotFound, errorResponse{Error: "phone access is off"})
-	}
-	if err := s.phone.Renew(); err != nil {
+	return s.phoneChange(PhoneAccess.Renew)
+}
+
+func (s *server) phonePause(_ http.ResponseWriter, _ *http.Request, _ *router.Context) result.Result {
+	return s.phoneChange(func(p PhoneAccess) error { return p.SetPaused(true) })
+}
+
+func (s *server) phoneResume(_ http.ResponseWriter, _ *http.Request, _ *router.Context) result.Result {
+	return s.phoneChange(func(p PhoneAccess) error { return p.SetPaused(false) })
+}
+
+func (s *server) phoneRename(_ http.ResponseWriter, r *http.Request, _ *router.Context) result.Result {
+	var body renameBody
+	if err := decode(r, &body); err != nil {
 		return failure(err)
 	}
-	return result.JsonOk(s.phoneStatus())
+	return s.phoneChange(func(p PhoneAccess) error { return p.Rename(r.PathValue("id"), body.Name) })
+}
+
+func (s *server) phoneSignOut(_ http.ResponseWriter, r *http.Request, _ *router.Context) result.Result {
+	return s.phoneChange(func(p PhoneAccess) error { return p.SignOut(r.PathValue("id")) })
+}
+
+func (s *server) phoneSignOutAll(_ http.ResponseWriter, _ *http.Request, _ *router.Context) result.Result {
+	return s.phoneChange(PhoneAccess.SignOutAll)
 }
 
 // phoneQR is the QR code of an address with the code: https://…/#code=… The code goes in

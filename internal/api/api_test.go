@@ -196,6 +196,10 @@ func TestOpenAPIDocumentation(t *testing.T) {
 		"/api/phone":                                  {"get"},
 		"/api/phone/code":                             {"post"},
 		"/api/phone/qr":                               {"get"},
+		"/api/phone/pause":                            {"post"},
+		"/api/phone/resume":                           {"post"},
+		"/api/phone/devices/{id}":                     {"patch", "delete"},
+		"/api/phone/devices":                          {"delete"},
 	}
 	documented := 0
 	for path, methods := range routes {

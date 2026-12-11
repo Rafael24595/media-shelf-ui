@@ -18,27 +18,33 @@ import (
 	"media-shelf-ui/internal/phone"
 )
 
-// phoneAccess is the phone's listener (ADR-0033): what the computer's panel shows (it is
-// api.PhoneAccess) and what servePhone needs.
+// phoneAccess is the phone's listener (ADR-0033, ADR-0034): what the computer's panel shows
+// and changes (it is api.PhoneAccess) and what servePhone needs.
 type phoneAccess struct {
-	addr  string
-	codes *phone.Codes
-	cert  *phone.Certificate
-	hosts []string // the Host values a phone may use
-	urls  []string // what to open on the phone, one per private address
+	addr   string
+	access phone.Access
+	cert   *phone.Certificate
+	hosts  []string // the Host values a phone may use
+	urls   []string // what to open on the phone, one per private address
 }
 
-func (p *phoneAccess) Addresses() []string { return p.urls }
-func (p *phoneAccess) Code() string        { return p.codes.Current() }
-func (p *phoneAccess) Fingerprint() string { return p.cert.Fingerprint }
+func (p *phoneAccess) Addresses() []string          { return p.urls }
+func (p *phoneAccess) Code() string                 { return p.access.Codes.Current() }
+func (p *phoneAccess) Fingerprint() string          { return p.cert.Fingerprint }
+func (p *phoneAccess) Devices() []phone.Device      { return p.access.Devices.List() }
+func (p *phoneAccess) Rename(id, name string) error { return p.access.Devices.Rename(id, name) }
+func (p *phoneAccess) SignOut(id string) error      { return p.access.Devices.SignOut(id) }
+func (p *phoneAccess) SignOutAll() error            { return p.access.Devices.SignOutAll() }
+func (p *phoneAccess) Paused() bool                 { return p.access.Pause.Paused() }
+func (p *phoneAccess) SetPaused(paused bool) error  { return p.access.Pause.Set(paused) }
 func (p *phoneAccess) Renew() error {
-	_, err := p.codes.Renew()
+	_, err := p.access.Codes.Renew()
 	return err
 }
 
-// preparePhone reads or makes the phone listener's code and certificate, when it is
-// configured; nil when it is off. They live in the folder phone-access next to the
-// configuration file.
+// preparePhone reads or makes the phone listener's code and certificate, and reads the
+// phones signed in and the pause, when it is configured; nil when it is off. They live in
+// the folder phone-access next to the configuration file.
 func preparePhone(c *config.Config) (*phoneAccess, error) {
 	if !c.PhoneAccessOn() {
 		return nil, nil
@@ -55,13 +61,22 @@ func preparePhone(c *config.Config) (*phoneAccess, error) {
 	if err != nil {
 		return nil, err
 	}
+	devices, err := phone.LoadDevices(filepath.Join(dir, "devices.json"))
+	if err != nil {
+		return nil, err
+	}
+	pause, err := phone.LoadPause(filepath.Join(dir, "paused"))
+	if err != nil {
+		return nil, err
+	}
 	ips := phone.PrivateIPv4s()
 	host, _ := os.Hostname()
 	cert, err := phone.LoadCertificate(dir, ips, host, time.Now())
 	if err != nil {
 		return nil, err
 	}
-	p := &phoneAccess{addr: c.PhoneAccess.Addr, codes: codes, cert: cert, hosts: []string{"127.0.0.1", host}, urls: []string{}}
+	access := phone.Access{Codes: codes, Devices: devices, Pause: pause}
+	p := &phoneAccess{addr: c.PhoneAccess.Addr, access: access, cert: cert, hosts: []string{"127.0.0.1", host}, urls: []string{}}
 	for _, ip := range ips {
 		p.hosts = append(p.hosts, ip.String())
 		p.urls = append(p.urls, "https://"+net.JoinHostPort(ip.String(), port)+"/")
@@ -74,7 +89,7 @@ func preparePhone(c *config.Config) (*phoneAccess, error) {
 func servePhone(ctx context.Context, p *phoneAccess, handler http.Handler) error {
 	server := &http.Server{
 		Addr:              p.addr,
-		Handler:           phone.NewGuard(handler, api.PhoneAllows, p.codes, p.hosts, "/phone.html"),
+		Handler:           phone.NewGuard(handler, api.PhoneAllows, p.access, p.hosts, "/phone.html"),
 		TLSConfig:         &tls.Config{Certificates: []tls.Certificate{p.cert.TLS}, MinVersion: tls.VersionTLS12},
 		ReadHeaderTimeout: 10 * time.Second,
 	}
@@ -92,6 +107,9 @@ func servePhone(ctx context.Context, p *phoneAccess, handler http.Handler) error
 		stop, cancel := context.WithTimeout(context.Background(), shutdownGrace)
 		defer cancel()
 		_ = server.Shutdown(stop)
+		if err := p.access.Devices.Flush(); err != nil {
+			log.Warningf("phone access: keeping when the phones were last seen: %v", err)
+		}
 	}()
 	if p.cert.Renewed {
 		log.Messagef("phone access: new certificate; phones will warn once more about it")
@@ -104,5 +122,8 @@ func servePhone(ctx context.Context, p *phoneAccess, handler http.Handler) error
 	}
 	log.Messagef("phone access: certificate %s", p.cert.Fingerprint)
 	log.Messagef("phone access: the code and its QR are in Phone access, on the computer")
+	if p.access.Pause.Paused() {
+		log.Warningf("phone access: paused; resume it in Phone access, on the computer")
+	}
 	return nil
 }
