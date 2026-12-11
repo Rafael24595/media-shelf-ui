@@ -2,6 +2,7 @@ import { strict as assert } from 'node:assert';
 import { describe, it } from 'node:test';
 
 import type { Column, Item } from '../src/core/api-types.js';
+import { phoneState, seenWhen } from '../src/core/phone.js';
 import { browse, copiesShown, fold, ordered, shown, subtitle } from '../src/phone/show.js';
 
 const movies: Item[] = [
@@ -83,5 +84,28 @@ describe('copiesShown', () => {
       { formats: 'Blu-ray + 4K UHD', state: '5 · New / sealed · missing cover art' },
     ]);
     assert.deepEqual(copiesShown({ id: 'x', formats: 'DVD', condition: '', missing_items: '' }), [{ formats: 'DVD', state: 'No condition noted' }]);
+  });
+});
+
+describe('seenWhen', () => {
+  const now = new Date(2026, 11, 11, 20, 30);
+  it('says how recent, then the day', () => {
+    assert.equal(seenWhen(new Date(2026, 11, 11, 20, 29), now), 'just now');
+    assert.equal(seenWhen(new Date(2026, 11, 11, 20, 18), now), '12 min ago');
+    assert.equal(seenWhen(new Date(2026, 11, 11, 18, 40), now), 'today at 18:40');
+    assert.equal(seenWhen(new Date(2026, 11, 10, 23, 5), now), 'yesterday at 23:05');
+    assert.equal(seenWhen(new Date(2026, 10, 2, 9, 0), now), '02/11/2026');
+  });
+  it('takes yesterday across a month', () => {
+    assert.equal(seenWhen(new Date(2026, 10, 30, 22, 0), new Date(2026, 11, 1, 9, 0)), 'yesterday at 22:00');
+  });
+});
+
+describe('phoneState', () => {
+  it('is off, on or paused', () => {
+    assert.equal(phoneState(null), 'off');
+    assert.equal(phoneState({ on: false, paused: true }), 'off');
+    assert.equal(phoneState({ on: true, paused: false }), 'on');
+    assert.equal(phoneState({ on: true, paused: true }), 'paused');
   });
 });

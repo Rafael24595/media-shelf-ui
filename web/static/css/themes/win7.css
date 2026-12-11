@@ -90,7 +90,7 @@
 [data-theme="win7"] .status.ok, [data-theme="win7"] .status.bad { background: rgba(255, 255, 255, .88); }
 
 /* windows: cards, review cards and photo sections */
-[data-theme="win7"] .card, [data-theme="win7"] .qcard, [data-theme="win7"] .unassigned {
+[data-theme="win7"] .card, [data-theme="win7"] .qcard, [data-theme="win7"] .unassigned, [data-theme="win7"] .phone-panel {
   background: var(--client), var(--frame);
   backdrop-filter: var(--glass);
   border: 1px solid rgba(0, 0, 0, .6); border-radius: 7px;
@@ -102,6 +102,11 @@
   color: #000000; font-size: 13px; font-weight: 400; text-transform: none; letter-spacing: 0; text-shadow: var(--title-glow);
 }
 [data-theme="win7"] .card h3 a { color: #000000; }
+/* the phone's panel is one window: its heading is the title bar */
+[data-theme="win7"] .phone-panel > h1 {
+  margin: 0 -21px 14px; padding: 0 12px; min-height: 30px; line-height: 30px;
+  color: #000000; font-size: 13px; font-weight: 400; text-shadow: var(--title-glow);
+}
 /* a review card's head is a row of chips and dates, not one line of text: chips at their own height */
 [data-theme="win7"] .qcard .head { line-height: 1.45; padding-top: 3px; padding-bottom: 3px; }
 [data-theme="win7"] .qcard .head .chip { text-shadow: none; border-radius: 3px; }

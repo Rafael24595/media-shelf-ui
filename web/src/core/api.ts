@@ -96,27 +96,52 @@ export async function loadRequests(): Promise<Requests> {
 }
 
 // postJSON sends a request-endpoint call (they need the X-Media-Shelf header).
-export async function postJSON<T>(url: string, body: unknown): Promise<T> {
-  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Media-Shelf': '1' }, body: JSON.stringify(body) });
+export function postJSON<T>(url: string, body: unknown): Promise<T> {
+  return sendJSON<T>('POST', url, body);
+}
+
+// sendJSON sends a call that needs the X-Media-Shelf header, with any method.
+export async function sendJSON<T>(method: string, url: string, body?: unknown): Promise<T> {
+  const init: RequestInit = { method, headers: { 'Content-Type': 'application/json', 'X-Media-Shelf': '1' } };
+  if (body !== undefined) init.body = JSON.stringify(body);
+  const r = await fetch(url, init);
   const out: Partial<ErrorResponse> = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(out.error || out.message || r.statusText);
   for (const fn of writeListeners) fn();
   return out as T;
 }
 
-// loadPhone fills state.phone with the phone's access (ADR-0033); off when it cannot be read.
+// loadPhone fills state.phone with the phone's access (ADR-0033, ADR-0034); off when it
+// cannot be read.
 export async function loadPhone(): Promise<PhoneStatus> {
   try {
     state.phone = await api<PhoneStatus>('GET', '/api/phone');
   } catch {
-    state.phone = { on: false, addresses: [] };
+    state.phone = { on: false, addresses: [], paused: false, devices: [] };
   }
   return state.phone;
 }
 
-// renewPhoneCode makes a new code, which signs out every phone.
+// renewPhoneCode makes a new code: the old one lets no new phone in; the phones signed in
+// stay in (ADR-0034).
 export async function renewPhoneCode(): Promise<PhoneStatus> {
   return (state.phone = await postJSON<PhoneStatus>('/api/phone/code', {}));
+}
+
+// pausePhone pauses or resumes the phone's access.
+export async function pausePhone(paused: boolean): Promise<PhoneStatus> {
+  return (state.phone = await sendJSON<PhoneStatus>('POST', paused ? '/api/phone/pause' : '/api/phone/resume'));
+}
+
+// renamePhone gives a phone signed in the owner's name for it.
+export async function renamePhone(id: string, name: string): Promise<PhoneStatus> {
+  return (state.phone = await sendJSON<PhoneStatus>('PATCH', `/api/phone/devices/${encodeURIComponent(id)}`, { name }));
+}
+
+// signOutPhone signs a phone out; without an id, every phone.
+export async function signOutPhone(id?: string): Promise<PhoneStatus> {
+  const url = id ? `/api/phone/devices/${encodeURIComponent(id)}` : '/api/phone/devices';
+  return (state.phone = await sendJSON<PhoneStatus>('DELETE', url));
 }
 
 // loadThumbs fills state.thumbs with the version of every cover thumbnail, by id (ADR-0017);

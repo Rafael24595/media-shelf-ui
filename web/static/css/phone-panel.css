@@ -13,3 +13,14 @@
 .phone-panel .address.on { font-weight: 700; }
 .phone-panel .muted { color: var(--muted); font-size: 13px; max-width: 70ch; }
 .phone-panel pre { background: var(--bg); border: 1px solid var(--line); padding: 8px 12px; display: inline-block; }
+.phone-panel h2 { font-size: 16px; margin: 28px 0 8px; }
+.phone-paused { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  padding: 10px 12px; margin: 8px 0 12px; border: 1px solid var(--warn); background: var(--warn-soft); color: var(--warn); border-radius: 6px; }
+.phone-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.phone-devices { border-collapse: collapse; width: 100%; margin-bottom: 8px; }
+.phone-devices th { text-align: left; font-weight: 600; color: var(--muted); font-size: 13px; }
+.phone-devices th, .phone-devices td { padding: 6px 10px 6px 0; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.phone-devices .device-name small { margin-left: 6px; font-size: 12px; }
+.phone-devices .device-name input { width: min(100%, 22em); }
+.phone-devices .device-actions { text-align: right; white-space: nowrap; }
+.phone-devices .device-actions button + button { margin-left: 10px; }

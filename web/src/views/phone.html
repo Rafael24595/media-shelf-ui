@@ -1,8 +1,13 @@
-<!-- Phone access (views/phone.ts; ADR-0033): what to open on the phone, as a QR code with the
-     code in it, the address and the code to type, and the certificate's fingerprint. -->
+<!-- Phone access (views/phone.ts; ADR-0033, ADR-0034): what to open on the phone, as a QR code
+     with the code in it, the address and the code to type, and the certificate's fingerprint;
+     the pause and the phones signed in. -->
 <section class="phone-panel">
   <h1>Phone access</h1>
   <div data-slot="on">
+    <div class="phone-paused" data-slot="paused-note" role="status">
+      <span><strong>Paused.</strong> Phones get a page that says so, and none can sign in, until you resume.</span>
+      <button type="button" data-slot="resume">Resume</button>
+    </div>
     <p class="lead">Scan the code with the phone's camera, on the home Wi-Fi. It can look the collection up and send photos to catalog or for a review entry; nothing else.</p>
     <div class="phone-grid">
       <img class="qr" data-slot="qr" alt="QR code to open media-shelf on the phone">
@@ -18,8 +23,35 @@
           <p class="muted">The phone warns about this certificate the first time: its details must show this fingerprint (SHA-256). A new one is made when the computer's address changes.</p></dd>
       </dl>
     </div>
-    <p class="muted">Anyone on your network with the code can read the collection and send photos. A new code signs every phone out.</p>
-    <button type="button" data-slot="renew">New code</button>
+    <p class="muted">Anyone on your network with the code can sign a phone in. A new code stops the old one from letting new phones in; the phones signed in stay in.</p>
+    <div class="phone-actions">
+      <button type="button" data-slot="renew">New code</button>
+      <button type="button" data-slot="pause">Pause access</button>
+    </div>
+
+    <h2>Phones signed in</h2>
+    <p class="muted" data-slot="no-devices">No phone has signed in yet.</p>
+    <div data-slot="devices-part">
+      <table class="phone-devices">
+        <thead><tr><th>Name</th><th>Last seen</th><th>Address</th><th>Signed in</th><th></th></tr></thead>
+        <tbody data-slot="devices"><template data-slot="device"><tr>
+          <td class="device-name">
+            <span data-slot="name"></span>
+            <input type="text" data-slot="name-input" maxlength="60" aria-label="Name of the phone" hidden>
+            <small class="muted" data-slot="id"></small>
+          </td>
+          <td data-slot="seen"></td>
+          <td><code data-slot="address"></code></td>
+          <td data-slot="signed"></td>
+          <td class="device-actions">
+            <button type="button" class="link" data-slot="rename">Rename</button>
+            <button type="button" class="link danger" data-slot="sign-out">Sign out</button>
+          </td>
+        </tr></template></tbody>
+      </table>
+      <p class="muted">The names are what each phone's browser says it is, until you rename them. A phone signed out has to give the code again.</p>
+      <button type="button" class="danger" data-slot="sign-out-all">Sign out every phone</button>
+    </div>
   </div>
   <div data-slot="off">
     <p class="lead">Phone access is off. To look the collection up and send photos from a phone on the home network, add this to the configuration and start again:</p>

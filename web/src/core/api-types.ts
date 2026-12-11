@@ -366,4 +366,15 @@ export interface PhoneStatus {
   addresses: string[];
   code?: string;        // in groups: K7M2-P9XQ-4DTR
   fingerprint?: string; // the certificate's SHA-256, AB:CD:…
+  paused: boolean;      // ADR-0034
+  devices: PhoneDevice[]; // the last seen first
+}
+
+// PhoneDevice is a phone signed in (ADR-0034).
+export interface PhoneDevice {
+  id: string;        // DEV-0001
+  name: string;      // what its browser says, until renamed
+  signed_in: string; // RFC 3339
+  last_seen: string;
+  address: string;
 }

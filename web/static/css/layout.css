@@ -48,6 +48,7 @@
 .settings-btn[aria-expanded=true] { background: var(--accent-soft); border-radius: var(--control-radius); }
 .settings-menu { right: 0; top: calc(100% + 8px); min-width: 260px; gap: 2px; }
 .settings-menu small { color: var(--muted); }
+.settings-menu small.paused { color: var(--warn); font-weight: 600; }
 .settings-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 10px; }
 main { padding: 20px; max-width: 1500px; margin: 0 auto; outline: none; }
 /* cards & dashboard */
