@@ -63,6 +63,28 @@ export function syncView(status: SyncStatus | null | undefined, report: Report |
   return { publish, incoming: notice, pull, problem: status.error || '' };
 }
 
+// SyncChip is the sync's mark in the bar: what waits, in short, and in full for its tooltip.
+export interface SyncChip {
+  label: string;
+  title: string;
+}
+
+// syncChip is the mark for a view: ↑ the local changes to publish, ↓ the remote ones to
+// download, ⚠ after a failed attempt; what is running while it runs. Null when the view
+// shows nothing.
+export function syncChip(v: SyncView | null, status: SyncStatus | null | undefined, running: Action = ''): SyncChip | null {
+  if (!v || !(v.problem || v.incoming || v.pull || v.publish)) return null;
+  const changes = status?.changes || 0, incoming = status?.incoming || 0;
+  const parts: string[] = [], lines: string[] = [];
+  if (v.problem) { parts.push('⚠'); lines.push('The last sync attempt failed'); }
+  if (running) parts.push(running === 'publish' ? 'Publishing…' : 'Downloading…');
+  else {
+    if (changes) { parts.push(`↑ ${changes}`); lines.push(`${plural(changes, 'local change', 'local changes')} to publish`); }
+    if (incoming) { parts.push(`↓ ${incoming}`); lines.push(`${plural(incoming, 'remote change', 'remote changes')} to download`); }
+  }
+  return { label: parts.join(' · '), title: lines.join('\n') };
+}
+
 // failedMessage is the toast after an action failed; undone: the folder was left as it was
 // before trying (the configured recover action ran).
 export function failedMessage(action: Action, undone: boolean): string {

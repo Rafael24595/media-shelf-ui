@@ -36,7 +36,6 @@ export function renderNav(active: string): void {
   if (state.requests?.configured && (state.requests.list.length || canNotify())) {
     links.push(link('/proposals', 'Proposals', 'proposals', proposedCount()));
   }
-  if (state.phone?.on) links.push(link('/phone', 'Phone', 'phone'));
   document.title = proposedCount() ? `(${proposedCount()}) ${TITLE}` : TITLE;
   closeMenu();
   layoutNav();

@@ -2,6 +2,7 @@
 // the address and the code to type instead; the certificate's fingerprint; a new code.
 
 import { renewPhoneCode } from '../core/api.js';
+import { drawSettings } from '../components/settings.js';
 import { $, toast } from '../core/dom.js';
 import { state } from '../core/state.js';
 import { render } from '../core/template.js';
@@ -30,6 +31,7 @@ export function renderPhone(): void {
       await renewPhoneCode();
       renewals++;
       draw();
+      drawSettings();
       toast('New code made: phones signed in before have to give it again');
     } catch (err) {
       toast('The code could not be renewed: ' + (err instanceof Error ? err.message : String(err)), 'err');

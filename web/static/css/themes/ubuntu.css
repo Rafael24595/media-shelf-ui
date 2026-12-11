@@ -23,6 +23,8 @@
   --control-radius: 6px;
 }
 [data-theme="ubuntu"] .topbar { background: #2c001e; border-bottom: none; }
+[data-theme="ubuntu"] .settings-btn { color: #ffffff; }
+[data-theme="ubuntu"] .settings-btn[aria-expanded=true] { color: #2c001e; }
 [data-theme="ubuntu"] .brand { color: #ffffff; }
 [data-theme="ubuntu"] #nav > :is(a, .more) { color: rgba(255, 255, 255, .72); }
 [data-theme="ubuntu"] #nav > :is(a, .more):hover { background: rgba(255, 255, 255, .1); color: #ffffff; }

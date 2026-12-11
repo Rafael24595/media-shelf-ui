@@ -1,5 +1,5 @@
-// The data sync in the top bar (ADR-0014); what it shows is worked out in core/sync.ts, the
-// markup is sync-bar.html. Nothing is drawn without a sync configured, or when its folder
+// The data sync in the top bar (ADR-0014): a mark with what waits and, under it, the details
+// and the buttons; what it shows is worked out in core/sync.ts, the markup is sync-bar.html. Nothing is drawn without a sync configured, or when its folder
 // cannot be synced.
 //
 // The local count is read again after every write; the remote is looked at on start, on
@@ -9,8 +9,10 @@ import { loadAll, onWrite } from '../core/api.js';
 import type { SyncError, SyncStatus } from '../core/api-types.js';
 import { $, toast } from '../core/dom.js';
 import { state } from '../core/state.js';
-import { CHECK_MS, failedMessage, publishedMessage, syncView, type Action } from '../core/sync.js';
-import { render } from '../core/template.js';
+import { plural } from '../core/labels.js';
+import { CHECK_MS, failedMessage, publishedMessage, syncChip, syncView, type Action } from '../core/sync.js';
+import { type Fragment, render } from '../core/template.js';
+import { type Popover, popover } from './popover.js';
 import { route } from '../core/urls.js';
 import { loadReport, onReport } from './status.js';
 
@@ -67,20 +69,37 @@ async function run(action: 'publish' | 'pull'): Promise<void> {
   draw();
 }
 
+// bar is the sync's markup, made once: drawing it again only changes what it says, so its
+// details stay open while the counts change under them
+let bar: Fragment | null = null;
+let details: Popover | null = null;
+
 function draw(): void {
   const host = $('#sync');
   const v = syncView(status, state.report, running);
-  if (!v || !(v.problem || v.incoming || v.pull || v.publish)) { host.replaceChildren(); return; }
-  const f = render('components/sync-bar');
-  if (v.problem) f.attr('problem', 'title', 'Last sync attempt: ' + v.problem);
-  if (v.incoming) f.text('incoming', v.incoming.label).attr('incoming', 'title', v.incoming.title);
-  if (v.pull) f.text('pull', v.pull.label).prop('pull', 'disabled', v.pull.disabled).on('pull', 'click', () => run('pull'));
-  if (v.publish) {
-    f.text('publish', v.publish.label).prop('publish', 'disabled', v.publish.disabled).attr('publish', 'title', v.publish.title)
-      .on('publish', 'click', () => run('publish'));
+  const chip = syncChip(v, status, running);
+  if (!v || !chip) {
+    details?.close();
+    host.hidden = true;
+    return;
   }
-  f.show('problem', Boolean(v.problem)).show('incoming', Boolean(v.incoming)).show('pull', Boolean(v.pull)).show('publish', Boolean(v.publish));
-  host.replaceChildren(f.slot('bar'));
+  if (!bar) {
+    bar = render('components/sync-bar').mount(host);
+    details = popover(bar.slot('chip'), host.querySelector<HTMLElement>('.sync-pop')!); // slots inside a slot are not its own
+    bar.slot<HTMLButtonElement>('pull').onclick = () => run('pull');
+    bar.slot<HTMLButtonElement>('publish').onclick = () => run('publish');
+  }
+  host.hidden = false;
+  const changes = status?.changes || 0;
+  bar.text('chip', chip.label).attr('chip', 'title', chip.title)
+    .text('problem', v.problem ? '⚠ Last sync attempt: ' + v.problem : '')
+    .text('changes', changes ? `${plural(changes, 'local change', 'local changes')} to publish.` : '')
+    .text('incoming', v.incoming ? `${v.incoming.label}. ${v.incoming.title}` : '')
+    // hidden, not left out (show): the bar is drawn again into the same markup
+    .prop('problem', 'hidden', !v.problem).prop('changes', 'hidden', !changes).prop('incoming', 'hidden', !v.incoming)
+    .prop('pull', 'hidden', !v.pull).prop('publish', 'hidden', !v.publish);
+  if (v.pull) bar.text('pull', v.pull.label).prop('pull', 'disabled', v.pull.disabled);
+  if (v.publish) bar.text('publish', v.publish.label).prop('publish', 'disabled', v.publish.disabled).attr('publish', 'title', v.publish.title);
 }
 
 // startSync draws the bar and keeps it up to date.

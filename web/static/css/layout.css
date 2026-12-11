@@ -28,15 +28,27 @@
 .nav-menu a:hover { background: var(--bg); text-decoration: none; }
 .nav-menu a.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .count { font-size: 12px; opacity: .75; margin-left: 4px; }
-.status { font-size: 12px; padding: 4px 10px; border-radius: 999px; white-space: nowrap; cursor: pointer; }
+.status { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; white-space: nowrap; cursor: pointer; }
 .status.ok { background: var(--ok-soft); color: var(--ok); }
 .status.bad { background: var(--err-soft); color: var(--err); }
-/* data sync (components/sync.js) */
-#sync:empty { display: none; }
-.sync { display: flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 13px; }
-.sync button { padding: 4px 10px; font-size: 13px; }
-.sync-incoming { color: var(--muted); cursor: help; }
-.sync-problem { color: var(--warn); cursor: help; }
+/* data sync (components/sync.js): a mark in the bar, its details under it */
+#sync { position: relative; }
+.sync-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; background: var(--accent-soft); color: var(--accent); border: none; box-shadow: none; min-height: 0; cursor: pointer; }
+.sync-pop { right: 0; top: calc(100% + 8px); min-width: 300px; }
+.sync-pop p { margin: 0 0 8px; font-size: 13px; }
+.sync-incoming { color: var(--muted); }
+.sync-problem { color: var(--warn); }
+/* the panels under the bar: their own room inside, whatever padding a theme gives the menu */
+.pop-body { padding: 8px 10px; }
+.pop-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.pop-actions button { padding: 4px 12px; font-size: 13px; }
+/* the settings (components/settings.ts) */
+.settings { position: relative; }
+.settings-btn { font-size: 18px; line-height: 1; padding: 4px 8px; background: none; border: none; box-shadow: none; cursor: pointer; color: inherit; min-height: 0; }
+.settings-btn[aria-expanded=true] { background: var(--accent-soft); border-radius: var(--control-radius); }
+.settings-menu { right: 0; top: calc(100% + 8px); min-width: 260px; gap: 2px; }
+.settings-menu small { color: var(--muted); }
+.settings-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 10px; }
 main { padding: 20px; max-width: 1500px; margin: 0 auto; outline: none; }
 /* cards & dashboard */
 .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }

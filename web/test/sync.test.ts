@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import type { Report, SyncStatus } from '../src/core/api-types.js';
-import { failedMessage, publishedMessage, syncView } from '../src/core/sync.js';
+import { failedMessage, publishedMessage, syncChip, syncView } from '../src/core/sync.js';
 
 const report = (errors: number): Report => ({
   schema_version: 'test', files: [], rows: 0, reviewed: 0, warnings: [],
@@ -76,4 +76,14 @@ test('a folder broken by a failed action still shows the failure', () => {
 test('failure messages say whether the attempt was undone', () => {
   assert.match(failedMessage('publish', true), /^Publishing failed; the attempt was undone/);
   assert.match(failedMessage('pull', false), /^Downloading the changes failed\. Check the data folder/);
+});
+
+test('the mark in the bar says what waits, in short and in full', () => {
+  const chip = (s: Partial<SyncStatus>, running: '' | 'publish' | 'pull' = '') => syncChip(syncView(status(s), ok, running), status(s), running);
+  assert.equal(chip({}), null, 'nothing waits: no mark');
+  assert.deepEqual(chip({ changes: 3 }), { label: '↑ 3', title: '3 local changes to publish' });
+  assert.deepEqual(chip({ incoming: 2 }), { label: '↓ 2', title: '2 remote changes to download' });
+  assert.deepEqual(chip({ changes: 1, incoming: 2 }), { label: '↑ 1 · ↓ 2', title: '1 local change to publish\n2 remote changes to download' });
+  assert.equal(chip({ changes: 3 }, 'publish')?.label, 'Publishing…');
+  assert.deepEqual(chip({ ready: false, error: 'not a repository' }), { label: '⚠', title: 'The last sync attempt failed' });
 });

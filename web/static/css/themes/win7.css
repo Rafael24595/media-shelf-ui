@@ -88,7 +88,6 @@
   background: linear-gradient(rgba(255, 255, 255, .42), rgba(255, 255, 255, .2) 50%, rgba(255, 255, 255, .08) 51%, rgba(170, 220, 255, .3));
 }
 [data-theme="win7"] .status.ok, [data-theme="win7"] .status.bad { background: rgba(255, 255, 255, .88); }
-[data-theme="win7"] .sync { color: #ffffff; }
 
 /* windows: cards, review cards and photo sections */
 [data-theme="win7"] .card, [data-theme="win7"] .qcard, [data-theme="win7"] .unassigned {

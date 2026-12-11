@@ -24,7 +24,11 @@ export function renderStatus(): void {
   if (!r) { s.textContent = ''; return; }
   const ok = r.errors.length === 0;
   s.className = 'status ' + (ok ? 'ok' : 'bad');
-  s.textContent = ok ? `✓ Valid · ${plural(r.warnings.length, 'warning', 'warnings')}` : `✗ ${plural(r.errors.length, 'error', 'errors')}`;
+  // a mark in the bar; the whole of it in its tooltip
+  const full = ok ? `Valid · ${plural(r.warnings.length, 'warning', 'warnings')}` : plural(r.errors.length, 'error', 'errors');
+  s.textContent = ok ? (r.warnings.length ? `✓ ${r.warnings.length}` : '✓') : `✗ ${r.errors.length}`;
+  s.title = `${full}: see the validation`;
+  s.setAttribute('aria-label', full);
   s.onclick = () => navigate('/validate');
   for (const fn of reportListeners) fn();
 }

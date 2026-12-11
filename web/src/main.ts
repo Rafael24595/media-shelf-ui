@@ -4,6 +4,7 @@
 
 import { closeDrawer } from './components/drawer.js';
 import { loadReport } from './components/status.js';
+import { drawSettings, startSettings } from './components/settings.js';
 import { startSync } from './components/sync.js';
 import { loadAll, loadPhone, loadSchema } from './core/api.js';
 import { $, el } from './core/dom.js';
@@ -22,6 +23,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawe
 async function start(): Promise<void> {
   startThemes($<HTMLSelectElement>('#theme'));
   startNav();
+  startSettings();
   try {
     await Promise.all([loadSchema(), loadTemplates(
       'views/home',
@@ -46,6 +48,7 @@ async function start(): Promise<void> {
       'views/phone',
     )]);
     await Promise.all([loadAll(), loadPhone()]);
+    drawSettings();
   } catch (err) {
     $('#view').replaceChildren(el('div', { class: 'notice err' }, 'The data could not be loaded: ' + (err instanceof Error ? err.message : String(err))));
     return;

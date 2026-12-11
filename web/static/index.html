@@ -32,7 +32,14 @@
     <nav id="nav"></nav>
     <span id="sync"></span>
     <span id="status" class="status" title="Validation status"></span>
-    <select id="theme" class="theme-picker" title="Theme" aria-label="Theme"></select>
+    <!-- the settings (components/settings.ts): what is set once, out of the bar -->
+    <div class="settings">
+      <button type="button" id="settings-btn" class="settings-btn" aria-haspopup="true" aria-controls="settings-menu" title="Settings" aria-label="Settings">⚙</button>
+      <div id="settings-menu" class="nav-menu settings-menu" hidden>
+        <a href="/phone"><span>Phone access</span><small id="settings-phone-state"></small></a>
+        <label class="settings-row"><span>Theme</span><select id="theme" class="theme-picker" aria-label="Theme"></select></label>
+      </div>
+    </div>
   </header>
   <main id="view" tabindex="-1"></main>
   <aside id="drawer" class="drawer" hidden aria-label="Item"></aside>
