@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert';
 import { describe, it } from 'node:test';
 
 import type { Column, Item } from '../src/core/api-types.js';
-import { browse, copiesShown, fold, shown, subtitle } from '../src/phone/show.js';
+import { browse, copiesShown, fold, ordered, shown, subtitle } from '../src/phone/show.js';
 
 const movies: Item[] = [
   { id: 'MOV-0001', original_title: 'The Bridges of Madison County', edition_title: 'Los puentes de Madison', creator: 'Clint Eastwood', release_date: '1995', formats: 'DVD|Blu-ray' },
@@ -12,8 +12,8 @@ const games: Item[] = [{ id: 'GAM-0001', original_title: 'Madison', edition_titl
 const wishes: Item[] = [{ id: 'WSH-0001', media_type: 'movie', original_title: 'Madison Avenue', creator: '' }];
 
 describe('browse', () => {
-  it('lists the whole collection by title without a query', () => {
-    assert.deepEqual(browse(movies, '').map((i) => i.id), ['MOV-0002', 'MOV-0001']);
+  it('lists the whole collection without a query, in its order', () => {
+    assert.deepEqual(browse(movies, '').map((i) => i.id), ['MOV-0001', 'MOV-0002']);
   });
   it('keeps the rows with every word, without case or accents', () => {
     assert.deepEqual(browse(movies, 'madison').map((i) => i.id), ['MOV-0001']);
@@ -21,6 +21,29 @@ describe('browse', () => {
     assert.deepEqual(browse(movies, 'eastwood puentes').map((i) => i.id), ['MOV-0001']);
     assert.deepEqual(browse(movies, 'mov-0002').map((i) => i.id), ['MOV-0002']);
     assert.deepEqual(browse(games, 'puentes'), []);
+  });
+});
+
+describe('ordered', () => {
+  const rows: Item[] = [
+    { id: 'MOV-0002', edition_title: 'Amélie', release_date: '2001', creator: 'Jean-Pierre Jeunet' },
+    { id: 'MOV-0003', edition_title: 'casablanca', release_date: '1942', creator: 'Michael Curtiz' },
+    { id: 'MOV-0001', edition_title: 'Brazil', release_date: '1985', creator: 'Terry Gilliam' },
+  ];
+  const ids = (key: string) => ordered(rows, key).map((i) => i.id);
+  it('orders by id by default, as the computer does', () => {
+    assert.deepEqual(ids('id'), ['MOV-0001', 'MOV-0002', 'MOV-0003']);
+    assert.deepEqual(ids('unknown'), ['MOV-0001', 'MOV-0002', 'MOV-0003']);
+  });
+  it('orders by the last added, title, year and creator', () => {
+    assert.deepEqual(ids('newest'), ['MOV-0003', 'MOV-0002', 'MOV-0001']);
+    assert.deepEqual(ids('title'), ['MOV-0002', 'MOV-0001', 'MOV-0003'], 'without case or accents');
+    assert.deepEqual(ids('year'), ['MOV-0002', 'MOV-0001', 'MOV-0003']);
+    assert.deepEqual(ids('creator'), ['MOV-0002', 'MOV-0003', 'MOV-0001']);
+  });
+  it('orders wishes by their original title', () => {
+    const wished: Item[] = [{ id: 'WSH-0001', original_title: 'Zodiac' }, { id: 'WSH-0002', original_title: 'Alien' }];
+    assert.deepEqual(ordered(wished, 'title', true).map((i) => i.id), ['WSH-0002', 'WSH-0001']);
   });
 });
 

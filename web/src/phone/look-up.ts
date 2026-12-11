@@ -1,6 +1,6 @@
-// Look up (ADR-0033): one collection at a time, or the wishlist, listed by title and narrowed
-// by a search. The collection and the search live in the address (?in=…&q=…), so Back comes
-// back to them.
+// Look up (ADR-0033): one collection at a time, or the wishlist, in the order chosen (by id,
+// as on the computer, unless another is chosen) and narrowed by a search. The collection, the
+// order and the search live in the address (?in=…&order=…&q=…), so Back comes back to them.
 
 import type { Item } from '../core/api-types.js';
 import { thumbURL } from '../core/images.js';
@@ -8,7 +8,7 @@ import { MEDIA_LABELS } from '../core/labels.js';
 import { loaded, mediaKeys, wishlistFile } from '../core/model.js';
 import { state } from '../core/state.js';
 import { render } from '../core/template.js';
-import { browse, subtitle, title } from './show.js';
+import { browse, ORDERS, ordered, subtitle, title } from './show.js';
 
 const PAGE = 100; // rows drawn at a time; "Show more" draws the next ones
 
@@ -20,6 +20,7 @@ export function renderLookUp(view: HTMLElement): void {
   let query = params.get('q') || '';
   // the collection asked for, else the first one with something in it
   let shown = keys.includes(params.get('in') || '') ? params.get('in')! : keys.find((k) => rowsOf(k).length) ?? keys[0]!;
+  let order = ORDERS.some((o) => o.key === params.get('order')) ? params.get('order')! : ORDERS[0]!.key;
   let limit = PAGE;
   const page = render('phone/look-up').mount(view);
   const input = page.slot<HTMLInputElement>('query');
@@ -27,6 +28,7 @@ export function renderLookUp(view: HTMLElement): void {
 
   const remember = () => {
     const q = new URLSearchParams({ in: shown });
+    if (order !== ORDERS[0]!.key) q.set('order', order);
     if (query) q.set('q', query);
     history.replaceState(history.state, '', `/?${q}`);
   };
@@ -40,7 +42,7 @@ export function renderLookUp(view: HTMLElement): void {
   };
   const drawRows = () => {
     page.clear('results');
-    const rows = browse(rowsOf(shown), query);
+    const rows = ordered(browse(rowsOf(shown), query), order, shown === 'wish');
     page.text('hint', !rows.length ? (query ? 'Nothing found.' : 'Nothing here yet.')
       : query ? `${rows.length} found.` : '');
     for (const item of rows.slice(0, limit)) {
@@ -55,6 +57,10 @@ export function renderLookUp(view: HTMLElement): void {
     more.hidden = rows.length <= limit;
     more.textContent = `Show more (${rows.length - limit} left)`;
   };
+  const select = page.slot<HTMLSelectElement>('order');
+  for (const o of ORDERS) page.add('order', 'option', (f) => f.text('name', o.name).prop('name', 'value', o.key));
+  select.value = order;
+  select.addEventListener('change', () => { order = select.value; limit = PAGE; remember(); drawRows(); });
   page.on('more', 'click', () => { limit += PAGE; drawRows(); });
   input.addEventListener('input', () => { query = input.value; limit = PAGE; remember(); drawRows(); });
   remember();
