@@ -1,13 +1,14 @@
-<!-- Look up (phone/look-up.ts): a search across the collections and the wishlist. -->
+<!-- Look up (phone/look-up.ts): one collection, or the wishlist, by title, narrowed by a search. -->
 <div class="look-up">
-  <input type="search" data-slot="query" placeholder="Title, director, actor, id…" autocomplete="off" enterkeyhint="search" aria-label="Search">
+  <input type="search" data-slot="query" placeholder="Search: title, director, actor, id…" autocomplete="off" enterkeyhint="search" aria-label="Search">
   <div class="chips" data-slot="chips">
     <template data-slot="chip"><button type="button" data-slot="label"></button></template>
   </div>
   <p class="hint" data-slot="hint"></p>
   <ul class="results" data-slot="results">
     <template data-slot="result">
-      <li><a data-slot="link"><img class="cover" data-slot="cover" alt="" loading="lazy"><span><span class="t" data-slot="title"></span><br><span class="s" data-slot="sub"></span></span></a></li>
+      <li><a data-slot="link"><span class="cover"><img data-slot="cover" alt="" loading="lazy"></span><span><span class="t" data-slot="title"></span><br><span class="s" data-slot="sub"></span></span></a></li>
     </template>
   </ul>
+  <div data-slot="more-box"><button type="button" class="big alt" data-slot="more" hidden></button></div>
 </div>

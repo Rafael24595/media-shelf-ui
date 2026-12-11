@@ -4,7 +4,7 @@
 import type { Column, Item } from '../core/api-types.js';
 import { readCopies } from '../core/copies.js';
 import { list } from '../core/dom.js';
-import { MEDIA_SINGULAR, valueLabel } from '../core/labels.js';
+import { valueLabel } from '../core/labels.js';
 
 // fold is text as compared when searching: lowercase, without accents.
 export const fold = (text: string): string => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
@@ -12,39 +12,24 @@ export const fold = (text: string): string => text.normalize('NFD').replace(/\p{
 // SEARCHED are the fields a search looks in.
 const SEARCHED = ['id', 'original_title', 'edition_title', 'creator', 'actors'];
 
-// Found is a row a search found: an owned item (media is its type) or a wish (media 'wish').
-export interface Found {
-  media: string;
-  item: Item;
-}
-
-// search finds the rows whose searched fields hold every word of query, in the collections
-// (by media type) and in the wishlist, ordered by title. only limits it to one media type or
-// to 'wish'; an empty query finds nothing.
-export function search(query: string, collections: Record<string, Item[]>, wishes: Item[], only = ''): Found[] {
+// browse is a collection's rows that hold every word of query in their searched fields, by
+// title; all of them for an empty query.
+export function browse(items: Item[], query: string): Item[] {
   const words = fold(query).split(/\s+/).filter(Boolean);
-  if (!words.length) return [];
-  const sources: [string, Item[]][] = [...Object.entries(collections), ['wish', wishes]];
-  const found: Found[] = [];
-  for (const [media, items] of sources) {
-    if (only && only !== media) continue;
-    for (const item of items) {
-      const text = fold(SEARCHED.map((f) => item[f] || '').join(' '));
-      if (words.every((w) => text.includes(w))) found.push({ media, item });
-    }
-  }
-  return found.sort((a, b) => title(a.item).localeCompare(title(b.item)));
+  const found = words.length ? items.filter((item) => {
+    const text = fold(SEARCHED.map((f) => item[f] || '').join(' '));
+    return words.every((w) => text.includes(w));
+  }) : [...items];
+  return found.sort((a, b) => fold(title(a)).localeCompare(fold(title(b))));
 }
 
 // title is how a row is named: its title on the copy, else its original one.
 export const title = (item: Item): string => item.edition_title || item.original_title || item.id;
 
-// subtitle is the line under a found row's title: its id, year, creator and formats.
-export function subtitle(found: Found): string {
-  const { item } = found;
+// subtitle is the line under a row's title: its id, year, creator and formats.
+export function subtitle(item: Item): string {
   const year = (item.release_date || '').slice(0, 4);
-  const kind = found.media === 'wish' ? `wish · ${(MEDIA_SINGULAR[item.media_type || ''] || item.media_type || '').toLowerCase()}` : '';
-  return [item.id, kind, year, list(item.creator).join(', '), list(item.formats).join(' · ')].filter(Boolean).join(' · ');
+  return [item.id, year, list(item.creator).join(', '), list(item.formats).join(' · ')].filter(Boolean).join(' · ');
 }
 
 // shown is how a value reads on the record: lists with their labels, booleans as Yes or No,

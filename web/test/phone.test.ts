@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert';
 import { describe, it } from 'node:test';
 
 import type { Column, Item } from '../src/core/api-types.js';
-import { copiesShown, fold, search, shown, subtitle } from '../src/phone/show.js';
+import { browse, copiesShown, fold, shown, subtitle } from '../src/phone/show.js';
 
 const movies: Item[] = [
   { id: 'MOV-0001', original_title: 'The Bridges of Madison County', edition_title: 'Los puentes de Madison', creator: 'Clint Eastwood', release_date: '1995', formats: 'DVD|Blu-ray' },
@@ -11,27 +11,23 @@ const movies: Item[] = [
 const games: Item[] = [{ id: 'GAM-0001', original_title: 'Madison', edition_title: 'Madison', creator: 'Bloodious Games', formats: 'Physical' }];
 const wishes: Item[] = [{ id: 'WSH-0001', media_type: 'movie', original_title: 'Madison Avenue', creator: '' }];
 
-describe('search', () => {
-  it('finds every word, without case or accents, across collections and wishes, by title', () => {
-    const found = search('madison', { movie: movies, video_game: games }, wishes);
-    assert.deepEqual(found.map((f) => f.item.id), ['MOV-0001', 'GAM-0001', 'WSH-0001']);
-    assert.deepEqual(search('AMELIE', { movie: movies }, []).map((f) => f.item.id), ['MOV-0002']);
-    assert.deepEqual(search('eastwood puentes', { movie: movies }, []).map((f) => f.item.id), ['MOV-0001']);
-    assert.deepEqual(search('mov-0002', { movie: movies }, []).map((f) => f.item.id), ['MOV-0002']);
+describe('browse', () => {
+  it('lists the whole collection by title without a query', () => {
+    assert.deepEqual(browse(movies, '').map((i) => i.id), ['MOV-0002', 'MOV-0001']);
   });
-  it('keeps to one media type, or the wishes, when asked', () => {
-    assert.deepEqual(search('madison', { movie: movies, video_game: games }, wishes, 'video_game').map((f) => f.item.id), ['GAM-0001']);
-    assert.deepEqual(search('madison', { movie: movies }, wishes, 'wish').map((f) => f.item.id), ['WSH-0001']);
-  });
-  it('finds nothing without a query', () => {
-    assert.deepEqual(search('  ', { movie: movies }, wishes), []);
+  it('keeps the rows with every word, without case or accents', () => {
+    assert.deepEqual(browse(movies, 'madison').map((i) => i.id), ['MOV-0001']);
+    assert.deepEqual(browse(movies, 'AMELIE').map((i) => i.id), ['MOV-0002']);
+    assert.deepEqual(browse(movies, 'eastwood puentes').map((i) => i.id), ['MOV-0001']);
+    assert.deepEqual(browse(movies, 'mov-0002').map((i) => i.id), ['MOV-0002']);
+    assert.deepEqual(browse(games, 'puentes'), []);
   });
 });
 
 describe('subtitle', () => {
-  it('names the id, year, creator and formats, and says a wish is one', () => {
-    assert.equal(subtitle({ media: 'movie', item: movies[0]! }), 'MOV-0001 · 1995 · Clint Eastwood · DVD · Blu-ray');
-    assert.equal(subtitle({ media: 'wish', item: wishes[0]! }), 'WSH-0001 · wish · movie');
+  it('names the id, year, creator and formats', () => {
+    assert.equal(subtitle(movies[0]!), 'MOV-0001 · 1995 · Clint Eastwood · DVD · Blu-ray');
+    assert.equal(subtitle(wishes[0]!), 'WSH-0001');
   });
 });
 
