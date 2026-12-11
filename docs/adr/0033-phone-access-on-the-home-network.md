@@ -29,17 +29,18 @@ the network would let anyone on it change or delete the data.
 3. **HTTPS only.** The phone listener speaks TLS, with Go's standard library (`crypto/tls`).
    Its certificate is **self-signed**, made by the server with the standard library: an ECDSA
    P-256 key and a certificate naming the computer's private IPv4 addresses and its host
-   name, valid for two years. Both files are kept next to the configuration
-   (`phone-access.crt`, `phone-access.key`, the key readable by the owner only). At start
+   name, valid for two years. Both files are kept in the folder `phone-access` next to the
+   configuration file (`cert.pem`, `key.pem`, the key readable by the owner only). At start
    the server makes a new one when there is none, when it is about to expire (30 days) or
    when the computer has a private address it does not name. The first visit from a phone
    shows the browser's warning about an unknown certificate, accepted once; a new
    certificate shows it again, so the computer's address should be fixed in the router.
-   The panel on the computer (point 6) shows the certificate's SHA-256 fingerprint, to check
+   The panel on the computer (point 7) shows the certificate's SHA-256 fingerprint, to check
    that the certificate the phone warns about is this one.
-4. **A code to get in.** `phone_access.token` holds a random code of 12 characters from an
-   unambiguous alphabet, shown in groups (`K7M2-P9XQ-4DTR`, 60 bits). It is generated when
-   `phone_access.addr` is set and there is none. The phone gives it once, scanning a QR code
+4. **A code to get in.** A random code of 12 characters from an unambiguous alphabet, shown
+   in groups (`K7M2-P9XQ-4DTR`, 60 bits), kept in the same folder (`phone-access/code`,
+   readable by the owner only) and made when there is none. It is not a setting: the
+   configuration file is the owner's and the server never rewrites it. The phone gives it once, scanning a QR code
    or typing it; the server answers with a cookie (`Secure`, `HttpOnly`, `SameSite=Strict`,
    one year) holding it. Without a valid code only the code page is served. A wrong code
    waits a second before answering, to slow down guessing. A new code signs out every phone.
