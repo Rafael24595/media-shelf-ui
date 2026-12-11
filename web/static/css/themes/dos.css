@@ -37,6 +37,7 @@
 [data-theme="dos"] button:hover:not(:disabled) { background: #ffffff; }
 [data-theme="dos"] button.primary { background: #00aaaa; color: #000000; }
 [data-theme="dos"] button.link { background: none; box-shadow: none; color: var(--accent); }
+[data-theme="dos"] button.link.danger { color: var(--err); }
 [data-theme="dos"] input[type=search], [data-theme="dos"] input[type=text], [data-theme="dos"] input[type=number],
 [data-theme="dos"] select, [data-theme="dos"] textarea, [data-theme="dos"] .chipedit { background: #00aaaa; color: #000000; border: none; }
 [data-theme="dos"] ::placeholder { color: #005555; }

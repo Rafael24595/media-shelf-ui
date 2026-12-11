@@ -42,6 +42,7 @@
 [data-theme="win95"] button:hover { filter: none; }
 [data-theme="win95"] button:active:not(:disabled) { box-shadow: var(--sunken); }
 [data-theme="win95"] button.link { box-shadow: none; background: none; color: var(--accent); }
+[data-theme="win95"] button.link.danger { color: var(--err); }
 [data-theme="win95"] input[type=search], [data-theme="win95"] input[type=text], [data-theme="win95"] input[type=number],
 [data-theme="win95"] select, [data-theme="win95"] textarea, [data-theme="win95"] .chipedit {
   background: #ffffff; border: none; box-shadow: var(--sunken); border-radius: 0;
