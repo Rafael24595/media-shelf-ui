@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"errors"
 	"fmt"
+	stdlog "log"
 	"net"
 	"net/http"
 	"os"
@@ -92,6 +93,7 @@ func servePhone(ctx context.Context, p *phoneAccess, handler http.Handler) error
 		Handler:           phone.NewGuard(handler, api.PhoneAllows, p.access, p.hosts, "/phone.html"),
 		TLSConfig:         &tls.Config{Certificates: []tls.Certificate{p.cert.TLS}, MinVersion: tls.VersionTLS12},
 		ReadHeaderTimeout: 10 * time.Second,
+		ErrorLog:          stdlog.New(phone.NewServerLog(func(line string) { log.Warningf("phone access: %s", line) }), "", 0),
 	}
 	listener, err := net.Listen("tcp", p.addr)
 	if err != nil {
