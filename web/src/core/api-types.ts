@@ -370,6 +370,38 @@ export interface PhoneStatus {
   devices: PhoneDevice[]; // the last seen first
 }
 
+// PhotoUse is an entry or a request that uses a photo (ADR-0037).
+export interface PhotoUse {
+  id: string;
+  status: string;
+  blocks?: boolean; // a request that still needs it: the photo cannot be deleted
+}
+
+// PhotoUses is what uses a photo, before deleting it.
+export interface PhotoUses {
+  entries: PhotoUse[];
+  requests: PhotoUse[];
+  blocked: boolean;
+  queue_version: string;
+}
+
+// Trashed is a photo in the trash (.trash/).
+export interface Trashed {
+  path: string;   // in the trash: the key of the other calls
+  name: string;   // the name it had, and gets back
+  folder: string; // where it was, and goes back to
+  size: number;
+  modified: string;
+  thumbnail: boolean;
+}
+
+// TrashResult answers moving a photo to the trash.
+export interface TrashResult {
+  trashed: Trashed;
+  entries: string[]; // entries that no longer list it
+  queue_version?: string;
+}
+
 // PhoneDevice is a phone signed in (ADR-0034).
 export interface PhoneDevice {
   id: string;        // DEV-0001

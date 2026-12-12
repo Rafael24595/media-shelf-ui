@@ -1,8 +1,11 @@
-// Photos (/photos): photos waiting to be cataloged, with upload, and the other folders. The
-// markup is in photos.html (ADR-0012).
+// Photos (/photos): photos waiting to be cataloged, with upload, the other folders, and the
+// trash: any photo can be deleted, to the trash, and restored or deleted for good from there
+// (ADR-0037). The markup is in photos.html (ADR-0012).
 
 import { dropTarget, openLightbox, uploadButton, uploadPhotos } from '../components/photos.js';
-import { $, checkedOf } from '../core/dom.js';
+import { loadPhotos, loadQueue, loadTrash, photoUses, purgePhotos, restorePhoto, trashPhoto } from '../core/api.js';
+import { $, checkedOf, el, toast } from '../core/dom.js';
+import { blockedText, deleteQuestion, FOLDER_NAMES, trashText, trashThumbURL, trashURL } from '../core/trash.js';
 import { REQ_STATUS } from '../core/labels.js';
 import { canNotify } from '../core/model.js';
 import { chosenPhotos, openCatalogRequests, photosIn, photoThumbURL } from '../core/photos.js';
@@ -34,12 +37,35 @@ interface ChoiceBar {
 export function renderPhotos(): void {
   const page = render('views/photos').mount($('#view'));
   const configured = Boolean(state.photos?.configured);
-  page.show('message', !configured).show('sections', configured);
+  page.show('message', !configured).show('sections', configured).show('trash', configured);
   if (!configured) return;
   const upload = async (files: FileList) => { if ((await uploadPhotos(files, { folder: 'pending' })).length) draw(); };
   // pending photos left out of the catalog request (kept in the state, so drawing the view
   // again keeps the choice); new ones are chosen
   const leftOut = state.photosLeftOut;
+
+  // deletePhoto moves a photo to the trash once the owner agrees, taking it out of the entries
+  // that list it; it tells why when a request still needs it
+  async function deletePhoto(name: string): Promise<boolean> {
+    try {
+      const uses = await photoUses(name);
+      if (uses.blocked) { toast(blockedText(name, uses), 'err'); return false; }
+      if (!confirm(deleteQuestion(name, uses))) return false;
+      const done = await trashPhoto(name, uses.queue_version);
+      leftOut.delete(name);
+      await Promise.all([loadPhotos(), loadTrash(), done.entries.length ? loadQueue() : null]);
+      toast(done.entries.length ? `${name} moved to the trash, and out of ${done.entries.join(', ')}` : `${name} moved to the trash`, 'ok');
+      draw();
+      return true;
+    } catch (err) {
+      toast(`${name} could not be deleted: ${err instanceof Error ? err.message : String(err)}`, 'err');
+      return false;
+    }
+  }
+
+  // lightboxTools offers deleting the photo shown full screen
+  const lightboxTools = (name: string, viewer: { close: () => void }) =>
+    el('button', { type: 'button', class: 'danger', onclick: async () => { if (await deletePhoto(name)) viewer.close(); } }, 'Move to the trash');
 
   function draw(): void {
     renderNav('photos');
@@ -52,7 +78,8 @@ export function renderPhotos(): void {
         s.prop('section', 'open', open).text('title', `${title} (${names.length})`).text('help', help);
         if (!names.length) s.add('grid', 'none', () => {});
         names.forEach((n, i) => s.add('grid', 'photo', (p) => {
-          p.attr('thumb', 'title', n).on('thumb', 'click', () => openLightbox(names, i))
+          p.attr('thumb', 'title', n).on('thumb', 'click', () => openLightbox(names, i, undefined, lightboxTools))
+            .on('delete', 'click', () => { void deletePhoto(n); })
             .attr('img', 'src', photoThumbURL(n)).attr('img', 'alt', n)
             .text('name', n);
           if (!choosing) { p.show('check', false); return; }
@@ -73,7 +100,44 @@ export function renderPhotos(): void {
         s.show('help', Boolean(help));
       });
     }
+    drawTrash();
   }
+
+  // drawTrash shows the photos deleted, with where they were, to restore or delete for good
+  function drawTrash(): void {
+    const trash = state.trash;
+    page.text('trash-title', `Trash · ${trashText(trash)}`).prop('trash-bar', 'hidden', !trash.length);
+    page.clear('trash-grid');
+    if (!trash.length) page.add('trash-grid', 'none', () => {});
+    trash.forEach((t) => page.add('trash-grid', 'trashed', (p) => {
+      p.attr('img', 'src', trashThumbURL(t)).attr('img', 'alt', t.name).text('name', t.name).attr('thumb', 'title', t.name)
+        .text('from', `From ${FOLDER_NAMES[t.folder] ?? t.folder}`)
+        .on('thumb', 'click', () => window.open(trashURL(t), '_blank', 'noopener'))
+        .on('restore', 'click', () => { void act(() => restorePhoto(t.path), `${t.name} is back in ${FOLDER_NAMES[t.folder] ?? t.folder}`, `${t.name} could not be restored`); })
+        .on('purge', 'click', () => {
+          if (!confirm(`Delete ${t.name} for good? It cannot be undone.`)) return;
+          void act(() => purgePhotos(t.path), `${t.name} deleted for good`, `${t.name} could not be deleted`);
+        });
+    }));
+  }
+
+  // act runs a change of the trash, then reads the photos and the trash again and draws them
+  async function act(change: () => Promise<unknown>, done: string, failed: string): Promise<void> {
+    try {
+      await change();
+      toast(done, 'ok');
+    } catch (err) {
+      toast(`${failed}: ${err instanceof Error ? err.message : String(err)}`, 'err');
+    }
+    await Promise.all([loadPhotos(), loadTrash()]);
+    draw();
+  }
+
+  page.on('empty', 'click', () => {
+    const n = state.trash.length;
+    if (!confirm(`Delete the ${n === 1 ? 'photo' : `${n} photos`} in the trash for good? It cannot be undone.`)) return;
+    void act(() => purgePhotos(), 'The trash is empty', 'The trash could not be emptied');
+  });
 
   // drawPending adds the upload bar, the catalog request and the open requests.
   function drawPending(s: Fragment, names: string[]): void {
@@ -99,4 +163,10 @@ export function renderPhotos(): void {
   }
 
   draw();
+  const trashBox = page.slot<HTMLDetailsElement>('trash');
+  if (location.hash === '#trash' && configured) { // /photos#trash: the trash, open
+    trashBox.open = true;
+    requestAnimationFrame(() => trashBox.scrollIntoView({ block: 'start' }));
+  }
+  void loadTrash().then(() => { if (trashBox.isConnected) drawTrash(); }, () => {}); // the trash as it is now
 }

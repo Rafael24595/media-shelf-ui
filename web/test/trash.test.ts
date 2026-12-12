@@ -1,0 +1,44 @@
+import { strict as assert } from 'node:assert';
+import { describe, it } from 'node:test';
+
+import { blockedText, deleteQuestion, formatBytes, trashSize, trashText } from '../src/core/trash.js';
+
+describe('deleting a photo (ADR-0037)', () => {
+  const uses = (entries: { id: string; status: string }[], requests: { id: string; status: string; blocks?: boolean }[] = []) =>
+    ({ entries, requests, blocked: requests.some((r) => r.blocks), queue_version: 'v1' });
+  it('asks plainly when nothing uses it', () => {
+    assert.equal(deleteQuestion('IMG_1.jpg', uses([])), 'Move IMG_1.jpg to the trash?\n\nIt can be restored from the trash, at the end of Photos.');
+  });
+  it('names the entries it is taken out of and the decided requests that keep it', () => {
+    const q = deleteQuestion('box.jpg', uses([{ id: 'REV-0003', status: 'open' }, { id: 'REV-0004', status: 'resolved' }], [{ id: 'REQ-1', status: 'applied' }]));
+    assert.equal(q, [
+      'Move box.jpg to the trash?',
+      'It will be taken out of 2 entries: REV-0003 (open), REV-0004 (resolved).',
+      '1 decided request keeps its name: REQ-1.',
+      'It can be restored from the trash, at the end of Photos; the entries do not get it back.',
+    ].join('\n\n'));
+  });
+  it('says which requests keep it from being deleted', () => {
+    assert.equal(blockedText('box.jpg', uses([], [{ id: 'REQ-2', status: 'pending', blocks: true }, { id: 'REQ-1', status: 'applied' }])),
+      'box.jpg cannot be deleted: the request REQ-2 (pending) still needs it. Decide, reject or delete it first.');
+    assert.equal(blockedText('box.jpg', uses([], [{ id: 'REQ-2', status: 'pending', blocks: true }, { id: 'REQ-3', status: 'proposed', blocks: true }])),
+      'box.jpg cannot be deleted: the requests REQ-2 (pending), REQ-3 (proposal ready) still need it. Decide, reject or delete them first.');
+  });
+});
+
+describe('the size of the trash', () => {
+  const t = (size: number) => ({ path: 'p', name: 'n', folder: '', size, modified: '', thumbnail: true });
+  it('reads as people read sizes', () => {
+    assert.equal(formatBytes(0), '0 B');
+    assert.equal(formatBytes(1023), '1023 B');
+    assert.equal(formatBytes(1024), '1.0 KB');
+    assert.equal(formatBytes(820 * 1024), '820 KB');
+    assert.equal(formatBytes(12.4 * 1024 * 1024), '12.4 MB');
+    assert.equal(formatBytes(1536 * 1024 * 1024), '1.5 GB');
+  });
+  it('says what the trash holds', () => {
+    assert.equal(trashText([]), 'empty');
+    assert.equal(trashText([t(3 * 1024 * 1024), t(1024 * 1024)]), '2 photos · 4.0 MB');
+    assert.deepEqual(trashSize([t(10), t(20)]), { count: 2, bytes: 30 });
+  });
+});

@@ -1,6 +1,7 @@
-<!-- Photos (/photos): photos waiting to be cataloged (with upload and catalog requests) and
-     the other folders, read-only. Filled and redrawn by photos.js; only the first section
-     (pending) has the upload bar and the open requests. -->
+<!-- Photos (/photos): photos waiting to be cataloged (with upload and catalog requests), the
+     other folders, and the trash (ADR-0037). Filled and redrawn by photos.js; only the first
+     section (pending) has the upload bar and the open requests. Every photo can be moved to
+     the trash. -->
 
 <h1>Photos</h1>
 
@@ -23,9 +24,24 @@
       </div>
       <div class="pgrid big" data-slot="grid">
         <!-- in pending, the box chooses the photos the catalog request will send -->
-        <template data-slot="photo"><div class="pitem" data-slot="cell"><input type="checkbox" class="pcheck" data-slot="check"><button type="button" class="thumb" data-slot="thumb"><img loading="lazy" data-slot="img"></button><div class="pname" data-slot="name"></div></div></template>
+        <template data-slot="photo"><div class="pitem" data-slot="cell"><input type="checkbox" class="pcheck" data-slot="check"><button type="button" class="pdelete" data-slot="delete" title="Move to the trash" aria-label="Move to the trash">🗑</button><button type="button" class="thumb" data-slot="thumb"><img loading="lazy" data-slot="img"></button><div class="pname" data-slot="name"></div></div></template>
         <template data-slot="none"><span class="sub">None.</span></template>
       </div>
     </details>
   </template>
 </div>
+
+<!-- the trash: photos deleted, to restore or delete for good -->
+<details class="card psection ptrash" data-slot="trash">
+  <summary><h3 data-slot="trash-title"></h3></summary>
+  <div class="sub psection-help">Deleted photos wait here, in .source/.trash/. Restoring one puts it back in its folder; the entries it was taken out of do not get it back.</div>
+  <div class="pchoose" data-slot="trash-bar">
+    <span class="spacer"></span>
+    <button type="button" class="danger" data-slot="empty">Empty the trash</button>
+  </div>
+  <div class="pgrid big" data-slot="trash-grid">
+    <template data-slot="trashed"><div class="pitem"><button type="button" class="thumb" data-slot="thumb"><img loading="lazy" data-slot="img"></button><div class="pname" data-slot="name"></div><div class="sub" data-slot="from"></div>
+      <div class="pactions"><button type="button" class="link" data-slot="restore">Restore</button><button type="button" class="link danger" data-slot="purge">Delete for good</button></div></div></template>
+    <template data-slot="none"><span class="sub">Empty.</span></template>
+  </div>
+</details>

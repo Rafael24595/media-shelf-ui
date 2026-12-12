@@ -1,6 +1,6 @@
 // HTTP access to the server (/api/...) and the loaders that fill state from it.
 
-import type { Collection, ErrorResponse, PhoneStatus, PhotoList, RequestList, Schema, ThumbList, WishlistResponse } from './api-types.js';
+import type { Collection, ErrorResponse, PhoneStatus, Photo, PhotoList, PhotoUses, RequestList, Schema, ThumbList, Trashed, TrashResult, WishlistResponse } from './api-types.js';
 import { mediaKeys } from './model.js';
 import { state, type Loaded, type Photos, type Requests, type Wishlist } from './state.js';
 
@@ -100,16 +100,39 @@ export function postJSON<T>(url: string, body: unknown): Promise<T> {
   return sendJSON<T>('POST', url, body);
 }
 
-// sendJSON sends a call that needs the X-Media-Shelf header, with any method.
-export async function sendJSON<T>(method: string, url: string, body?: unknown): Promise<T> {
-  const init: RequestInit = { method, headers: { 'Content-Type': 'application/json', 'X-Media-Shelf': '1' } };
+// sendJSON sends a call that needs the X-Media-Shelf header, with any method, and the version
+// read last when the call changes a file (If-Match).
+export async function sendJSON<T>(method: string, url: string, body?: unknown, version?: string): Promise<T> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json', 'X-Media-Shelf': '1' };
+  if (version) headers['If-Match'] = `"${version}"`;
+  const init: RequestInit = { method, headers };
   if (body !== undefined) init.body = JSON.stringify(body);
   const r = await fetch(url, init);
   const out: Partial<ErrorResponse> = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(out.error || out.message || r.statusText);
+  if (!r.ok) throw new ApiError(r.status, out);
   for (const fn of writeListeners) fn();
   return out as T;
 }
+
+// photoUses says what uses a photo, before deleting it (ADR-0037).
+export const photoUses = (name: string): Promise<PhotoUses> => api<PhotoUses>('GET', `/api/photos/${encodeURIComponent(name)}/uses`);
+
+// trashPhoto moves a photo to the trash, taking it out of the entries that list it; version is
+// the queue's, as photoUses gave it.
+export const trashPhoto = (name: string, version: string): Promise<TrashResult> =>
+  sendJSON<TrashResult>('POST', `/api/photos/${encodeURIComponent(name)}/trash`, undefined, version);
+
+// loadTrash reads the photos in the trash.
+export async function loadTrash(): Promise<Trashed[]> {
+  return (state.trash = (await api<{ photos: Trashed[] }>('GET', '/api/trash')).photos);
+}
+
+// restorePhoto puts a photo of the trash back where it was.
+export const restorePhoto = (path: string): Promise<Photo> => sendJSON<Photo>('POST', '/api/trash/restore', { path });
+
+// purgePhotos deletes a photo of the trash for good; without a path, every one.
+export const purgePhotos = (path?: string): Promise<{ deleted: number }> =>
+  sendJSON<{ deleted: number }>('DELETE', path ? `/api/trash?path=${encodeURIComponent(path)}` : '/api/trash');
 
 // loadPhone fills state.phone with the phone's access (ADR-0033, ADR-0034); off when it
 // cannot be read.

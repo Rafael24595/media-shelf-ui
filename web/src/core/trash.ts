@@ -1,0 +1,60 @@
+// Deleting photos, without the DOM (ADR-0037): what the owner is asked before a photo goes to
+// the trash, or told when it cannot.
+
+import type { PhotoUses, Trashed } from './api-types.js';
+import { plural, REQ_STATUS, STATUS_LABELS } from './labels.js';
+
+const use = (u: { id: string; status: string }, labels: Record<string, string>): string => `${u.id} (${(labels[u.status] || u.status).toLowerCase()})`;
+
+// blockedText says why a photo cannot be deleted: the requests that still need it.
+export function blockedText(name: string, uses: PhotoUses): string {
+  const ids = uses.requests.filter((r) => r.blocks).map((r) => use(r, REQ_STATUS));
+  return `${name} cannot be deleted: ${ids.length > 1 ? 'the requests' : 'the request'} ${ids.join(', ')} still ${ids.length > 1 ? 'need' : 'needs'} it. Decide, reject or delete ${ids.length > 1 ? 'them' : 'it'} first.`;
+}
+
+// deleteQuestion is what the owner confirms before a photo goes to the trash: the entries it
+// will be taken out of, the decided requests that keep its name, and the way back.
+export function deleteQuestion(name: string, uses: PhotoUses): string {
+  const lines = [`Move ${name} to the trash?`];
+  if (uses.entries.length) {
+    lines.push(`It will be taken out of ${plural(uses.entries.length, 'entry', 'entries')}: ${uses.entries.map((e) => use(e, STATUS_LABELS)).join(', ')}.`);
+  }
+  const kept = uses.requests.filter((r) => !r.blocks);
+  if (kept.length) lines.push(`${plural(kept.length, 'decided request keeps', 'decided requests keep')} its name: ${kept.map((r) => r.id).join(', ')}.`);
+  lines.push(uses.entries.length
+    ? 'It can be restored from the trash, at the end of Photos; the entries do not get it back.'
+    : 'It can be restored from the trash, at the end of Photos.');
+  return lines.join('\n\n');
+}
+
+// trashSize is how many photos the trash holds and how much they take.
+export function trashSize(list: Trashed[]): { count: number; bytes: number } {
+  return { count: list.length, bytes: list.reduce((n, t) => n + (t.size || 0), 0) };
+}
+
+// formatBytes writes a size as people read it: 820 KB, 12.4 MB, 340 MB, 1.2 GB.
+export function formatBytes(n: number): string {
+  if (n < 1024) return `${n} B`;
+  const units = ['KB', 'MB', 'GB', 'TB'];
+  let v = n / 1024;
+  let i = 0;
+  for (; v >= 1024 && i < units.length - 1; i++) v /= 1024;
+  const decimal = v < 10 || (i > 0 && v < 100); // 9.5 KB, 820 KB, 12.4 MB, 340 MB
+  return `${decimal ? v.toFixed(1) : Math.round(v)} ${units[i]}`;
+}
+
+// trashText says what the trash holds: "empty", or "3 photos · 12.4 MB".
+export function trashText(list: Trashed[]): string {
+  const { count, bytes } = trashSize(list);
+  return count ? `${plural(count, 'photo', 'photos')} · ${formatBytes(bytes)}` : 'empty';
+}
+
+// trashThumbURL and trashURL are a photo of the trash, reduced and whole.
+export const trashThumbURL = (t: Trashed): string => `/api/trash/thumb?path=${encodeURIComponent(t.path)}&v=${encodeURIComponent(t.modified)}`;
+export const trashURL = (t: Trashed): string => `/api/trash/photo?path=${encodeURIComponent(t.path)}`;
+
+// FOLDER_NAMES name the folders a photo can be in, as Photos titles them.
+export const FOLDER_NAMES: Record<string, string> = {
+  pending: 'Waiting to be cataloged', review: 'Review', 'pending/processed': 'Cataloged', 'review/processed': 'Review closed',
+  wishlist: 'Wishlist', 'wishlist/processed': 'Wishlist done', '': 'Photo folder',
+};

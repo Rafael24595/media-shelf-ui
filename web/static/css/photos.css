@@ -120,3 +120,10 @@
 .icand-group + .icand-group { border-top: 1px dotted var(--line); padding-top: 8px; }
 .icand-head { font-size: 13px; }
 .icand-notice { margin-top: 6px; font-size: 11px; }
+
+/* deleting photos (ADR-0037): a button on each photo, shown on hover; the trash */
+.pitem .pdelete { position: absolute; top: 4px; right: 4px; z-index: 1; box-sizing: border-box; width: 26px; height: 26px; min-width: 0; min-height: 0; padding: 0; display: grid; place-items: center; font-size: 13px; line-height: 1; opacity: 0; transition: opacity .12s; cursor: pointer; }
+.pitem:hover .pdelete, .pitem .pdelete:focus-visible { opacity: 1; }
+@media (hover: none) { .pitem .pdelete { opacity: 1; } }
+.ptrash .pitem .sub { font-size: 11px; }
+.pactions { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12px; }
