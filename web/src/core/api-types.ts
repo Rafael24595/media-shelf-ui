@@ -29,6 +29,7 @@ export interface MediaType {
   file: string;
   id_prefix: string;
   formats: string[];
+  copies_by?: string; // the column naming its copies: formats, or platform (media-shelf ADR-0024)
   extra_columns: Column[];
 }
 

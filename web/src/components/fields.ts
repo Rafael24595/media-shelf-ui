@@ -163,7 +163,7 @@ export function chipEditor(values: string[], opts: ChipOptions, onChange: (value
 }
 
 // CHOSEN_BY_TYPING are the list columns with a vocabulary edited by typing, not ticking.
-const CHOSEN_BY_TYPING = new Set(['platform', 'formats', 'missing_items']);
+const CHOSEN_BY_TYPING = new Set(['platform', 'formats', 'missing_items', 'edition_types']);
 
 // fieldControl is the control that edits a column's value; set receives the new value.
 export function fieldControl(media: string, col: Column, value: string | undefined, set: (value: string) => void): HTMLElement {

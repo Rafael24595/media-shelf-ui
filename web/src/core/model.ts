@@ -60,6 +60,11 @@ export function dataSignature(): string {
   ]);
 }
 
+// copiesBy is the column whose values name a media type's copies (media-shelf ADR-0024): its
+// formats, or in video games its platforms; copiesByFormats tells which.
+export const copiesBy = (media: string): string => mediaType(media).copies_by || 'formats';
+export const copiesByFormats = (media: string): boolean => copiesBy(media) === 'formats';
+
 // formatField is the column that best tells the copies of a media type apart: its platform
 // when it has one (video games: "Physical" says little), else its formats.
 export function formatField(media: string): string {
@@ -74,9 +79,10 @@ export function vocab(col: Column, media: string): string[] | null {
     case 'formats': return mediaType(media).formats;
     case 'platforms': return values('platforms');
     case 'series_types': return values('series_types');
-    case 'missing_items': {
+    case 'missing_items':
+    case 'edition_types': {
       // value -> the media types it applies to
-      const applies = (v.missing_items ?? {}) as Record<string, string[]>;
+      const applies = (v[col.values] ?? {}) as Record<string, string[]>;
       return Object.keys(applies).filter((k) => applies[k]?.includes(media));
     }
     default: return null;

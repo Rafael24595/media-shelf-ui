@@ -9,6 +9,7 @@ import { coverPreview, hidePreview } from '../components/cover-preview.js';
 import { api, loadMedia, loadThumbs } from '../core/api.js';
 import type { Item, ReviewedResponse } from '../core/api-types.js';
 import { $, checkedOf, countBy, list, sameSet, toast, valueOf, year } from '../core/dom.js';
+import { copyFree } from '../core/copies.js';
 import { countryOption } from '../core/countries.js';
 import { CONSUMED_LABEL, label, MEDIA_LABELS, plural, valueLabel } from '../core/labels.js';
 import {
@@ -75,7 +76,8 @@ export function renderCollection(media: string, focusId: string | null = null): 
   page.replace('multis', ...listFields(media).flatMap(([field, text]) => {
     const filter = vs.lists[field];
     if (!filter) return [];
-    const opts = countBy(items, field);
+    // values without their copies: a missing item, a game's format (media-shelf ADR-0022, ADR-0024)
+    const opts = countBy(items.map((it) => ({ ...it, [field]: copyFree(field, it[field]).join('|') })), field);
     // values in the URL that no row has still get an option, so they can be unticked
     for (const v of filter.values) if (!opts.some(([o]) => o === v)) opts.push([v, 0]);
     if (!opts.length) return [];

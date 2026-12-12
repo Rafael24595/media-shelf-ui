@@ -1,129 +1,209 @@
-// The copies of an edition without the DOM (media-shelf ADR-0022): a copy is a group of the
-// row's formats owned together (one box, or a single format), with its condition and missing
-// items. Without prefixes, condition and missing_items apply to the edition as a whole; with
-// several copies every value carries its copy, the copy's formats joined by "+":
-// condition "DVD:3|Blu-ray+4K UHD:5", missing_items "Blu-ray+4K UHD:slipcover".
+// The copies of an edition without the DOM (media-shelf ADR-0022, ADR-0024). A copy is a group
+// of what the owner holds together, named by the values of the media type's copies_by column:
+// its formats (a DVD, a Blu-ray+4K UHD box), or in video games its platforms (PS3, a PS4+PS5
+// box). Each copy has its condition, missing items and kinds of edition (collectors,
+// steelbook…), and in video games what it is held in (formats: Physical, Code in box, Digital).
+//
+// Without prefixes, condition and missing_items apply to the edition as a whole. With several
+// copies every value carries its copy, the copy's values joined by "+":
+//   condition "DVD:3|Blu-ray+4K UHD:5", missing_items "Blu-ray+4K UHD:slipcover",
+//   edition_types "PS3:collectors|Blu-ray:steelbook", formats "PS3:Physical|PS4:Digital".
+// edition_types unprefixed are the whole edition's, so every copy's; a game's formats are
+// prefixed only when its copies differ.
 
 import { list } from './dom.js';
 
 export interface Copy {
-  formats: string[];
+  units: string[];   // the values naming the copy: formats, or platforms
   condition: string;
   missing: string[];
+  kinds: string[];   // its kinds of edition (edition_types); [] for a standard one
+  formats: string[]; // what it is held in, where formats do not name the copies; [] where they do
 }
 
-// withoutCopy is a value of condition or missing_items without its copy prefix.
+// CopyFields are the fields of a row the copies are written in.
+export interface CopyFields {
+  condition?: string;
+  missing_items?: string;
+  edition_types?: string;
+  formats?: string; // read and written only where formats do not name the copies
+}
+
+// withoutCopy is a value of condition, missing_items, edition_types or a game's formats without
+// its copy prefix.
 export const withoutCopy = (value: string): string => {
   const at = value.indexOf(':');
   return at < 0 ? value : value.slice(at + 1);
 };
 
-// inOrder keeps the formats of the row that are in fs, in the row's order.
-const inOrder = (formats: string[], fs: string[]): string[] => formats.filter((f) => fs.includes(f));
+const prefixOf = (value: string): string => value.slice(0, value.indexOf(':'));
+const prefixed = (value: string | undefined): boolean => list(value).some((v) => v.includes(':'));
 
-// readCopies reads a row's copies. Without prefixes there is one copy holding every format; a
-// format named by no prefix is a copy of its own. Formats no longer in the row are dropped.
-export function readCopies(formats: string[], condition: string | undefined, missing: string | undefined): Copy[] {
-  const conds = list(condition), miss = list(missing);
-  if (![...conds, ...miss].some((v) => v.includes(':'))) {
-    return [{ formats: [...formats], condition: conds[0] ?? '', missing: miss }];
+// heldIn are the formats a row is held in, whatever its copies: a game's "PS3:Physical|PS4:Digital"
+// is Physical and Digital.
+export const heldIn = (formats: string | undefined): string[] =>
+  [...new Set(list(formats).flatMap((v) => withoutCopy(v).split('+')).filter(Boolean))];
+
+// copyFree is a list field's values without their copies, for filters and counts: a missing
+// item whatever its copy, a game's format whatever its platform.
+export function copyFree(field: string, value: string | undefined): string[] {
+  if (field === 'formats') return heldIn(value);
+  if (field === 'missing_items' || field === 'edition_types') return [...new Set(list(value).map(withoutCopy))];
+  return list(value);
+}
+
+// perCopy tells whether a row records something per copy; spreadsWhole, whether it also has a
+// condition or missing items for the whole edition, which reading its copies gives to each.
+export function perCopy(f: CopyFields, byFormats: boolean): boolean {
+  return prefixed(f.condition) || prefixed(f.missing_items) || prefixed(f.edition_types) || (!byFormats && prefixed(f.formats));
+}
+export function spreadsWhole(f: CopyFields, byFormats: boolean): boolean {
+  return perCopy(f, byFormats) && !prefixed(f.condition) && !prefixed(f.missing_items) && Boolean(f.condition || f.missing_items);
+}
+
+// inOrder keeps the units of the row that are in us, in the row's order.
+const inOrder = (units: string[], us: string[]): string[] => units.filter((u) => us.includes(u));
+
+const blank = (units: string[], formats: string[], kinds: string[] = []): Copy => ({ units, condition: '', missing: [], kinds: [...kinds], formats: [...formats] });
+
+// readCopies reads a row's copies. With nothing per copy there is one copy holding every unit;
+// a unit named by no prefix is a copy of its own; units no longer in the row are dropped. A
+// condition or missing items for the whole edition beside values per copy (an older row given
+// kinds per copy) go to every copy, the missing items to the first: the owner checks them.
+// Kinds of edition for the whole edition are every copy's.
+export function readCopies(units: string[], f: CopyFields, byFormats: boolean): Copy[] {
+  const conds = list(f.condition), miss = list(f.missing_items), kinds = list(f.edition_types);
+  const wholeKinds = prefixed(f.edition_types) ? [] : kinds;
+  const formats = byFormats ? [] : list(f.formats);
+  const wholeFormats = byFormats || prefixed(f.formats) ? [] : formats;
+  if (!perCopy(f, byFormats)) {
+    return [{ units: [...units], condition: conds[0] ?? '', missing: miss, kinds, formats: wholeFormats }];
   }
   const byKey = new Map<string, Copy>();
   const copyOf = (value: string): Copy => {
-    const key = value.slice(0, value.indexOf(':'));
+    const key = prefixOf(value);
     let c = byKey.get(key);
-    if (!c) byKey.set(key, (c = { formats: key.split('+'), condition: '', missing: [] }));
+    if (!c) byKey.set(key, (c = blank(key.split('+'), wholeFormats, wholeKinds)));
     return c;
   };
+  for (const v of formats) if (v.includes(':')) copyOf(v).formats = withoutCopy(v).split('+');
   for (const v of conds) if (v.includes(':')) copyOf(v).condition = withoutCopy(v);
   for (const v of miss) if (v.includes(':')) copyOf(v).missing.push(withoutCopy(v));
-  return normalize(formats, [...byKey.values()]);
+  for (const v of kinds) if (v.includes(':')) copyOf(v).kinds.push(withoutCopy(v));
+  const copies = normalize(units, [...byKey.values()], wholeFormats, wholeKinds);
+  if (spreadsWhole(f, byFormats)) {
+    copies.forEach((c, i) => {
+      c.condition = c.condition || (conds[0] ?? '');
+      if (i === 0) c.missing = [...miss];
+    });
+  }
+  return copies;
 }
 
-// normalize keeps each format of the row in one copy: formats no longer in the row leave
-// their copy, a format in two copies stays in the first, empty copies go, and formats in no
-// copy become copies of their own. Copies are ordered by their first format.
-export function normalize(formats: string[], copies: Copy[]): Copy[] {
+// normalize keeps each unit of the row in one copy: units no longer in the row leave their
+// copy, a unit in two copies stays in the first, empty copies go, and units in no copy become
+// copies of their own, held in formats. Copies are ordered by their first unit.
+export function normalize(units: string[], copies: Copy[], formats: string[] = [], kinds: string[] = []): Copy[] {
   const taken = new Set<string>();
   const out: Copy[] = [];
   for (const c of copies) {
-    const fs = inOrder(formats, c.formats).filter((f) => !taken.has(f));
-    fs.forEach((f) => taken.add(f));
-    if (fs.length) out.push({ ...c, formats: fs });
+    const us = inOrder(units, c.units).filter((u) => !taken.has(u));
+    us.forEach((u) => taken.add(u));
+    if (us.length) out.push({ ...c, units: us });
   }
-  for (const f of formats) if (!taken.has(f)) out.push({ formats: [f], condition: '', missing: [] });
-  if (!out.length) out.push({ formats: [], condition: '', missing: [] });
-  return out.sort((a, b) => formats.indexOf(a.formats[0] ?? '') - formats.indexOf(b.formats[0] ?? ''));
+  for (const u of units) if (!taken.has(u)) out.push(blank([u], formats, kinds));
+  if (!out.length) out.push(blank([], formats, kinds));
+  return out.sort((a, b) => units.indexOf(a.units[0] ?? '') - units.indexOf(b.units[0] ?? ''));
 }
 
-// writeCopies gives the condition and missing_items of the copies: unprefixed for one copy,
-// prefixed for several. A copy with nothing recorded is not written, so its formats read back
-// as copies of their own.
-export function writeCopies(formats: string[], copies: Copy[]): { condition: string; missing_items: string } {
-  const cs = normalize(formats, copies);
-  if (cs.length === 1) return { condition: cs[0]!.condition, missing_items: cs[0]!.missing.join('|') };
-  const key = (c: Copy) => c.formats.join('+');
-  return {
-    condition: cs.filter((c) => c.condition).map((c) => `${key(c)}:${c.condition}`).join('|'),
-    missing_items: cs.flatMap((c) => c.missing.map((m) => `${key(c)}:${m}`)).join('|'),
-  };
+// writeCopies gives the fields of the copies: unprefixed for one copy, prefixed for several.
+// A copy with nothing recorded is not written, so its units read back as copies of their own.
+// A game's formats are written once, unprefixed, when every copy has the same; formatOrder is
+// the vocabulary, for the order inside a copy.
+export function writeCopies(units: string[], copies: Copy[], byFormats: boolean, formatOrder: string[] = []): Required<Pick<CopyFields, 'condition' | 'missing_items' | 'edition_types'>> & Pick<CopyFields, 'formats'> {
+  const cs = normalize(units, copies);
+  const ordered = (fs: string[]) => [...fs].sort((a, b) => formatOrder.indexOf(a) - formatOrder.indexOf(b));
+  const key = (c: Copy) => c.units.join('+');
+  const out: ReturnType<typeof writeCopies> = cs.length === 1
+    ? { condition: cs[0]!.condition, missing_items: cs[0]!.missing.join('|'), edition_types: cs[0]!.kinds.join('|') }
+    : {
+      condition: cs.filter((c) => c.condition).map((c) => `${key(c)}:${c.condition}`).join('|'),
+      missing_items: cs.flatMap((c) => c.missing.map((m) => `${key(c)}:${m}`)).join('|'),
+      // the same kinds on every copy are the whole edition's
+      edition_types: new Set(cs.map((c) => c.kinds.join('|'))).size === 1
+        ? cs[0]!.kinds.join('|')
+        : cs.flatMap((c) => c.kinds.map((k) => `${key(c)}:${k}`)).join('|'),
+    };
+  if (!byFormats) {
+    const each = cs.map((c) => ordered(c.formats).join('|'));
+    out.formats = new Set(each).size === 1
+      ? each[0]!
+      : cs.filter((c) => c.formats.length).map((c) => `${key(c)}:${ordered(c.formats).join('+')}`).join('|');
+  }
+  return out;
 }
 
-// splitCopy makes each format a copy of its own: each keeps the condition, and the missing
-// items stay with the first one, to be moved where they belong.
-export function splitCopy(formats: string[], copy: Copy): Copy[] {
-  return formats.map((f, i) => ({ formats: [f], condition: copy.condition, missing: i === 0 ? [...copy.missing] : [] }));
+// splitCopy makes each unit a copy of its own: each keeps the condition, the kinds of edition
+// and what it is held in, and the missing items stay with the first one, to be moved where
+// they belong.
+export function splitCopy(units: string[], copy: Copy): Copy[] {
+  return units.map((u, i) => ({ units: [u], condition: copy.condition, missing: i === 0 ? [...copy.missing] : [], kinds: [...copy.kinds], formats: [...copy.formats] }));
 }
 
-// joinCopies makes one copy of every format, with the worst condition and every missing item.
-export function joinCopies(formats: string[], copies: Copy[]): Copy {
+// joinCopies makes one copy of every unit, with the worst condition, every missing item,
+// every kind of edition and every format.
+export function joinCopies(units: string[], copies: Copy[]): Copy {
   const conds = copies.map((c) => c.condition).filter(Boolean).sort();
-  return { formats: [...formats], condition: conds[0] ?? '', missing: [...new Set(copies.flatMap((c) => c.missing))] };
+  const all = (pick: (c: Copy) => string[]) => [...new Set(copies.flatMap(pick))];
+  return { units: [...units], condition: conds[0] ?? '', missing: all((c) => c.missing), kinds: all((c) => c.kinds), formats: all((c) => c.formats) };
 }
 
-// moveFormat puts a format in the copy at index to, taking it from the copy that had it;
-// with to null the format becomes a copy of its own.
-export function moveFormat(formats: string[], copies: Copy[], format: string, to: number | null): Copy[] {
-  const out = copies.map((c, i) => ({ ...c, formats: i === to ? [...c.formats, format] : c.formats.filter((f) => f !== format) }));
-  if (to === null) out.push({ formats: [format], condition: '', missing: [] });
-  return normalize(formats, out);
+// moveUnit puts a unit in the copy at index to, taking it from the copy that had it; with to
+// null the unit becomes a copy of its own, held in formats.
+export function moveUnit(units: string[], copies: Copy[], unit: string, to: number | null, formats: string[] = []): Copy[] {
+  const out = copies.map((c, i) => ({ ...c, units: i === to ? [...c.units, unit] : c.units.filter((u) => u !== unit) }));
+  if (to === null) out.push(blank([unit], formats));
+  return normalize(units, out, formats);
 }
 
-// recorded tells whether a copy has a condition or missing items.
-const recorded = (c: Copy): boolean => Boolean(c.condition) || c.missing.length > 0;
+// recorded tells whether a copy has a condition, missing items or kinds of edition.
+const recorded = (c: Copy): boolean => Boolean(c.condition) || c.missing.length > 0 || c.kinds.length > 0;
 
 // describe is a copy and what it records, for the warnings.
 const describe = (c: Copy): string =>
-  `- ${c.formats.join(' + ')}: ` +
-  [c.condition ? `condition ${c.condition}` : 'no condition', ...(c.missing.length ? [`missing ${c.missing.join(', ')}`] : [])].join(', ');
+  `- ${c.units.join(' + ')}: ` +
+  [c.condition ? `condition ${c.condition}` : 'no condition',
+    ...(c.missing.length ? [`missing ${c.missing.join(', ')}`] : []),
+    ...(c.kinds.length ? [`edition ${c.kinds.join(', ')}`] : [])].join(', ');
 
 // joinWarning is what joining the copies would lose, to confirm first, or null when nothing
-// would: every copy with the same condition and nothing missing.
+// would: every copy with the same condition and kinds of edition, and nothing missing.
 export function joinWarning(copies: Copy[]): string | null {
   const conds = new Set(copies.map((c) => c.condition));
-  if (conds.size <= 1 && copies.every((c) => !c.missing.length)) return null;
-  return [`Join the copies into one? Each copy's own condition and missing items are lost:`,
+  const kinds = new Set(copies.map((c) => [...c.kinds].sort().join('|')));
+  if (conds.size <= 1 && kinds.size <= 1 && copies.every((c) => !c.missing.length)) return null;
+  return [`Join the copies into one? Each copy's own condition, missing items and kinds of edition are lost:`,
     ...copies.map(describe),
-    'The edition keeps the worst condition and every missing item.'].join('\n');
+    'The edition keeps the worst condition, every missing item and every kind of edition.'].join('\n');
 }
 
-// moveWarning is what moving a format into the copy at index to would lose, or null: moving
-// the last format of a copy that records something makes that copy, and its data, go.
-export function moveWarning(copies: Copy[], format: string, to: number | null): string | null {
-  const from = copies.findIndex((c) => c.formats.includes(format));
+// moveWarning is what moving a unit into the copy at index to would lose, or null: moving the
+// last unit of a copy that records something makes that copy, and its data, go.
+export function moveWarning(copies: Copy[], unit: string, to: number | null): string | null {
+  const from = copies.findIndex((c) => c.units.includes(unit));
   const source = copies[from];
-  if (to === null || to === from || !source || source.formats.length > 1 || !recorded(source)) return null;
-  return [`Move ${format} to copy ${to + 1}? Copy ${from + 1} is left without formats and is lost:`, describe(source)].join('\n');
+  if (to === null || to === from || !source || source.units.length > 1 || !recorded(source)) return null;
+  return [`Move ${unit} to copy ${to + 1}? Copy ${from + 1} is left empty and is lost:`, describe(source)].join('\n');
 }
 
-// removalWarning is what keeping only the formats next would lose, or null: the copies whose
-// formats are all removed, when they record something. With one copy nothing is lost: it keeps
-// its condition and missing items for the formats left.
+// removalWarning is what keeping only the units next would lose, or null: the copies whose
+// units are all removed, when they record something. With one copy nothing is lost: it keeps
+// what it records for the units left.
 export function removalWarning(copies: Copy[], next: string[]): string | null {
   if (copies.length < 2) return null;
-  const gone = copies.filter((c) => recorded(c) && c.formats.every((f) => !next.includes(f)));
+  const gone = copies.filter((c) => recorded(c) && c.units.every((u) => !next.includes(u)));
   if (!gone.length) return null;
-  const removed = [...new Set(gone.flatMap((c) => c.formats))];
+  const removed = [...new Set(gone.flatMap((c) => c.units))];
   return [`Remove ${removed.join(', ')}? ${gone.length === 1 ? 'Its copy is lost' : 'Their copies are lost'}, with what ${gone.length === 1 ? 'it records' : 'they record'}:`,
     ...gone.map(describe)].join('\n');
 }

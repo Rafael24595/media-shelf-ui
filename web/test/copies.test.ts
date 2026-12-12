@@ -1,110 +1,148 @@
 import { strict as assert } from 'node:assert';
 import { describe, it } from 'node:test';
 
-import { joinCopies, joinWarning, moveFormat, moveWarning, removalWarning, normalize, readCopies, splitCopy, withoutCopy, writeCopies } from '../src/core/copies.js';
+import {
+  type Copy, copyFree, heldIn, joinCopies, joinWarning, moveUnit, moveWarning, normalize, perCopy, readCopies, removalWarning, splitCopy,
+  spreadsWhole, withoutCopy, writeCopies,
+} from '../src/core/copies.js';
 
 const F = ['DVD', 'Blu-ray', '4K UHD'];
-const keys = (cs: { formats: string[] }[]) => cs.map((c) => c.formats.join('+'));
+const HELD = ['Physical', 'Code in box', 'Digital'];
+const keys = (cs: { units: string[] }[]) => cs.map((c) => c.units.join('+'));
+const copy = (units: string[], condition = '', missing: string[] = [], kinds: string[] = [], formats: string[] = []): Copy => ({ units, condition, missing, kinds, formats });
 
-describe('withoutCopy', () => {
-  it('drops the copy prefix and leaves plain values alone', () => {
+describe('withoutCopy and copyFree', () => {
+  it('drop the copy prefix and leave plain values alone', () => {
     assert.equal(withoutCopy('Blu-ray+4K UHD:slipcover'), 'slipcover');
     assert.equal(withoutCopy('slipcover'), 'slipcover');
+    assert.deepEqual(heldIn('PS3:Physical+Digital|PS4:Digital'), ['Physical', 'Digital']);
+    assert.deepEqual(copyFree('missing_items', 'DVD:box|Blu-ray:box|DVD:inserts'), ['box', 'inserts']);
+    assert.deepEqual(copyFree('formats', 'DVD|Blu-ray'), ['DVD', 'Blu-ray']);
+    assert.deepEqual(copyFree('tags', 'a|b'), ['a', 'b']);
+    assert.deepEqual(copyFree('edition_types', 'PS3:collectors|PS3:steelbook|PS4:collectors'), ['collectors', 'steelbook']);
   });
 });
 
 describe('readCopies', () => {
   it('reads unprefixed values as one copy holding every format', () => {
-    assert.deepEqual(readCopies(F, '3', 'box|inserts'), [{ formats: F, condition: '3', missing: ['box', 'inserts'] }]);
+    assert.deepEqual(readCopies(F, { condition: '3', missing_items: 'box|inserts' }, true), [copy(F, '3', ['box', 'inserts'])]);
   });
   it('groups prefixed values by copy and gives unnamed formats a copy of their own', () => {
-    const cs = readCopies([...F, 'Digital'], 'Blu-ray+4K UHD:5|DVD:3', 'Blu-ray+4K UHD:slipcover');
+    const cs = readCopies([...F, 'Digital'], { condition: 'Blu-ray+4K UHD:5|DVD:3', missing_items: 'Blu-ray+4K UHD:slipcover', edition_types: 'Blu-ray+4K UHD:steelbook' }, true);
     assert.deepEqual(keys(cs), ['DVD', 'Blu-ray+4K UHD', 'Digital']);
-    assert.deepEqual(cs[1], { formats: ['Blu-ray', '4K UHD'], condition: '5', missing: ['slipcover'] });
-    assert.deepEqual(cs[2], { formats: ['Digital'], condition: '', missing: [] });
+    assert.deepEqual(cs[1], copy(['Blu-ray', '4K UHD'], '5', ['slipcover'], ['steelbook']));
+    assert.deepEqual(cs[2], copy(['Digital']));
   });
   it('drops formats no longer in the row', () => {
-    assert.deepEqual(keys(readCopies(['DVD'], 'DVD:3|VHS:2', '')), ['DVD']);
+    assert.deepEqual(keys(readCopies(['DVD'], { condition: 'DVD:3|VHS:2' }, true)), ['DVD']);
+  });
+  it("reads a game's copies by platform, with what each is held in (media-shelf ADR-0024)", () => {
+    assert.deepEqual(readCopies(['PS3'], { formats: 'Physical', condition: '4', edition_types: 'goty' }, false), [copy(['PS3'], '4', [], ['goty'], ['Physical'])]);
+    const cs = readCopies(['PS3', 'PS4'], { formats: 'PS3:Physical|PS4:Digital', condition: 'PS3:5' }, false);
+    assert.deepEqual(cs, [copy(['PS3'], '5', [], [], ['Physical']), copy(['PS4'], '', [], [], ['Digital'])]);
+    const same = readCopies(['PS3', 'Xbox 360'], { formats: 'Physical', edition_types: 'PS3:collectors' }, false);
+    assert.deepEqual(same.map((c) => c.formats), [['Physical'], ['Physical']], 'unprefixed formats hold for every copy');
+    const whole = readCopies(['PS3', 'Xbox 360'], { formats: 'Physical', condition: 'PS3:5', edition_types: 'goty' }, false);
+    assert.deepEqual(whole.map((c) => c.kinds), [['goty'], ['goty']], "the whole edition's kinds are every copy's");
+  });
+  it('gives each copy the condition noted for the whole edition when another field is per copy', () => {
+    const f = { formats: 'Physical', condition: '4', missing_items: 'manual', edition_types: 'PS3:collectors|Xbox 360:steelbook' };
+    assert.ok(perCopy(f, false));
+    assert.ok(spreadsWhole(f, false));
+    const cs = readCopies(['PS3', 'Xbox 360'], f, false);
+    assert.deepEqual(cs.map((c) => c.condition), ['4', '4']);
+    assert.deepEqual(cs.map((c) => c.missing), [['manual'], []]);
+    assert.deepEqual(cs.map((c) => c.kinds), [['collectors'], ['steelbook']]);
+    assert.ok(!spreadsWhole({ condition: 'PS3:4', edition_types: 'PS3:limited' }, false));
+    assert.ok(!perCopy({ formats: 'Physical', condition: '4' }, false));
   });
 });
 
 describe('writeCopies', () => {
   it('writes one copy without prefixes', () => {
-    assert.deepEqual(writeCopies(F, [{ formats: F, condition: '4', missing: ['box'] }]), { condition: '4', missing_items: 'box' });
+    assert.deepEqual(writeCopies(F, [copy(F, '4', ['box'], ['limited'])], true), { condition: '4', missing_items: 'box', edition_types: 'limited' });
   });
   it('writes several copies with prefixes, in the order of the formats', () => {
-    const cs = [
-      { formats: ['4K UHD', 'Blu-ray'], condition: '5', missing: ['slipcover'] },
-      { formats: ['DVD'], condition: '3', missing: [] },
-    ];
-    assert.deepEqual(writeCopies(F, cs), { condition: 'DVD:3|Blu-ray+4K UHD:5', missing_items: 'Blu-ray+4K UHD:slipcover' });
+    const cs = [copy(['4K UHD', 'Blu-ray'], '5', ['slipcover'], ['steelbook']), copy(['DVD'], '3')];
+    assert.deepEqual(writeCopies(F, cs, true), { condition: 'DVD:3|Blu-ray+4K UHD:5', missing_items: 'Blu-ray+4K UHD:slipcover', edition_types: 'Blu-ray+4K UHD:steelbook' });
+    assert.equal(writeCopies(F, [copy(['DVD'], '3', [], ['limited']), copy(['Blu-ray', '4K UHD'], '5', [], ['limited'])], true).edition_types, 'limited', 'the same kinds on every copy, once');
   });
   it('reads back what it writes', () => {
-    const w = writeCopies(F, [{ formats: ['DVD'], condition: '2', missing: ['inserts'] }, { formats: ['Blu-ray', '4K UHD'], condition: '5', missing: [] }]);
-    assert.deepEqual(writeCopies(F, readCopies(F, w.condition, w.missing_items)), w);
+    const w = writeCopies(F, [copy(['DVD'], '2', ['inserts']), copy(['Blu-ray', '4K UHD'], '5', [], ['steelbook'])], true);
+    assert.deepEqual(writeCopies(F, readCopies(F, w, true), true), w);
+  });
+  it("writes a game's formats once when every copy has the same, else per copy", () => {
+    const P = ['PS3', 'Xbox 360'];
+    assert.deepEqual(writeCopies(P, [copy(['PS3'], '5', [], ['collectors'], ['Physical']), copy(['Xbox 360'], '3', [], [], ['Physical'])], false, HELD),
+      { condition: 'PS3:5|Xbox 360:3', missing_items: '', edition_types: 'PS3:collectors', formats: 'Physical' });
+    assert.deepEqual(writeCopies(['PS3', 'PS4'], [copy(['PS3'], '', [], [], ['Digital', 'Physical']), copy(['PS4'], '', [], [], ['Digital'])], false, HELD).formats,
+      'PS3:Physical+Digital|PS4:Digital');
+    assert.deepEqual(writeCopies(['PS3'], [copy(['PS3'], '4', [], [], ['Physical'])], false, HELD), { condition: '4', missing_items: '', edition_types: '', formats: 'Physical' });
   });
 });
 
 describe('normalize', () => {
-  it('keeps each format in one copy and gives new formats a copy of their own', () => {
-    const cs = normalize(F, [{ formats: ['DVD', 'Blu-ray'], condition: '3', missing: [] }, { formats: ['Blu-ray'], condition: '5', missing: [] }]);
+  it('keeps each unit in one copy and gives new units a copy of their own', () => {
+    const cs = normalize(F, [copy(['DVD', 'Blu-ray'], '3'), copy(['Blu-ray'], '5')]);
     assert.deepEqual(keys(cs), ['DVD+Blu-ray', '4K UHD']);
+    assert.deepEqual(normalize(['PS3', 'PS4'], [copy(['PS3'])], ['Physical'])[1], copy(['PS4'], '', [], [], ['Physical']), 'held in what the row says');
   });
 });
 
 describe('split, join and move', () => {
-  it('splits a copy into one per format, keeping the condition and the missing items once', () => {
-    const cs = splitCopy(F, { formats: F, condition: '4', missing: ['box'] });
-    assert.deepEqual(keys(cs), F);
-    assert.deepEqual(cs.map((c) => c.condition), ['4', '4', '4']);
-    assert.deepEqual(cs.map((c) => c.missing), [['box'], [], []]);
+  it('splits a copy into one per unit, keeping the condition, kinds and formats, and the missing items once', () => {
+    const cs = splitCopy(['PS3', 'Xbox 360'], copy(['PS3', 'Xbox 360'], '4', ['box'], [], ['Physical']));
+    assert.deepEqual(keys(cs), ['PS3', 'Xbox 360']);
+    assert.deepEqual(cs.map((c) => [c.condition, c.missing, c.formats]), [['4', ['box'], ['Physical']], ['4', [], ['Physical']]]);
   });
-  it('joins copies with the worst condition and every missing item', () => {
-    const one = joinCopies(F, [{ formats: ['DVD'], condition: '3', missing: ['box'] }, { formats: ['Blu-ray', '4K UHD'], condition: '5', missing: ['box', 'slipcover'] }]);
-    assert.deepEqual(one, { formats: F, condition: '3', missing: ['box', 'slipcover'] });
+  it('joins copies with the worst condition, every missing item, kind and format', () => {
+    const one = joinCopies(F, [copy(['DVD'], '3', ['box']), copy(['Blu-ray', '4K UHD'], '5', ['box', 'slipcover'], ['steelbook'])]);
+    assert.deepEqual(one, copy(F, '3', ['box', 'slipcover'], ['steelbook']));
   });
-  it('moves a format into another copy, or out to a copy of its own', () => {
-    const cs = splitCopy(F, { formats: F, condition: '', missing: [] });
-    const joined = moveFormat(F, cs, '4K UHD', 1);
+  it('moves a unit into another copy, or out to a copy of its own', () => {
+    const cs = splitCopy(F, copy(F));
+    const joined = moveUnit(F, cs, '4K UHD', 1);
     assert.deepEqual(keys(joined), ['DVD', 'Blu-ray+4K UHD']);
-    assert.deepEqual(keys(moveFormat(F, joined, '4K UHD', null)), ['DVD', 'Blu-ray', '4K UHD']);
+    assert.deepEqual(keys(moveUnit(F, joined, '4K UHD', null)), ['DVD', 'Blu-ray', '4K UHD']);
   });
 });
 
 describe('joinWarning', () => {
   it('says nothing when joining loses nothing', () => {
-    assert.equal(joinWarning([{ formats: ['DVD'], condition: '4', missing: [] }, { formats: ['Blu-ray'], condition: '4', missing: [] }]), null);
-    assert.equal(joinWarning([{ formats: ['DVD'], condition: '', missing: [] }, { formats: ['Blu-ray'], condition: '', missing: [] }]), null);
+    assert.equal(joinWarning([copy(['DVD'], '4'), copy(['Blu-ray'], '4')]), null);
+    assert.equal(joinWarning([copy(['DVD']), copy(['Blu-ray'])]), null);
   });
-  it('lists what each copy has when conditions differ or something is missing', () => {
-    const w = joinWarning([{ formats: ['DVD'], condition: '3', missing: [] }, { formats: ['Blu-ray', '4K UHD'], condition: '5', missing: ['slipcover'] }]);
+  it('lists what each copy has when conditions or kinds differ, or something is missing', () => {
+    const w = joinWarning([copy(['DVD'], '3'), copy(['Blu-ray', '4K UHD'], '5', ['slipcover'], ['steelbook'])]);
     assert.ok(w?.includes('- DVD: condition 3'));
-    assert.ok(w?.includes('- Blu-ray + 4K UHD: condition 5, missing slipcover'));
-    assert.ok(joinWarning([{ formats: ['DVD'], condition: '4', missing: ['box'] }, { formats: ['Blu-ray'], condition: '4', missing: [] }]));
+    assert.ok(w?.includes('- Blu-ray + 4K UHD: condition 5, missing slipcover, edition steelbook'));
+    assert.ok(joinWarning([copy(['DVD'], '4', ['box']), copy(['Blu-ray'], '4')]));
+    assert.ok(joinWarning([copy(['PS3'], '', [], ['collectors']), copy(['Xbox 360'])]), 'which copy is the collector\'s would be lost');
+    assert.equal(joinWarning([copy(['PS3'], '', [], ['goty']), copy(['Xbox 360'], '', [], ['goty'])]), null);
   });
 });
 
 describe('moveWarning', () => {
-  const cs = [{ formats: ['DVD'], condition: '3', missing: [] }, { formats: ['Blu-ray'], condition: '5', missing: [] }, { formats: ['4K UHD'], condition: '', missing: [] }];
+  const cs = [copy(['DVD'], '3'), copy(['Blu-ray'], '5'), copy(['4K UHD'])];
   it('warns when the move empties a copy that records something', () => {
     assert.ok(moveWarning(cs, 'DVD', 1)?.includes('- DVD: condition 3'));
   });
-  it('says nothing when the copy keeps formats, records nothing, or the format leaves to a copy of its own', () => {
-    assert.equal(moveWarning([{ formats: ['Blu-ray', '4K UHD'], condition: '5', missing: [] }, cs[0]!], '4K UHD', 1), null);
+  it('says nothing when the copy keeps units, records nothing, or the unit leaves to a copy of its own', () => {
+    assert.equal(moveWarning([copy(['Blu-ray', '4K UHD'], '5'), cs[0]!], '4K UHD', 1), null);
     assert.equal(moveWarning(cs, '4K UHD', 1), null);
     assert.equal(moveWarning(cs, 'DVD', null), null);
   });
 });
 
 describe('removalWarning', () => {
-  const cs = [{ formats: ['DVD'], condition: '3', missing: [] }, { formats: ['Blu-ray', '4K UHD'], condition: '5', missing: ['slipcover'] }];
-  it('warns when every format of a copy that records something is removed', () => {
+  const cs = [copy(['DVD'], '3'), copy(['Blu-ray', '4K UHD'], '5', ['slipcover'])];
+  it('warns when every unit of a copy that records something is removed', () => {
     const w = removalWarning(cs, ['Blu-ray', '4K UHD']);
     assert.ok(w?.startsWith('Remove DVD?'));
     assert.ok(w?.includes('- DVD: condition 3'));
   });
-  it('says nothing when the copy keeps a format, or there is only one copy', () => {
+  it('says nothing when the copy keeps a unit, or there is only one copy', () => {
     assert.equal(removalWarning(cs, ['DVD', 'Blu-ray']), null);
-    assert.equal(removalWarning([{ formats: F, condition: '4', missing: ['box'] }], ['DVD']), null);
+    assert.equal(removalWarning([copy(F, '4', ['box'])], ['DVD']), null);
   });
 });

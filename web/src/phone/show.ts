@@ -2,10 +2,11 @@
 // wishlist, and how a record's values read.
 
 import type { Column, Item } from '../core/api-types.js';
-import { readCopies } from '../core/copies.js';
+import { heldIn, readCopies, spreadsWhole } from '../core/copies.js';
 import { list } from '../core/dom.js';
 import { valueLabel } from '../core/labels.js';
 import { sortItems } from '../core/listview.js';
+import { copiesBy, copiesByFormats } from '../core/model.js';
 
 // fold is text as compared when searching: lowercase, without accents.
 export const fold = (text: string): string => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
@@ -47,7 +48,7 @@ export const title = (item: Item): string => item.edition_title || item.original
 // subtitle is the line under a row's title: its id, year, creator and formats.
 export function subtitle(item: Item): string {
   const year = (item.release_date || '').slice(0, 4);
-  return [item.id, year, list(item.creator).join(', '), list(item.formats).join(' · ')].filter(Boolean).join(' · ');
+  return [item.id, year, list(item.creator).join(', '), heldIn(item.formats).join(' · ')].filter(Boolean).join(' · ');
 }
 
 // shown is how a value reads on the record: lists with their labels, booleans as Yes or No,
@@ -62,20 +63,30 @@ export function shown(col: Column, value: string | undefined, scales: Record<str
   return v;
 }
 
-// CopyShown is a copy as the record lists it: its formats and its state.
+// CopyShown is a copy as the record lists it: what names it (its formats, or a game's
+// platforms) and its edition, and its state.
 export interface CopyShown {
-  formats: string;
+  name: string;
   state: string;
+  whole?: boolean; // the condition noted for the whole edition, not a copy
 }
 
-// copiesShown are a row's copies (media-shelf ADR-0022) with their condition, as the scale
-// names it, and their missing items.
-export function copiesShown(item: Item, scale: Record<string, string> = {}): CopyShown[] {
-  return readCopies(list(item.formats), item.condition, item.missing_items).map((c) => ({
-    formats: c.formats.join(' + ') || '—',
-    state: [
-      c.condition ? `${c.condition} · ${scale[c.condition] || ''}`.replace(/ · $/, '') : 'No condition noted',
-      ...(c.missing.length ? [`missing ${c.missing.map((m) => valueLabel('missing_items', m)).join(', ')}`] : []),
-    ].join(' · '),
+// copiesShown are a row's copies (media-shelf ADR-0022, ADR-0024) with their edition, what a
+// game's copy is held in, their condition, as the scale names it, and their missing items. A
+// condition or missing items noted for the whole edition beside values per copy are shown
+// once, for the whole edition, not given to each copy.
+export function copiesShown(item: Item, media: string, scale: Record<string, string> = {}): CopyShown[] {
+  const byFormats = copiesByFormats(media);
+  const fields = { condition: item.condition, missing_items: item.missing_items, edition_types: item.edition_types, formats: item.formats };
+  const whole = spreadsWhole(fields, byFormats);
+  const state = (formats: string[], condition: string, missing: string[], noted = true) => [
+    ...(byFormats || !formats.length ? [] : [formats.join(' + ')]),
+    ...(condition ? [`${condition} · ${scale[condition] || ''}`.replace(/ · $/, '')] : noted ? ['No condition noted'] : []),
+    ...(missing.length ? [`missing ${missing.map((m) => valueLabel('missing_items', m)).join(', ')}`] : []),
+  ].join(' · ');
+  const copies = readCopies(list(item[copiesBy(media)]), whole ? { ...fields, condition: '', missing_items: '' } : fields, byFormats).map((c) => ({
+    name: [c.units.join(' + ') || '—', ...c.kinds.map((k) => valueLabel('edition_types', k))].join(' · '),
+    state: state(c.formats, c.condition, c.missing, !whole) || '—',
   }));
+  return whole ? [...copies, { name: 'Whole edition', state: state([], item.condition || '', list(item.missing_items)), whole: true }] : copies;
 }

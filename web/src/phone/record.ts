@@ -26,9 +26,10 @@ export function renderRecord(view: HTMLElement, media: string, id: string): stri
   for (const s of formSections(media)) {
     if (s.title !== 'Copy') section(page, s.title, media, s.columns, item);
   }
-  const copies = copiesShown(item, scales().condition_scale);
-  page.text('copies-title', copies.length > 1 ? `Copies (${copies.length})` : 'Copy');
-  for (const c of copies) page.add('copies', 'copy', (f) => f.text('formats', c.formats).text('state', c.state));
+  const copies = copiesShown(item, media, scales().condition_scale);
+  const count = copies.filter((c) => !c.whole).length;
+  page.text('copies-title', count > 1 ? `Copies (${count})` : 'Copy');
+  for (const c of copies) page.add('copies', 'copy', (f) => f.text('formats', c.name).text('state', c.state));
   void drawImages(page, media, id);
   return title(item);
 }

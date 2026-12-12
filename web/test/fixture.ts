@@ -26,7 +26,7 @@ export function testSchema(): Schema {
     ],
     media_types: {
       movie: { label: 'Movies', id_prefix: 'MOV', file: 'movies.csv', extra_columns: [{ name: 'actors', type: 'list' }], formats: ['DVD', 'Blu-ray'] },
-      video_game: { label: 'Video games', id_prefix: 'VID', file: 'video_games.csv', extra_columns: [{ name: 'platform', type: 'list', values: 'platforms' }], formats: ['Physical', 'Digital'] },
+      video_game: { label: 'Video games', id_prefix: 'VID', file: 'video_games.csv', extra_columns: [{ name: 'platform', type: 'list', values: 'platforms' }], formats: ['Physical', 'Digital'], copies_by: 'platform' },
       book: { label: 'Books', id_prefix: 'BOO', file: 'books.csv', extra_columns: [{ name: 'isbn', type: 'isbn' }], formats: ['Paperback', 'Hardcover'] },
     },
     review_queue: { file: 'review_queue.csv', id_prefix: 'REV', columns: [], statuses: ['open', 'resolved', 'discarded'], reasons: { needs_check: 'Check the data against the copy', ambiguous: 'Several candidates' } },

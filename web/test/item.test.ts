@@ -67,6 +67,12 @@ describe('formSections', () => {
     assert.equal(new Set(all).size, all.length);
     assert.deepEqual([...all].sort(), columns('movie').map((c) => c.name).sort());
   });
+  it("puts a video game's formats in Copy, where each copy says its own (media-shelf ADR-0024)", () => {
+    assert.ok(!section('video_game', 'Edition').includes('formats'));
+    assert.ok(section('video_game', 'Edition').includes('platform'));
+    assert.ok(section('video_game', 'Copy').includes('formats'));
+    assert.ok(section('movie', 'Edition').includes('formats'), 'a movie\'s formats name its copies');
+  });
   it('leaves the columns it does not name, extra ones included, in Content', () => {
     const content = section('movie', 'Content');
     assert.deepEqual(content, ['genre', 'creator', 'countries', 'actors']);

@@ -12,7 +12,7 @@ import type { Column, Fields, Item, ItemResponse } from '../core/api-types.js';
 import { $, el, list, toast } from '../core/dom.js';
 import { changedItemFields, formSections, hasChanges, itemDraft, showsRequired } from '../core/item.js';
 import { label, MEDIA_LABELS } from '../core/labels.js';
-import { columns, loaded, openEntriesFor } from '../core/model.js';
+import { columns, copiesBy, loaded, openEntriesFor, vocab } from '../core/model.js';
 import { state } from '../core/state.js';
 import { render } from '../core/template.js';
 import { currentURL, slugOf } from '../core/urls.js';
@@ -50,14 +50,16 @@ export function openItem(media: string, id: string | null, opts: ItemOptions = {
   const form = render('views/item').mount($('#drawer .body'));
   const general = form.slot('general');
   const errBoxes: Record<string, HTMLElement> = {};
-  const copies = copiesEditor(media, draft, columns(media));
-  // the formats: removing the formats of a copy that records something is confirmed first,
-  // and cancelling draws the control again with the formats it had (media-shelf ADR-0022)
-  const formatsControl = (col: Column, value: string | undefined): HTMLElement => {
+  const copies = copiesEditor(media, draft, columns(media), vocab(columns(media).find((c) => c.name === 'formats')!, media) ?? []);
+  const unitField = copiesBy(media);
+  // what names the copies (the formats, or a game's platforms): removing those of a copy that
+  // records something is confirmed first, and cancelling draws the control again with the
+  // values it had (media-shelf ADR-0022, ADR-0024)
+  const unitsControl = (col: Column, value: string | undefined): HTMLElement => {
     const control = fieldControl(media, col, value, (val) => {
       const warning = copies.removalWarning(list(val));
-      if (warning && !confirm(warning)) { control.replaceWith(formatsControl(col, draft.formats)); return; }
-      draft.formats = val;
+      if (warning && !confirm(warning)) { control.replaceWith(unitsControl(col, draft[unitField])); return; }
+      draft[unitField] = val;
       copies.refresh();
     });
     return control;
@@ -66,8 +68,7 @@ export function openItem(media: string, id: string | null, opts: ItemOptions = {
     // the Copy section is the copies editor, with its own heading (media-shelf ADR-0022)
     if (section.title === 'Copy') {
       form.add('form', 'block', (b) => b.replace('body', copies.root));
-      errBoxes.condition = copies.errors;
-      errBoxes.missing_items = copies.errors;
+      for (const col of section.columns) errBoxes[col.name] = copies.errors;
       continue;
     }
     form.add('form', 'section', (s) => s.text('title', section.title));
@@ -75,7 +76,7 @@ export function openItem(media: string, id: string | null, opts: ItemOptions = {
       form.add('form', 'field', (f) => {
         errBoxes[col.name] = f.slot('error');
         f.text('label', label(media, col.name))
-          .replace('control', col.name === 'formats' ? formatsControl(col, draft.formats) : fieldControl(media, col, draft[col.name], (val) => { draft[col.name] = val; }))
+          .replace('control', col.name === unitField ? unitsControl(col, draft[unitField]) : fieldControl(media, col, draft[col.name], (val) => { draft[col.name] = val; }))
           .show('required', showsRequired(col))
           .show('help', col.name === 'reviewed');
       });

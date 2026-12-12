@@ -1,48 +1,71 @@
-// The Copy section of the item form (media-shelf ADR-0022): the condition and the missing
-// items of the edition, or of each of its copies once split. The rules are in core/copies.ts.
+// The Copy section of the item form (media-shelf ADR-0022, ADR-0024): the condition, missing
+// items and kinds of edition of the edition, or of each of its copies once split;
+// in video games, whose copies are their platforms, also what each copy is held in. The rules
+// are in core/copies.ts.
 
 import type { Column, Fields } from '../core/api-types.js';
-import { type Copy, joinCopies, joinWarning, moveFormat, moveWarning, normalize, readCopies, removalWarning, splitCopy, writeCopies } from '../core/copies.js';
+import { type Copy, joinCopies, joinWarning, moveUnit, moveWarning, normalize, readCopies, removalWarning, splitCopy, spreadsWhole, writeCopies } from '../core/copies.js';
 import { checkedOf, el, list, toast } from '../core/dom.js';
+import { copiesBy, copiesByFormats } from '../core/model.js';
+import { label, valueLabel } from '../core/labels.js';
 import { fieldControl } from './fields.js';
 
 export interface CopiesEditor {
   root: HTMLElement;
-  errors: HTMLElement; // where the errors of condition and missing_items go
-  refresh: () => void; // draws it again after the formats change
-  removalWarning: (next: string[]) => string | null; // what keeping only these formats would lose
+  errors: HTMLElement; // where the errors of the fields it edits go
+  refresh: () => void; // draws it again after the units (formats, or platforms) change
+  removalWarning: (next: string[]) => string | null; // what keeping only these units would lose
 }
 
-// copiesEditor edits draft.condition and draft.missing_items; columns are the media type's.
-export function copiesEditor(media: string, draft: Fields, columns: Column[]): CopiesEditor {
+// copiesEditor edits draft.condition, draft.missing_items and draft.edition_types, and in video
+// games draft.formats; columns are the media type's, formatVocabulary its formats.
+export function copiesEditor(media: string, draft: Fields, columns: Column[], formatVocabulary: string[]): CopiesEditor {
   const col = (name: string) => columns.find((c) => c.name === name)!;
-  const formats = () => list(draft.formats);
-  let copies: Copy[] = readCopies(formats(), draft.condition, draft.missing_items);
+  const byFormats = copiesByFormats(media);
+  const unitField = copiesBy(media);
+  const unitNoun = label(media, unitField);
+  const units = () => list(draft[unitField]);
+  // a new copy is held in what the row is held in, while it says one thing for all
+  const defaultFormats = () => (byFormats || draft.formats?.includes(':') ? [] : list(draft.formats));
+  let copies: Copy[] = readCopies(units(), draft, byFormats);
   const root = el('div', { class: 'copies' });
   const errors = el('div', { class: 'fielderr' });
+  const spread = spreadsWhole(draft, byFormats);
 
-  const save = () => Object.assign(draft, writeCopies(formats(), copies));
+  const save = () => Object.assign(draft, writeCopies(units(), copies, byFormats, formatVocabulary));
   const change = (next: Copy[]) => { copies = next; save(); draw(); };
   const row = (name: string, control: HTMLElement) => [el('label', { class: 'k' }, name), el('div', {}, control)];
+  const checks = (values: string[], on: (v: string) => boolean, toggle: (v: string, e: Event) => void) =>
+    el('div', { class: 'checks' }, values.map((v) => el('label', {},
+      el('input', { type: 'checkbox', checked: on(v), onchange: (e: Event) => toggle(v, e) }), v)));
+  // heldIn: what a game's copy is held in (Physical, Code in box, Digital)
+  const heldIn = (c: Copy) => row(label(media, 'formats'), checks(formatVocabulary, (f) => c.formats.includes(f), (f, e) => {
+    c.formats = checkedOf(e) ? [...c.formats, f] : c.formats.filter((x) => x !== f);
+    save();
+  }));
   const fields = (c: Copy) => [
+    ...(byFormats ? [] : heldIn(c)),
+    ...row(label(media, 'edition_types'), fieldControl(media, col('edition_types'), c.kinds.join('|'), (v) => { c.kinds = list(v); save(); })),
     ...row('Condition', fieldControl(media, col('condition'), c.condition, (v) => { c.condition = v; save(); })),
     ...row('Missing', fieldControl(media, col('missing_items'), c.missing.join('|'), (v) => { c.missing = list(v); save(); })),
   ];
   const heading = (title: string, action: HTMLElement | null) =>
     el('div', { class: 'form-section' }, el('h3', {}, title), el('span', { class: 'spacer' }), action);
   const button = (text: string, onclick: () => void) => el('button', { type: 'button', onclick }, text);
+  const notice = () => (spread ? [el('p', { class: 'sub copy-notice' },
+    'The condition and missing items were noted for the whole edition: each copy shows them until you set its own.')] : []);
 
   function draw(): void {
-    const fs = formats();
+    const us = units();
     if (copies.length === 1) {
       const only = copies[0]!;
       root.replaceChildren(
-        heading('Copy', fs.length > 1 ? button('Split into copies', () => {
-          change(splitCopy(fs, only));
-          toast('Check the condition and the missing items of each copy');
+        heading('Copy', us.length > 1 ? button('Split into copies', () => {
+          change(splitCopy(us, only));
+          toast('Check the condition, the missing items and the edition of each copy');
         }) : null),
         el('div', { class: 'copy' },
-          el('div', { class: 'copy-title' }, fs.length ? fs.join(' + ') : 'No format yet'),
+          el('div', { class: 'copy-title' }, us.length ? us.join(' + ') : `No ${unitNoun.toLowerCase()} yet`),
           el('div', { class: 'form' }, ...fields(only))),
         errors);
       return;
@@ -51,29 +74,28 @@ export function copiesEditor(media: string, draft: Fields, columns: Column[]): C
       heading(`Copies (${copies.length})`, button('Join into one copy', () => {
         const warning = joinWarning(copies);
         if (warning && !confirm(warning)) return;
-        change([joinCopies(fs, copies)]);
+        change([joinCopies(us, copies)]);
         toast('Joined: the worst condition and every missing item were kept');
       })),
+      ...notice(),
       ...copies.map((c, i) => el('div', { class: 'copy' },
-        el('div', { class: 'copy-title' }, `Copy ${i + 1}`, el('span', { class: 'sub' }, ` · ${c.formats.join(' + ')}`)),
+        el('div', { class: 'copy-title' }, `Copy ${i + 1}`, el('span', { class: 'sub' }, ` · ${[c.units.join(' + '), ...c.kinds.map((k) => valueLabel('edition_types', k))].join(' · ')}`)),
         el('div', { class: 'form' },
-          ...row('Formats', el('div', { class: 'checks' }, fs.map((f) => el('label', {},
-            el('input', { type: 'checkbox', checked: c.formats.includes(f), onchange: (e: Event) => {
-              const to = checkedOf(e) ? i : null;
-              const warning = moveWarning(copies, f, to);
-              if (warning && !confirm(warning)) { (e.target as HTMLInputElement).checked = !checkedOf(e); return; }
-              change(moveFormat(fs, copies, f, to));
-            } }),
-            f)))),
+          ...row(unitNoun, checks(us, (u) => c.units.includes(u), (u, e) => {
+            const to = checkedOf(e) ? i : null;
+            const warning = moveWarning(copies, u, to);
+            if (warning && !confirm(warning)) { (e.target as HTMLInputElement).checked = !checkedOf(e); return; }
+            change(moveUnit(us, copies, u, to, defaultFormats()));
+          })),
           ...fields(c)))),
       errors);
   }
 
-  // after the formats change: copies lose the formats removed, and new formats join the only
-  // copy, or become copies of their own once split
+  // after the units change: copies lose the units removed, and new units join the only copy,
+  // or become copies of their own once split
   function refresh(): void {
-    const fs = formats();
-    copies = copies.length === 1 ? [{ ...copies[0]!, formats: fs }] : normalize(fs, copies);
+    const us = units();
+    copies = copies.length === 1 ? [{ ...copies[0]!, units: us }] : normalize(us, copies, defaultFormats());
     save();
     draw();
   }

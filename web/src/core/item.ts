@@ -2,7 +2,7 @@
 // unsaved changes and the sections the fields go in. views/item.ts draws it.
 
 import type { Column, Fields, Item } from './api-types.js';
-import { columns } from './model.js';
+import { columns, copiesByFormats } from './model.js';
 
 // itemDraft is what the form edits: a copy of the item, or a new one (not consumed, not
 // reviewed) with the given initial values.
@@ -38,18 +38,21 @@ export interface FormSection { title: string; columns: Column[] }
 // column of the schema shows up in the form without changing this list.
 const EDITION = ['id', 'original_title', 'edition_title', 'formats', 'platform', 'isbn', 'publisher'];
 const PERSONAL = ['consumed', 'rating', 'tags', 'notes', 'reviewed'];
-const COPY = ['condition', 'missing_items'];
+const COPY = ['condition', 'missing_items', 'edition_types'];
 
 // formSections are the sections of a media type's form, in the order shown, without the
 // empty ones; the columns keep the schema's order inside each.
 export function formSections(media: string): FormSection[] {
   const cols = columns(media);
-  const named = new Set([...EDITION, ...PERSONAL, ...COPY]);
+  // where formats do not name the copies (video games), each copy says its own (media-shelf ADR-0024)
+  const edition = copiesByFormats(media) ? EDITION : EDITION.filter((n) => n !== 'formats');
+  const copy = copiesByFormats(media) ? COPY : [...COPY, 'formats'];
+  const named = new Set([...edition, ...PERSONAL, ...copy]);
   const sections: FormSection[] = [
-    { title: 'Edition', columns: cols.filter((c) => EDITION.includes(c.name)) },
+    { title: 'Edition', columns: cols.filter((c) => edition.includes(c.name)) },
     { title: 'Content', columns: cols.filter((c) => !named.has(c.name)) },
     { title: 'Personal', columns: cols.filter((c) => PERSONAL.includes(c.name)) },
-    { title: 'Copy', columns: cols.filter((c) => COPY.includes(c.name)) },
+    { title: 'Copy', columns: cols.filter((c) => copy.includes(c.name)) },
   ];
   return sections.filter((s) => s.columns.length > 0);
 }

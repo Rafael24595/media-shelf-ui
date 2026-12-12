@@ -8,6 +8,7 @@ export const FIELD_LABELS: Record<string, string> = {
   consumed: 'Consumed', condition: 'Condition', missing_items: 'Missing', rating: 'Rating', tags: 'Tags',
   notes: 'Notes', reviewed: 'Reviewed', platform: 'Platform', isbn: 'ISBN', publisher: 'Publisher',
   pages: 'Pages', series_type: 'Type', seasons: 'Seasons', actors: 'Actors', countries: 'Countries',
+  edition_types: 'Edition',
 };
 
 export const CREATOR_LABEL: Record<string, string> = {
@@ -38,10 +39,17 @@ export const MISSING_LABELS: Record<string, string> = {
   slipcover: 'slipcover', inserts: 'inserts', code: 'code', dust_jacket: 'dust jacket', pages: 'pages', other: 'other',
 };
 
-// valueLabel is how a value of a list column is shown: missing items and countries by their
-// names, anything else as it is.
+// EDITION_TYPE_LABELS name the kinds of edition (media-shelf ADR-0024).
+export const EDITION_TYPE_LABELS: Record<string, string> = {
+  collectors: "Collector's", limited: 'Limited', special: 'Special', steelbook: 'Steelbook',
+  goty: 'Game of the Year', definitive: 'Definitive', budget: 'Budget (Platinum, Classics…)', other: 'other',
+};
+
+// valueLabel is how a value of a list column is shown: missing items, kinds of edition and
+// countries by their names, anything else as it is.
 export const valueLabel = (field: string, value: string): string =>
   field === 'missing_items' ? MISSING_LABELS[value] || value
+    : field === 'edition_types' ? EDITION_TYPE_LABELS[value] || value
     : field === 'countries' ? countryName(value)
       : value;
 

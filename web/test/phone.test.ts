@@ -1,5 +1,5 @@
 import { strict as assert } from 'node:assert';
-import { describe, it } from 'node:test';
+import { beforeEach, describe, it } from 'node:test';
 
 import type { Column, Item, Request } from '../src/core/api-types.js';
 import { phoneState, seenWhen } from '../src/core/phone.js';
@@ -7,6 +7,7 @@ import {
   entrySub, entryTitle, entryValue, firstLine, newestFirst, QUEUE_ORDERS, queueOrdered, readyCount, requestStatus, requestSub, requestTitle, requestsShown,
 } from '../src/phone/review-show.js';
 import { browse, copiesShown, fold, ordered, shown, subtitle } from '../src/phone/show.js';
+import { resetState } from './fixture.js';
 
 const movies: Item[] = [
   { id: 'MOV-0001', original_title: 'The Bridges of Madison County', edition_title: 'Los puentes de Madison', creator: 'Clint Eastwood', release_date: '1995', formats: 'DVD|Blu-ray' },
@@ -76,17 +77,31 @@ describe('fold', () => {
 });
 
 describe('copiesShown', () => {
+  beforeEach(() => resetState());
   const scale = { 3: 'Good (light wear)', 5: 'New / sealed' };
   it('shows one copy for the whole edition', () => {
-    assert.deepEqual(copiesShown({ id: 'x', formats: 'DVD|Blu-ray', condition: '3', missing_items: 'slipcover' }, scale),
-      [{ formats: 'DVD + Blu-ray', state: '3 · Good (light wear) · missing slipcover' }]);
+    assert.deepEqual(copiesShown({ id: 'x', formats: 'DVD|Blu-ray', condition: '3', missing_items: 'slipcover' }, 'movie', scale),
+      [{ name: 'DVD + Blu-ray', state: '3 · Good (light wear) · missing slipcover' }]);
   });
-  it('shows each copy with its own state', () => {
-    assert.deepEqual(copiesShown({ id: 'x', formats: 'DVD|Blu-ray|4K UHD', condition: 'DVD:3|Blu-ray+4K UHD:5', missing_items: 'Blu-ray+4K UHD:cover_art' }, scale), [
-      { formats: 'DVD', state: '3 · Good (light wear)' },
-      { formats: 'Blu-ray + 4K UHD', state: '5 · New / sealed · missing cover art' },
+  it('shows each copy with its own state and kinds of edition', () => {
+    assert.deepEqual(copiesShown({ id: 'x', formats: 'DVD|Blu-ray|4K UHD', condition: 'DVD:3|Blu-ray+4K UHD:5', missing_items: 'Blu-ray+4K UHD:cover_art', edition_types: 'Blu-ray+4K UHD:steelbook' }, 'movie', scale), [
+      { name: 'DVD', state: '3 · Good (light wear)' },
+      { name: 'Blu-ray + 4K UHD · Steelbook', state: '5 · New / sealed · missing cover art' },
     ]);
-    assert.deepEqual(copiesShown({ id: 'x', formats: 'DVD', condition: '', missing_items: '' }), [{ formats: 'DVD', state: 'No condition noted' }]);
+    assert.deepEqual(copiesShown({ id: 'x', formats: 'DVD', condition: '', missing_items: '' }, 'movie'), [{ name: 'DVD', state: 'No condition noted' }]);
+  });
+  it("names a game's copies by platform, with what each is held in (media-shelf ADR-0024)", () => {
+    assert.deepEqual(copiesShown({ id: 'x', platform: 'PS3|PS4', formats: 'PS3:Physical|PS4:Digital', condition: 'PS3:5', edition_types: 'PS3:collectors' }, 'video_game', scale), [
+      { name: "PS3 · Collector's", state: 'Physical · 5 · New / sealed' },
+      { name: 'PS4', state: 'Digital · No condition noted' },
+    ]);
+  });
+  it('shows a condition noted for the whole edition once, not as each copy\'s', () => {
+    assert.deepEqual(copiesShown({ id: 'x', platform: 'PS3|Xbox 360', formats: 'Physical', condition: '3', edition_types: 'PS3:collectors|Xbox 360:steelbook' }, 'video_game', scale), [
+      { name: "PS3 · Collector's", state: 'Physical' },
+      { name: 'Xbox 360 · Steelbook', state: 'Physical' },
+      { name: 'Whole edition', state: '3 · Good (light wear)', whole: true },
+    ]);
   });
 });
 
