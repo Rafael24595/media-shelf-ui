@@ -1,6 +1,6 @@
 # ADR-0007: Photo uploads, photo picker and photos view
 
-- **Status:** Accepted
+- **Status:** Accepted; photos can be deleted, to a trash, since ADR-0037
 - **Date:** 2026-11-10
 
 ## Context
