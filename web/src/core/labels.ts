@@ -42,7 +42,7 @@ export const MISSING_LABELS: Record<string, string> = {
 // EDITION_TYPE_LABELS name the kinds of edition (media-shelf ADR-0024).
 export const EDITION_TYPE_LABELS: Record<string, string> = {
   collectors: "Collector's", limited: 'Limited', special: 'Special', steelbook: 'Steelbook',
-  goty: 'Game of the Year', definitive: 'Definitive', budget: 'Budget (Platinum, Classics…)', other: 'other',
+  goty: 'Game of the Year', complete: 'Complete (all add-ons)', budget: 'Budget (Platinum, Classics…)', other: 'other',
 };
 
 // valueLabel is how a value of a list column is shown: missing items, kinds of edition and

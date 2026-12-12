@@ -25,7 +25,7 @@
       "name": "edition_title",
       "type": "text",
       "required": true,
-      "description": "Title as printed on the owned copy, standard capitalization; when the copies are of different editions, the title they share, and edition_types tells their kinds apart (ADR-0024)"
+      "description": "Title as printed on the owned copy, standard capitalization, without the kind of edition that edition_types records; with copies of different editions, the title they share (ADR-0024)"
     },
     {
       "name": "synopsis",
@@ -362,7 +362,7 @@
       "goty": [
         "video_game"
       ],
-      "definitive": [
+      "complete": [
         "video_game"
       ],
       "budget": [
