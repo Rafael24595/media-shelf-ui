@@ -2,13 +2,13 @@
 // or for an open review-queue entry (review/, named after it; ?entry= chooses it), and the
 // photos waiting in those folders on the computer (ADR-0035).
 
-import { uploadPhotos } from '../components/photos.js';
 import { photoThumbURL, photoURL } from '../core/photos.js';
 import { state } from '../core/state.js';
 import { newestFirst } from './review-show.js';
 import { REASON_LABELS } from '../core/labels.js';
 import { queueFile } from '../core/model.js';
 import { type Fragment, render } from '../core/template.js';
+import { sendChosen } from './send.js';
 
 // the folders shown, as the computer names them
 const FOLDERS: [folder: string, title: string, empty: string][] = [
@@ -39,16 +39,11 @@ export function renderPhotos(view: HTMLElement): void {
     page.slot('sent-title').hidden = !sent.length;
     for (const name of sent) page.add('sent', 'thumb', (t) => t.attr('img', 'src', photoThumbURL(name)));
   };
-  const send = (input: HTMLInputElement, folder: string, entry = () => '') => {
-    input.addEventListener('change', async () => {
-      const files = [...(input.files || [])];
-      input.value = ''; // the same photo can be chosen again
-      const photos = await uploadPhotos(files, { folder, entry: entry() });
-      sent.unshift(...photos.map((p) => p.name));
-      drawSent();
-      drawFolders(page);
-    });
-  };
+  const send = (input: HTMLInputElement, folder: string, entry = () => '') => sendChosen(input, folder, entry, (photos) => {
+    sent.unshift(...photos.map((p) => p.name));
+    drawSent();
+    drawFolders(page);
+  });
   send(page.slot<HTMLInputElement>('camera'), 'pending');
   send(page.slot<HTMLInputElement>('gallery'), 'pending');
   send(page.slot<HTMLInputElement>('entry-camera'), 'review', () => select.value);

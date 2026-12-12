@@ -28,8 +28,10 @@ stays on the computer, where the check and the whole data are at hand.
      the same parameters and defaults (`q`, `status`: the open ones unless asked, `reason`,
      `media`); the order (`order`) is the id, as on the computer, or the last added, or the
      reason. An entry (`/review/{id}`) shows its photos, description, question, fields and
-     the rows it is related to, linked to their records, and, while open, a button that opens
-     Photos with the entry chosen (`/photos?entry={id}`).
+     the rows it is related to, linked to their records, and, while open, the buttons that
+     send it photos (camera or gallery) right there: they go to `review/` named after it and
+     show among its photos, without leaving the entry. `/photos?entry={id}` still chooses
+     the entry in Photos.
    - **Proposals** (`/proposals`): by default as on the computer, the requests that still
      need something, then the history, newest first, with their status. They can be narrowed
      to those ready to decide, waiting for the reviewer or in the history (`show`), to one
@@ -43,7 +45,11 @@ stays on the computer, where the check and the whole data are at hand.
    or Photos, or coming back to a review page from another app, asks again for the queue,
    the requests and the photos, and draws the page again if they changed. Photos is not drawn
    again on coming back, so returning from the camera keeps the entry chosen.
-5. A photo an entry or a request lists that is no longer in the folders is left out, not
+5. **Back returns to the place left.** Each history entry of the page keeps how far it was
+   scrolled, and Look up how many rows it had drawn; Back, the page's or the browser's,
+   draws the page there again. A page opened anew starts at the top. Pages with buttons that
+   send photos are not drawn again on coming back from the camera.
+6. A photo an entry or a request lists that is no longer in the folders is left out, not
    shown broken.
 
 ## Consequences

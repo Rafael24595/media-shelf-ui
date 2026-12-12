@@ -1,5 +1,6 @@
 // A review-queue entry, read only (ADR-0035): its photos, description and question, its
-// fields, the rows it is related to, and a way to send it a photo.
+// fields, the rows it is related to, and, while open, buttons that send it photos without
+// leaving it.
 
 import { entryLabel } from '../core/proposals.js';
 import { findItem, queueFile, schema } from '../core/model.js';
@@ -9,6 +10,7 @@ import { list } from '../core/dom.js';
 import { render } from '../core/template.js';
 import { title } from './show.js';
 import { entryValue } from './review-show.js';
+import { sendChosen } from './send.js';
 
 // fields not in the list: shown on their own (photos, description, question, related rows)
 const APART = new Set(['id', 'photo', 'description', 'question', 'related_ids']);
@@ -18,9 +20,13 @@ export function renderEntry(view: HTMLElement, id: string): string | null {
   const e = queueFile().items.find((x) => x.id === id);
   if (!e) return null;
   const page = render('phone/entry').mount(view);
-  for (const name of entryPhotos(e).filter(photoExists)) { // a photo listed may be gone from the folders
-    page.add('images', 'image', (f) => f.href('link', photoURL(name)).attr('img', 'src', photoThumbURL(name)));
-  }
+  const drawImages = () => {
+    page.clear('images');
+    for (const name of entryPhotos(e).filter(photoExists)) { // a photo listed may be gone from the folders
+      page.add('images', 'image', (f) => f.href('link', photoURL(name)).attr('img', 'src', photoThumbURL(name)));
+    }
+  };
+  drawImages();
   page.text('description', e.description || '').show('description-part', Boolean(e.description))
     .text('question', e.question || '').show('question-part', Boolean(e.question));
   for (const col of schema().review_queue.columns) {
@@ -38,7 +44,11 @@ export function renderEntry(view: HTMLElement, id: string): string | null {
     });
   }
   page.show('related-part', related.length > 0);
-  if (e.status === 'open') page.href('send', `/photos?entry=${encodeURIComponent(e.id)}`);
-  else page.show('send', false);
+  if (e.status === 'open') {
+    // the photos sent are in the photos reloaded: they show with the entry's own
+    for (const input of ['camera', 'gallery']) sendChosen(page.slot<HTMLInputElement>(input), 'review', () => e.id, drawImages);
+  } else {
+    page.show('send', false);
+  }
   return e.id;
 }

@@ -1,5 +1,5 @@
 <!-- A review-queue entry, read only (phone/entry.ts; ADR-0035): its photos, what it asks and its
-     fields; photos for it are sent from Photos. -->
+     fields; while open, photos for it are sent from here, to review/ named after it. -->
 <article class="record">
   <div class="images" data-slot="images">
     <template data-slot="image"><a data-slot="link" target="_blank" rel="noopener"><img data-slot="img" alt="" loading="lazy"></a></template>
@@ -14,5 +14,12 @@
     <h3>Related</h3>
     <ul class="links" data-slot="related"><template data-slot="item"><li><a data-slot="link"></a></li></template></ul>
   </section>
-  <a class="big alt" data-slot="send">📷 Send a photo for it</a>
+  <section data-slot="send">
+    <h3>Send photos for it</h3>
+    <div class="row2">
+      <label class="big alt"><input type="file" accept="image/*" capture="environment" hidden data-slot="camera">📷 Photo</label>
+      <label class="big alt"><input type="file" accept="image/*" multiple hidden data-slot="gallery">Gallery</label>
+    </div>
+    <p class="hint">They go to <b>review</b>, named after the entry, and show above.</p>
+  </section>
 </article>
