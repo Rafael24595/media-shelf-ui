@@ -272,3 +272,52 @@ func TestAStalledRequestCanBeAbandoned(t *testing.T) {
 	}
 	assert.ErrorIs(t, ErrNotFound, func() error { _, err := New(t.TempDir()).Abandon("REQ-20261202-000000", time.Hour, now); return err }())
 }
+
+// TestAProposalLeavesRowsUnreviewed: a row a proposal adds or changes is left
+// reviewed=false, whatever the proposal says; only the owner marks it (ADR-0036).
+func TestAProposalLeavesRowsUnreviewed(t *testing.T) {
+	st := testStore(t)
+	c, err := st.List("movie")
+	require.Nil(t, err)
+	_, _, err = st.SetReviewed("movie", c.Version, []string{"MOV-0002", "MOV-0004"}, true)
+	require.Nil(t, err)
+
+	b := New(t.TempDir())
+	id := "REQ-20261212-130000"
+	body := `{
+  "contract": "media-shelf-request/1", "id": "` + id + `", "kind": "review", "status": "proposed",
+  "created": "2026-12-12T13:00:00+01:00", "photos": [], "entries": [],
+  "proposal": {"by": "test", "summary": "s", "operations": [
+    {"op": "add_row", "media": "movie", "fields": {"original_title": "Tremors", "edition_title": "Temblores", "formats": "DVD", "consumed": "false", "reviewed": "true"}},
+    {"op": "update_row", "media": "movie", "id": "MOV-0002", "changes": {"notes": {"from": "", "to": "A new detail"}}},
+    {"op": "update_row", "media": "movie", "id": "MOV-0004", "changes": {"reviewed": {"from": "true", "to": "true"}, "notes": {"from": "", "to": "x"}}}
+  ]}
+}`
+	require.Nil(t, os.MkdirAll(b.dir, 0o755))
+	require.Nil(t, os.WriteFile(b.Path(id), []byte(body), 0o644))
+
+	r, err := b.Get(id)
+	require.Nil(t, err)
+	for i, check := range CheckAll(st, r.Proposal) {
+		assert.Equal(t, "ok", check.Status, "check %d (%s)", i, check.Message)
+	}
+	r, err = b.Apply(st, id, []int{0, 1, 2}, "", Hooks{})
+	require.Nil(t, err)
+	added := ""
+	for _, res := range r.Review.Results {
+		require.Equal(t, "applied", res.Status, "operation %d: %s", res.Index, res.Message)
+		if res.Index == 0 {
+			added = res.ID
+		}
+	}
+
+	c, err = st.List("movie")
+	require.Nil(t, err)
+	reviewed := map[string]string{}
+	for _, it := range c.Items {
+		reviewed[it["id"]] = it["reviewed"]
+	}
+	assert.Equal(t, "false", reviewed[added], "a new row, though the proposal said true")
+	assert.Equal(t, "false", reviewed["MOV-0002"], "a reviewed row changed by a proposal")
+	assert.Equal(t, "false", reviewed["MOV-0004"], "a proposal cannot mark it reviewed")
+}

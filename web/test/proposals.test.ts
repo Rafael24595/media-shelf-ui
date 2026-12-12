@@ -75,6 +75,17 @@ describe('describeOperation', () => {
     assert.equal(d.fields, null);
     assert.equal(describeOperation({ op: 'update_row', media: 'movie', id: 'MOV-0404' }).title, '');
   });
+  it('says that a reviewed row a proposal changes loses the mark (ADR-0036)', () => {
+    resetState({ data: { movie: items({ id: 'MOV-0001', edition_title: 'Alien', reviewed: 'true' }, { id: 'MOV-0002', edition_title: 'Heat', reviewed: 'false' }) } });
+    const change = (id: string, changes: Record<string, { from: string; to: string }>) =>
+      describeOperation({ op: 'update_row', media: 'movie', id, changes }).changes;
+    assert.deepEqual(change('MOV-0001', { notes: { from: '', to: 'x' } }), [{ field: 'Notes', from: '', to: 'x' }, { field: 'Reviewed', from: 'true', to: 'false' }]);
+    assert.deepEqual(change('MOV-0002', { notes: { from: '', to: 'x' } }), [{ field: 'Notes', from: '', to: 'x' }], 'nothing to lose');
+    assert.deepEqual(change('MOV-0002', { reviewed: { from: 'false', to: 'true' } }), [], 'a proposal cannot mark it');
+    assert.deepEqual(change('MOV-0001', { reviewed: { from: 'true', to: 'true' } }), [{ field: 'Reviewed', from: 'true', to: 'false' }]);
+    const added = describeOperation({ op: 'add_row', media: 'movie', fields: { edition_title: 'Alien', formats: 'DVD', reviewed: 'true' } });
+    assert.ok(!added.fields?.some((f) => f.name === 'Reviewed'), 'a new row is never reviewed: no line');
+  });
   it('describes a new wish with its type and the edition wanted', () => {
     const d = describeOperation({ op: 'add_wish', fields: { media_type: 'movie', original_title: 'Dune: Part Two', formats: '4K UHD', edition: 'Steelbook', links: 'https://x.org/d' } });
     assert.equal(d.verb, 'Add wish: ');

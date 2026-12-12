@@ -252,7 +252,8 @@ function describe(op: Operation): OperationDescription {
   };
   switch (op.op) {
     case 'add_row': {
-      const f = op.fields || {};
+      // a new row is never reviewed, whatever the proposal says (ADR-0036): not worth a line
+      const { reviewed: _, ...f } = op.fields || {};
       const detail = [f.original_title && f.original_title !== f.edition_title ? f.original_title : '', f.formats || f.platform || ''];
       return {
         ...d, verb: `Add ${media.toLowerCase()}: `, title: f.edition_title || '(untitled)',
@@ -261,7 +262,7 @@ function describe(op: Operation): OperationDescription {
     }
     case 'update_row': {
       const it = findItem(op.id ?? '')?.item;
-      return { ...d, verb: `Change ${op.id}`, title: it ? ` · ${it.edition_title}` : '', changes: changes(rowLabel) };
+      return { ...d, verb: `Change ${op.id}`, title: it ? ` · ${it.edition_title}` : '', changes: unreviewing(changes(rowLabel), it, rowLabel('reviewed')) };
     }
     case 'add_entry': {
       const f = op.fields || {};
@@ -292,6 +293,16 @@ function describe(op: Operation): OperationDescription {
     default:
       return { ...d, title: `Unknown operation: ${op.op}`, why: '', evidence: [] };
   }
+}
+
+// unreviewing is the changes of an update_row as applying leaves them: the row is no longer
+// reviewed (ADR-0036). A change of the mark the proposal makes says false; a row reviewed now
+// gets the line that says it loses the mark; one not reviewed has nothing to lose.
+export function unreviewing(list: { field: string; from: string; to: string }[], row: Record<string, string> | undefined, field: string): { field: string; from: string; to: string }[] {
+  const others = list.filter((c) => c.field !== field);
+  const own = list.find((c) => c.field === field);
+  const from = row?.reviewed ?? own?.from ?? ''; // the row as it is, when it is known
+  return from === 'true' ? [...others, { field, from: 'true', to: 'false' }] : others;
 }
 
 // dependencies lists, for each operation, the operations whose ${ref} it uses.

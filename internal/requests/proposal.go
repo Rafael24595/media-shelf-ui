@@ -204,13 +204,12 @@ func rowProblems(st *store.Store, op Operation, c *store.Collection) string {
 		for _, h := range sch.Header(op.Media) {
 			row[h] = strings.TrimSpace(op.Fields[h])
 		}
-		for _, k := range []string{"consumed", "reviewed"} {
-			if row[k] == "" {
-				row[k] = "false"
-			}
+		if row["consumed"] == "" {
+			row["consumed"] = "false"
 		}
 		row["id"] = sch.MediaTypes[op.Media].IDPrefix + "-9999"
 	}
+	row["reviewed"] = unreviewed // as applying leaves it
 	msgs := []string{}
 	for _, is := range validate.CheckRow(sch, op.Media, row, "", 0) {
 		if is.Severity == validate.Error {
@@ -329,6 +328,11 @@ func (b *Box) Apply(st *store.Store, id string, selected []int, note string, hoo
 	return b.Get(id)
 }
 
+// unreviewed is what a proposal leaves in a row's reviewed mark: false, whatever it says. A
+// row the owner did not change by hand has to be checked again (ADR-0036), and only the
+// owner marks it reviewed.
+const unreviewed = "false"
+
 func applyOne(st *store.Store, op Operation, ids map[string]string, hooks Hooks) Result {
 	fields := map[string]string{}
 	for k, v := range op.Fields {
@@ -337,6 +341,12 @@ func applyOne(st *store.Store, op Operation, ids map[string]string, hooks Hooks)
 	changes := map[string]string{}
 	for k, c := range op.Changes {
 		changes[k] = resolve(c.To, ids)
+	}
+	switch op.Op {
+	case "add_row":
+		fields["reviewed"] = unreviewed
+	case "update_row":
+		changes["reviewed"] = unreviewed
 	}
 	target := resolve(op.ID, ids)
 	fail := func(err error) Result {
