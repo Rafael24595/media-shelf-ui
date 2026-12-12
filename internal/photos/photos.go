@@ -11,6 +11,9 @@
 //	wishlist/           pictures of wanted titles, sent with wish requests (media-shelf ADR-0020)
 //	wishlist/processed/ pictures whose request was applied or rejected
 //
+// Photos deleted from the interface wait in .trash/, under the folder they were in, to be
+// restored or deleted for good (ADR-0037; trash.go).
+//
 // Every photo has a reduced copy in .thumbs/ for the interface's grids (ADR-0019); hidden
 // folders are not part of the layout.
 package photos
@@ -381,6 +384,7 @@ func (l *Library) RefreshThumbs(list []Photo) int {
 		path := filepath.Join(l.root, filepath.FromSlash(p.Folder), p.Name)
 		sources = append(sources, thumbs.Source{Key: p.Name, Path: path, Size: p.Size, Modified: p.Modified})
 	}
+	sources = append(sources, l.trashSources()...) // the trash keeps its thumbnails too
 	return l.thumbs.Refresh("", sources)
 }
 

@@ -99,6 +99,43 @@ type uploadResponse struct {
 	Reused  []string       `json:"reused" description:"photos already in the folder with the same bytes, returned instead of a copy"`
 }
 
+// photoUse is an entry or a request that uses a photo.
+type photoUse struct {
+	ID     string `json:"id"`
+	Status string `json:"status"`
+	Blocks bool   `json:"blocks,omitempty" description:"a request that still needs the photo: it cannot be deleted"`
+}
+
+// photoUsesResponse is what uses a photo, before deleting it (ADR-0037).
+type photoUsesResponse struct {
+	Entries      []photoUse `json:"entries" description:"entries whose photo column lists it: deleting it takes it out of them"`
+	Requests     []photoUse `json:"requests" description:"requests that list it; the undecided ones block deleting it"`
+	Blocked      bool       `json:"blocked"`
+	QueueVersion string     `json:"queue_version" description:"send it in If-Match to delete it"`
+}
+
+// trashResponse answers moving a photo to the trash.
+type trashResponse struct {
+	Trashed      photos.Trashed `json:"trashed"`
+	Entries      []string       `json:"entries" description:"entries that no longer list it"`
+	QueueVersion string         `json:"queue_version,omitempty"`
+}
+
+// trashListResponse lists the photos in the trash.
+type trashListResponse struct {
+	Photos []photos.Trashed `json:"photos"`
+}
+
+// trashPathBody names a photo of the trash.
+type trashPathBody struct {
+	Path string `json:"path"`
+}
+
+// purgeResponse says how many photos were deleted for good.
+type purgeResponse struct {
+	Deleted int `json:"deleted"`
+}
+
 // requestListResponse lists the review requests.
 type requestListResponse struct {
 	Configured bool     `json:"configured" description:"false when no photo folder is configured"`

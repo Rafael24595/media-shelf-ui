@@ -13,6 +13,7 @@ import (
 	"github.com/Rafael24595/go-web/router/docs/swagger"
 
 	"media-shelf-ui/internal/images"
+	"media-shelf-ui/internal/photos"
 	"media-shelf-ui/internal/store"
 	"media-shelf-ui/internal/validate"
 )
@@ -228,6 +229,47 @@ var (
 		Parameters:  docs.DocOrderParameters{photoParam},
 		Query:       docs.DocParameters{"v": "optional: the photo's modification time, so a changed photo gets a new address"},
 		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocText("the thumbnail")}, docs.StatusNotFound),
+	}
+	docPhotoUses = docs.DocRoute{
+		Description: "What uses a photo, before deleting it (ADR-0037): the entries whose photo column lists it and the requests that list it; an undecided request blocks deleting it.",
+		Tags:        docs.DocTags(tagPhotos),
+		Parameters:  docs.DocOrderParameters{photoParam},
+		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[photoUsesResponse]()}, docs.StatusNotFound),
+	}
+	docTrashPhoto = docs.DocRoute{
+		Description: "Moves a photo to the trash (.trash/, ADR-0037), after taking it out of the entries that list it. 409 when an undecided request still needs it, or when the entries changed: send the queue_version of uses in If-Match." + headerNote,
+		Tags:        docs.DocTags(tagPhotos),
+		Parameters:  docs.DocOrderParameters{photoParam},
+		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[trashResponse]()}, docs.StatusNotFound, docs.StatusConflict),
+	}
+	docTrashList = docs.DocRoute{
+		Description: "The photos in the trash, with the folder each was in (ADR-0037).",
+		Tags:        docs.DocTags(tagPhotos),
+		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[trashListResponse]()}),
+	}
+	docTrashFile = docs.DocRoute{
+		Description: "A photo of the trash.",
+		Tags:        docs.DocTags(tagPhotos),
+		Query:       docs.DocParameters{"path": "its path in the trash, as the list gives it"},
+		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocText("the photo")}, docs.StatusNotFound),
+	}
+	docTrashThumb = docs.DocRoute{
+		Description: "The thumbnail of a photo of the trash; the photo itself when it cannot be reduced.",
+		Tags:        docs.DocTags(tagPhotos),
+		Query:       docs.DocParameters{"path": "its path in the trash, as the list gives it"},
+		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocText("the thumbnail")}, docs.StatusNotFound),
+	}
+	docRestorePhoto = docs.DocRoute{
+		Description: "Puts a photo of the trash back where it was, with its name; the entries it was taken out of do not get it back. 409 when a photo of that name is in the folders." + headerNote,
+		Tags:        docs.DocTags(tagPhotos),
+		Request:     docs.DocJsonPayload[trashPathBody](),
+		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[photos.Photo]()}, docs.StatusBadRequest, docs.StatusNotFound, docs.StatusConflict),
+	}
+	docPurgePhoto = docs.DocRoute{
+		Description: "Deletes a photo of the trash for good; without path, every one (empties the trash)." + headerNote,
+		Tags:        docs.DocTags(tagPhotos),
+		Query:       docs.DocParameters{"path": "optional: its path in the trash"},
+		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[purgeResponse]()}, docs.StatusNotFound),
 	}
 	docUpload = docs.DocRoute{
 		Description: "Uploads photos to pending/ or review/. With entry, the names start with the entry id. A file with the same bytes as a photo already in the folder is not stored again: that photo is returned and listed in reused (ADR-0029). Needs the X-Media-Shelf header with the value upload. 201 when something was saved, 422 when nothing was.",
