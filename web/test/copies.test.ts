@@ -2,8 +2,8 @@ import { strict as assert } from 'node:assert';
 import { describe, it } from 'node:test';
 
 import {
-  type Copy, copyFree, heldIn, joinCopies, joinWarning, moveUnit, moveWarning, normalize, perCopy, readCopies, removalWarning, splitCopy,
-  spreadsWhole, withoutCopy, writeCopies,
+  type Copy, addCopy, copyFree, copyLabel, copyName, heldIn, joinCopies, joinWarning, moveUnit, moveWarning, normalize, perCopy, readCopies,
+  removalWarning, removeCopy, splitCopy, spreadsWhole, withoutCopy, writeCopies,
 } from '../src/core/copies.js';
 
 const F = ['DVD', 'Blu-ray', '4K UHD'];
@@ -144,5 +144,52 @@ describe('removalWarning', () => {
   it('says nothing when the copy keeps a unit, or there is only one copy', () => {
     assert.equal(removalWarning(cs, ['DVD', 'Blu-ray']), null);
     assert.equal(removalWarning([copy(F, '4', ['box'])], ['DVD']), null);
+  });
+});
+
+// A second copy of the same units is numbered, in the prefixes only (media-shelf ADR-0025).
+describe('numbered copies', () => {
+  const P = ['PS3', 'Xbox 360'];
+  const fallout = { condition: 'PS3:5|PS3#2:4|Xbox 360:4', missing_items: '', edition_types: 'PS3:collectors|PS3#2:goty', formats: 'Physical' };
+  it('reads a numbered copy beside the one it repeats, in order', () => {
+    const cs = readCopies(P, fallout, false);
+    assert.deepEqual(cs.map(copyName), ['PS3', 'PS3#2', 'Xbox 360']);
+    assert.deepEqual(cs.map(copyLabel), ['PS3', 'PS3 #2', 'Xbox 360']);
+    assert.deepEqual(cs.map((c) => [c.condition, c.kinds, c.formats]), [['5', ['collectors'], ['Physical']], ['4', ['goty'], ['Physical']], ['4', [], ['Physical']]]);
+  });
+  it('writes it back, with the formats per copy so that it is kept', () => {
+    const w = writeCopies(P, readCopies(P, fallout, false), false, HELD);
+    assert.deepEqual(w, { ...fallout, formats: 'PS3:Physical|PS3#2:Physical|Xbox 360:Physical' });
+    assert.deepEqual(writeCopies(P, readCopies(P, w, false), false, HELD), w, 'and reads back what it writes');
+  });
+  it('keeps a numbered copy that records nothing but its formats', () => {
+    const cs = addCopy(['PS3'], readCopies(['PS3'], { condition: '4', formats: 'Physical' }, false), 0);
+    assert.deepEqual(writeCopies(['PS3'], cs, false, HELD), { condition: 'PS3:4', missing_items: '', edition_types: '', formats: 'PS3:Physical|PS3#2:Physical' });
+  });
+  it('keeps the kinds of a numbered copy prefixed even when every copy has the same', () => {
+    const cs = [copy(['DVD'], '3', [], ['limited']), { ...copy(['DVD'], '', [], ['limited']), n: 2 }];
+    assert.equal(writeCopies(['DVD'], cs, true).edition_types, 'DVD:limited|DVD#2:limited');
+  });
+  it('adds another copy after the last of the same units, held in what the copy is', () => {
+    const cs = readCopies(P, fallout, false);
+    const more = addCopy(P, cs, 0);
+    assert.deepEqual(more.map(copyName), ['PS3', 'PS3#2', 'PS3#3', 'Xbox 360']);
+    assert.deepEqual(more[2], { ...copy(['PS3'], '', [], [], ['Physical']), n: 3 });
+    assert.deepEqual(addCopy(['Blu-ray', '4K UHD'], [copy(['Blu-ray', '4K UHD'], '5')], 0).map(copyName), ['Blu-ray+4K UHD', 'Blu-ray+4K UHD#2'], 'a box of two');
+  });
+  it('removes a copy and numbers the rest again from 2', () => {
+    const three = addCopy(P, readCopies(P, fallout, false), 0);
+    const left = removeCopy(P, three, 1);
+    assert.deepEqual(left.map(copyName), ['PS3', 'PS3#2', 'Xbox 360']);
+    assert.equal(left[1]!.condition, '', 'the third copy, now the second');
+  });
+  it('drops a numbered copy whose units leave the row, and does not move its units', () => {
+    const cs = readCopies(P, fallout, false);
+    assert.deepEqual(normalize(['Xbox 360'], cs).map(copyName), ['Xbox 360']);
+    assert.deepEqual(moveUnit(P, cs, 'Xbox 360', 0).map(copyName), ['PS3+Xbox 360', 'PS3#2']);
+  });
+  it('counts a second copy in filters as the same platform or format', () => {
+    assert.deepEqual(copyFree('edition_types', fallout.edition_types), ['collectors', 'goty']);
+    assert.deepEqual(heldIn('PS3:Physical|PS3#2:Physical|Xbox 360:Physical'), ['Physical']);
   });
 });

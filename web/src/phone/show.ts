@@ -2,7 +2,7 @@
 // wishlist, and how a record's values read.
 
 import type { Column, Item } from '../core/api-types.js';
-import { heldIn, readCopies, spreadsWhole } from '../core/copies.js';
+import { copyLabel, heldIn, readCopies, spreadsWhole } from '../core/copies.js';
 import { list } from '../core/dom.js';
 import { valueLabel } from '../core/labels.js';
 import { sortItems } from '../core/listview.js';
@@ -85,7 +85,7 @@ export function copiesShown(item: Item, media: string, scale: Record<string, str
     ...(missing.length ? [`missing ${missing.map((m) => valueLabel('missing_items', m)).join(', ')}`] : []),
   ].join(' · ');
   const copies = readCopies(list(item[copiesBy(media)]), whole ? { ...fields, condition: '', missing_items: '' } : fields, byFormats).map((c) => ({
-    name: [c.units.join(' + ') || '—', ...c.kinds.map((k) => valueLabel('edition_types', k))].join(' · '),
+    name: [copyLabel(c) || '—', ...c.kinds.map((k) => valueLabel('edition_types', k))].join(' · '),
     state: state(c.formats, c.condition, c.missing, !whole) || '—',
   }));
   return whole ? [...copies, { name: 'Whole edition', state: state([], item.condition || '', list(item.missing_items)), whole: true }] : copies;

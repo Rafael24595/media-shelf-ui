@@ -28,6 +28,11 @@
 .copies { display: flex; flex-direction: column; gap: 10px; }
 .copies .copy { border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px 10px; }
 .copies .copy-title { font-weight: 600; margin-bottom: 8px; }
+/* another copy of the same units, or taking a numbered one away (media-shelf ADR-0025) */
+.copies .copy-title.with-action { display: flex; align-items: center; }
+.copies .copy-title.with-action > .sub { flex: 1; margin-left: 4px; white-space: pre; }
+.copies .copy-title button { font-weight: normal; font-size: 12px; padding: 2px 8px; margin-left: 8px; }
+.copies .copy .repeats { align-self: center; }
 .copies .copy .form { grid-template-columns: 139px 1fr; }
 .copies .copy select { width: 100%; }
 .copies .checks { gap: 4px 14px; }

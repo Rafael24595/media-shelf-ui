@@ -1,10 +1,10 @@
-// The Copy section of the item form (media-shelf ADR-0022, ADR-0024): the condition, missing
-// items and kinds of edition of the edition, or of each of its copies once split;
-// in video games, whose copies are their platforms, also what each copy is held in. The rules
-// are in core/copies.ts.
+// The Copy section of the item form (media-shelf ADR-0022, ADR-0024, ADR-0025): the condition,
+// missing items and kinds of edition of the edition, or of each of its copies once split;
+// in video games, whose copies are their platforms, also what each copy is held in. Each copy
+// can be owned again (another PS3 copy, numbered PS3 #2). The rules are in core/copies.ts.
 
 import type { Column, Fields } from '../core/api-types.js';
-import { type Copy, joinCopies, joinWarning, moveUnit, moveWarning, normalize, readCopies, removalWarning, splitCopy, spreadsWhole, writeCopies } from '../core/copies.js';
+import { type Copy, addCopy, copyLabel, joinCopies, joinWarning, moveUnit, moveWarning, normalize, readCopies, recorded, removalWarning, removeCopy, splitCopy, spreadsWhole, writeCopies } from '../core/copies.js';
 import { checkedOf, el, list, toast } from '../core/dom.js';
 import { copiesBy, copiesByFormats } from '../core/model.js';
 import { label, valueLabel } from '../core/labels.js';
@@ -54,6 +54,23 @@ export function copiesEditor(media: string, draft: Fields, columns: Column[], fo
   const button = (text: string, onclick: () => void) => el('button', { type: 'button', onclick }, text);
   const notice = () => (spread ? [el('p', { class: 'sub copy-notice' },
     'The condition and missing items were noted for the whole edition: each copy shows them until you set its own.')] : []);
+  const ORDINALS = ['', '', 'second', 'third', 'fourth', 'fifth'];
+  const ordinal = (n: number) => `${ORDINALS[n] ?? `copy ${n}`}${ORDINALS[n] ? ' copy' : ''}`;
+  const sub = (c: Copy) => el('span', { class: 'sub' }, ` · ${[copyLabel(c), ...c.kinds.map((k) => valueLabel('edition_types', k))].join(' · ')}`);
+  const another = (i: number) => button(`Another ${copies[i]!.units.join(' + ')} copy`, () => {
+    change(addCopy(units(), copies, i));
+    toast(byFormats ? 'Give the new copy its condition, edition or missing items: a copy with nothing noted is not kept'
+      : 'Note the new copy\'s condition, edition and missing items');
+  });
+  const remove = (i: number) => button('Remove this copy', () => {
+    const c = copies[i]!;
+    if (recorded(c) && !confirm(`Remove ${copyLabel(c)}? What it records is lost:\n${[c.condition && `condition ${c.condition}`, ...c.missing, ...c.kinds].filter(Boolean).join(', ')}`)) return;
+    change(removeCopy(units(), copies, i));
+  });
+  // a numbered copy repeats its units: they are shown, not chosen
+  const repeated = (c: Copy) => row(unitNoun, el('div', { class: 'repeats' }, c.units.join(' + '), el('span', { class: 'sub' }, ` · ${ordinal(c.n ?? 1)}`)));
+  const unkept = (c: Copy) => (byFormats && (c.n ?? 1) > 1 && !recorded(c)
+    ? [el('p', { class: 'sub copy-notice' }, 'Give this copy a condition, an edition or missing items, or it is not kept.')] : []);
 
   function draw(): void {
     const us = units();
@@ -65,7 +82,10 @@ export function copiesEditor(media: string, draft: Fields, columns: Column[], fo
           toast('Check the condition, the missing items and the edition of each copy');
         }) : null),
         el('div', { class: 'copy' },
-          el('div', { class: 'copy-title' }, us.length ? us.join(' + ') : `No ${unitNoun.toLowerCase()} yet`),
+          // another copy of a single platform or format; an edition of several, not split, has none
+          us.length === 1
+            ? el('div', { class: 'copy-title with-action' }, us[0]!, el('span', { class: 'sub' }), another(0))
+            : el('div', { class: 'copy-title' }, us.length ? us.join(' + ') : `No ${unitNoun.toLowerCase()} yet`),
           el('div', { class: 'form' }, ...fields(only))),
         errors);
       return;
@@ -79,14 +99,15 @@ export function copiesEditor(media: string, draft: Fields, columns: Column[], fo
       })),
       ...notice(),
       ...copies.map((c, i) => el('div', { class: 'copy' },
-        el('div', { class: 'copy-title' }, `Copy ${i + 1}`, el('span', { class: 'sub' }, ` · ${[c.units.join(' + '), ...c.kinds.map((k) => valueLabel('edition_types', k))].join(' · ')}`)),
+        el('div', { class: 'copy-title with-action' }, `Copy ${i + 1}`, sub(c), (c.n ?? 1) > 1 ? remove(i) : another(i)),
+        ...unkept(c),
         el('div', { class: 'form' },
-          ...row(unitNoun, checks(us, (u) => c.units.includes(u), (u, e) => {
+          ...((c.n ?? 1) > 1 ? repeated(c) : row(unitNoun, checks(us, (u) => c.units.includes(u), (u, e) => {
             const to = checkedOf(e) ? i : null;
             const warning = moveWarning(copies, u, to);
             if (warning && !confirm(warning)) { (e.target as HTMLInputElement).checked = !checkedOf(e); return; }
             change(moveUnit(us, copies, u, to, defaultFormats()));
-          })),
+          }))),
           ...fields(c)))),
       errors);
   }
