@@ -191,3 +191,71 @@ func TestCopies(t *testing.T) {
 		assert.True(t, found, "%s: want %q in %v", c.name, c.want, got)
 	}
 }
+
+// TestGameCopiesByPlatform: in video games the platforms name the copies, formats say what
+// each is held in, and edition_types the kind of edition of each (media-shelf ADR-0024).
+func TestGameCopiesByPlatform(t *testing.T) {
+	s := loadSchema(t)
+	issues := func(platform, formats, condition, missing, kinds string) []string {
+		row := map[string]string{"id": "GAM-0001", "original_title": "X", "edition_title": "X", "formats": formats, "platform": platform,
+			"consumed": "false", "reviewed": "false", "condition": condition, "missing_items": missing, "edition_types": kinds}
+		var out []string
+		for _, i := range CheckRow(s, "video_game", row, "video_games.csv", 2) {
+			out = append(out, i.Severity+" "+i.Message)
+		}
+		return out
+	}
+	clean := []struct{ name, platform, formats, condition, missing, kinds string }{
+		{"one platform, as today", "PS3", "Physical", "4", "manual", ""},
+		{"unprefixed formats for every copy", "PS3|Xbox 360", "Physical", "PS3:5|Xbox 360:3", "Xbox 360:manual", "PS3:collectors"},
+		{"formats per copy", "PS3|PS4", "PS3:Physical|PS4:Digital", "PS3:4", "", ""},
+		{"two formats in one copy", "PS3", "PS3:Physical+Digital", "PS3:4", "", ""},
+		{"one box for two platforms", "PS4|PS5", "PS4+PS5:Physical", "PS4+PS5:5", "", "PS4+PS5:limited|PS4+PS5:steelbook"},
+		{"kinds for the whole edition beside a whole condition", "PS3|Xbox 360", "Physical", "4", "", "goty"},
+		{"kinds per copy beside a whole condition", "PS3|Xbox 360", "Physical", "4", "", "PS3:collectors"},
+	}
+	for _, c := range clean {
+		assert.Empty(t, issues(c.platform, c.formats, c.condition, c.missing, c.kinds), c.name)
+	}
+	broken := []struct{ name, platform, formats, condition, missing, kinds, want string }{
+		{"a condition named by a format, not a platform", "PS3|Xbox 360", "Physical", "Physical:3", "", "",
+			"error condition: copy 'Physical' names 'Physical', which is not a platform of the row"},
+		{"formats partly prefixed", "PS3|PS4", "PS3:Physical|Digital", "", "", "",
+			"error formats: either every value names its copy (PS3:Physical) or none does"},
+		{"a copy without formats", "PS3|PS4", "PS3:Physical", "", "", "",
+			"error formats: platform 'PS4' has no format"},
+		{"a format off the vocabulary in a copy", "PS3", "PS3:Cartridge", "", "", "",
+			"error formats: 'Cartridge' of copy 'PS3' not allowed"},
+		{"a copy given twice in formats", "PS3|PS4", "PS3:Physical|PS3:Digital|PS4:Digital", "", "", "",
+			"error formats: copy 'PS3' is given twice"},
+		{"copies grouped differently", "PS4|PS5", "PS4+PS5:Physical", "PS4:3", "", "",
+			"error condition: 'PS4' is in copies 'PS4+PS5' and 'PS4'"},
+		{"a condition on a digital copy", "PS3|PS4", "PS3:Physical|PS4:Digital", "PS3:4|PS4:5", "", "",
+			"warning condition: set on 'PS4', a digital-only copy"},
+		{"kinds partly prefixed", "PS3|Xbox 360", "Physical", "", "", "PS3:collectors|goty",
+			"error edition_types: either every value names its copy (PS3:collectors) or none does"},
+		{"a kind of a platform not in the row", "PS3", "Physical", "", "", "PS4:collectors",
+			"error edition_types: copy 'PS4' names 'PS4', which is not a platform of the row"},
+		{"a kind off the vocabulary", "PS3", "Physical", "", "", "deluxe",
+			"error edition_types: 'deluxe' not in vocabulary"},
+		{"other without notes", "PS3", "Physical", "", "", "other",
+			"error edition_types: 'other' requires an explanation in notes"},
+	}
+	for _, c := range broken {
+		got := issues(c.platform, c.formats, c.condition, c.missing, c.kinds)
+		found := false
+		for _, g := range got {
+			found = found || strings.HasPrefix(g, c.want)
+		}
+		assert.True(t, found, "%s: want %q in %v", c.name, c.want, got)
+	}
+
+	// movies: kinds by their formats; a games-only kind warns
+	row := map[string]string{"id": "MOV-0001", "original_title": "X", "edition_title": "X", "formats": "DVD|Blu-ray",
+		"consumed": "false", "reviewed": "false", "edition_types": "Blu-ray:steelbook"}
+	assert.Empty(t, CheckRow(s, "movie", row, "movies.csv", 2))
+	row["edition_types"] = "goty"
+	got := CheckRow(s, "movie", row, "movies.csv", 2)
+	require.Size(t, 1, got)
+	assert.Equal(t, "edition_types: 'goty' does not usually apply to movie", got[0].Message)
+}

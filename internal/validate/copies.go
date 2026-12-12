@@ -7,9 +7,11 @@ import (
 	"media-shelf-ui/internal/schema"
 )
 
-// Copies (media-shelf ADR-0022): when the formats of a row are separate copies, every value of
-// condition and missing_items is prefixed with its copy, the copy's formats joined by "+"
-// (DVD:3|Blu-ray+4K UHD:5). Without prefixes the values apply to the edition as a whole.
+// Copies (media-shelf ADR-0022, ADR-0024): when a row has separate copies, every value of
+// condition and missing_items is prefixed with its copy, the values naming the copy joined by
+// "+" (DVD:3|Blu-ray+4K UHD:5; in video games, whose copies are their platforms, PS3:5).
+// Without prefixes the values apply to the edition as a whole; edition_types, the kinds of
+// edition, follow the same rule on their own.
 
 // copyValue is a value of condition or missing_items with its copy, if any.
 type copyValue struct {
@@ -31,9 +33,22 @@ func splitCopies(v string) []copyValue {
 	return out
 }
 
-// checkCopies applies the rules of condition and missing_items to a row, with or without copies.
-func checkCopies(s *schema.Schema, media string, r map[string]string, formats []string, add func(sev, field, msg string)) {
+// checkCopies applies the rules of condition, missing_items and edition_types to a row, with or
+// without copies, and in a media type whose copies are named by another column (platform,
+// media-shelf ADR-0024), the rules of formats per copy.
+func checkCopies(s *schema.Schema, mt *schema.MediaType, r map[string]string, add func(sev, field, msg string)) {
+	byFormats := mt.CopiesByFormats()
+	noun := "format"
+	if !byFormats {
+		noun = mt.CopiesBy
+	}
+	units := splitList(r[mt.CopiesBy]) // the values of the row that copies are made of
+	formats := splitList(r["formats"])
 	conds, missing := splitCopies(r["condition"]), splitCopies(r["missing_items"])
+	example := "DVD:3"
+	if !byFormats {
+		example = "PS3:3"
+	}
 	prefixed, plain := 0, 0
 	for _, v := range append(append([]copyValue{}, conds...), missing...) {
 		if v.named {
@@ -47,12 +62,12 @@ func checkCopies(s *schema.Schema, media string, r map[string]string, formats []
 		if r["condition"] == "" {
 			field = "missing_items"
 		}
-		add(Error, field, "condition and missing_items: either every value names its copy (DVD:3) or none does")
+		add(Error, field, fmt.Sprintf("condition and missing_items: either every value names its copy (%s) or none does", example))
 		return
 	}
 
-	// the copies of the row: each prefix names formats of the row, once, and no format is in two
-	owner := map[string]string{} // format -> copy
+	// the copies of the row: each prefix names values of the row, once, and no value is in two
+	owner := map[string]string{} // value -> copy
 	badCopy := map[string]bool{}
 	checkCopy := func(field, k string) bool {
 		if badCopy[k] {
@@ -63,9 +78,9 @@ func checkCopies(s *schema.Schema, media string, r map[string]string, formats []
 		for _, f := range names {
 			switch {
 			case f == "" || f != strings.TrimSpace(f):
-				add(Error, field, fmt.Sprintf("%s: copy '%s' has an empty format or spaces around '+'", field, k))
-			case !contains(formats, f):
-				add(Error, field, fmt.Sprintf("%s: copy '%s' names '%s', which is not a format of the row", field, k, f))
+				add(Error, field, fmt.Sprintf("%s: copy '%s' has an empty %s or spaces around '+'", field, k, noun))
+			case !contains(units, f):
+				add(Error, field, fmt.Sprintf("%s: copy '%s' names '%s', which is not a %s of the row", field, k, f, noun))
 			case seen[f]:
 				add(Error, field, fmt.Sprintf("%s: copy '%s' names '%s' twice", field, k, f))
 			case owner[f] != "" && owner[f] != k:
@@ -87,6 +102,62 @@ func checkCopies(s *schema.Schema, media string, r map[string]string, formats []
 			}
 		}
 		return len(fs) > 0
+	}
+
+	// formats per copy, where formats do not name the copies (video games, ADR-0024): all
+	// unprefixed (every copy) or all prefixed, every copy with its own
+	formatsOf := map[string][]string{} // copy -> its formats, when prefixed
+	if !byFormats {
+		values := splitCopies(r["formats"])
+		named := 0
+		for _, v := range values {
+			if v.named {
+				named++
+			}
+		}
+		switch {
+		case named > 0 && named < len(values):
+			add(Error, "formats", "formats: either every value names its copy (PS3:Physical) or none does")
+		case named > 0:
+			for _, v := range values {
+				if !checkCopy("formats", v.copy) {
+					continue
+				}
+				if _, twice := formatsOf[v.copy]; twice {
+					add(Error, "formats", fmt.Sprintf("formats: copy '%s' is given twice; join its formats with '+'", v.copy))
+					continue
+				}
+				fs := strings.Split(v.value, "+")
+				seen := map[string]bool{}
+				for _, f := range fs {
+					switch {
+					case !contains(mt.Formats, f):
+						add(Error, "formats", fmt.Sprintf("formats: '%s' of copy '%s' not allowed in %s %s", f, v.copy, mt.File, pyList(mt.Formats)))
+					case seen[f]:
+						add(Error, "formats", fmt.Sprintf("formats: copy '%s' names '%s' twice", v.copy, f))
+					}
+					seen[f] = true
+				}
+				formatsOf[v.copy] = fs
+			}
+			for _, u := range units {
+				if owner[u] == "" {
+					add(Error, "formats", fmt.Sprintf("formats: %s '%s' has no format; every copy needs one when they are prefixed", noun, u))
+				}
+			}
+		}
+	}
+	// copyFormats are what a copy is held in: its own formats, or every format of the row
+	copyFormats := func(c copyValue) []string {
+		switch {
+		case byFormats && c.named:
+			return strings.Split(c.copy, "+")
+		case !byFormats && c.named && formatsOf[c.copy] != nil:
+			return formatsOf[c.copy]
+		case !byFormats && len(formatsOf) > 0:
+			return nil // the copy's own formats are not known: not judged
+		}
+		return formats
 	}
 
 	// condition: one per copy, on the scale, not on digital-only copies
@@ -111,11 +182,7 @@ func checkCopies(s *schema.Schema, media string, r map[string]string, formats []
 			add(Error, "condition", fmt.Sprintf("%s: '%s' must be an integer 1-5", where, c.value))
 			continue
 		}
-		copyFormats := formats
-		if c.named {
-			copyFormats = strings.Split(c.copy, "+")
-		}
-		if allDigital(copyFormats) {
+		if allDigital(copyFormats(c)) {
 			if !c.named {
 				add(Warning, "condition", "condition: set on a digital-only item")
 			} else {
@@ -133,12 +200,42 @@ func checkCopies(s *schema.Schema, media string, r map[string]string, formats []
 		applies, ok := s.Vocabularies.MissingItems[m.value]
 		if !ok {
 			add(Error, "missing_items", fmt.Sprintf("missing_items: '%s' not in vocabulary %s", m.value, pyList(keys(s.Vocabularies.MissingItems))))
-		} else if !contains(applies, media) {
-			add(Warning, "missing_items", fmt.Sprintf("missing_items: '%s' does not usually apply to %s", m.value, media))
+		} else if !contains(applies, mt.Key) {
+			add(Warning, "missing_items", fmt.Sprintf("missing_items: '%s' does not usually apply to %s", m.value, mt.Key))
 		}
 		other = other || m.value == "other"
 	}
 	if other && r["notes"] == "" {
 		add(Error, "missing_items", "missing_items: 'other' requires an explanation in notes")
+	}
+
+	// edition_types: the kinds of edition, for the whole edition or prefixed with each copy (all
+	// or none), from the vocabulary; 'other' explained in notes
+	kinds := splitCopies(r["edition_types"])
+	named := 0
+	for _, k := range kinds {
+		if k.named {
+			named++
+		}
+	}
+	if named > 0 && named < len(kinds) {
+		add(Error, "edition_types", fmt.Sprintf("edition_types: either every value names its copy (%s:collectors) or none does", strings.SplitN(example, ":", 2)[0]))
+		return
+	}
+	otherKind := false
+	for _, k := range kinds {
+		if k.named && !checkCopy("edition_types", k.copy) {
+			continue
+		}
+		applies, ok := s.Vocabularies.EditionTypes[k.value]
+		if !ok {
+			add(Error, "edition_types", fmt.Sprintf("edition_types: '%s' not in vocabulary %s", k.value, pyList(keys(s.Vocabularies.EditionTypes))))
+		} else if !contains(applies, mt.Key) {
+			add(Warning, "edition_types", fmt.Sprintf("edition_types: '%s' does not usually apply to %s", k.value, mt.Key))
+		}
+		otherKind = otherKind || k.value == "other"
+	}
+	if otherKind && r["notes"] == "" {
+		add(Error, "edition_types", "edition_types: 'other' requires an explanation in notes")
 	}
 }

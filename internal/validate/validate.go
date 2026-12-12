@@ -179,11 +179,12 @@ func CheckRow(s *schema.Schema, media string, r map[string]string, file string, 
 		}
 	}
 
-	// formats
-	formats := splitList(r["formats"])
-	for _, f := range formats {
-		if !contains(mt.Formats, f) {
-			add(Error, "formats", fmt.Sprintf("formats: '%s' not allowed in %s %s", f, mt.File, pyList(mt.Formats)))
+	// formats; prefixed per copy, where they do not name the copies, in checkCopies (ADR-0024)
+	if mt.CopiesByFormats() || !strings.Contains(r["formats"], ":") {
+		for _, f := range splitList(r["formats"]) {
+			if !contains(mt.Formats, f) {
+				add(Error, "formats", fmt.Sprintf("formats: '%s' not allowed in %s %s", f, mt.File, pyList(mt.Formats)))
+			}
 		}
 	}
 
@@ -204,8 +205,9 @@ func CheckRow(s *schema.Schema, media string, r map[string]string, file string, 
 		add(Error, "reviewed", fmt.Sprintf("reviewed: '%s' must be 'true' or 'false'", rv))
 	}
 
-	// condition and missing_items, with or without copies (media-shelf ADR-0022)
-	checkCopies(s, media, r, formats, add)
+	// condition, missing_items and edition_types, with or without copies, and the formats of each
+	// copy where formats do not name them (media-shelf ADR-0022, ADR-0024)
+	checkCopies(s, mt, r, add)
 
 	// rating
 	if rt := r["rating"]; rt != "" {

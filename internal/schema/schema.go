@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -36,13 +37,46 @@ type MediaType struct {
 	File         string   `json:"file"`
 	IDPrefix     string   `json:"id_prefix"`
 	Formats      []string `json:"formats"`
+	CopiesBy     string   `json:"copies_by"` // the column whose values name the copies (media-shelf ADR-0024)
 	ExtraColumns []Column `json:"extra_columns"`
+}
+
+// CopiesByFormats tells whether the formats name this media type's copies, as in movies; when
+// not, another column does (platform, in video games) and formats describe each copy.
+func (mt *MediaType) CopiesByFormats() bool { return mt.CopiesBy == "formats" }
+
+// Vocabulary returns a list vocabulary by the name a column's values give it.
+func (s *Schema) Vocabulary(name string) []string {
+	switch name {
+	case "platforms":
+		return s.Vocabularies.Platforms
+	case "countries":
+		return s.Vocabularies.Countries
+	case "series_types":
+		return s.Vocabularies.SeriesTypes
+	}
+	return nil
+}
+
+// CopyValues are the values copies of this media type can be made of: its formats, or the
+// vocabulary of its copies_by column.
+func (s *Schema) CopyValues(mt *MediaType) []string {
+	if mt.CopiesByFormats() {
+		return mt.Formats
+	}
+	for _, c := range mt.ExtraColumns {
+		if c.Name == mt.CopiesBy {
+			return s.Vocabulary(c.Values)
+		}
+	}
+	return nil
 }
 
 // Vocabularies holds the controlled vocabularies.
 type Vocabularies struct {
 	DigitalFormats []string            `json:"digital_formats"`
 	MissingItems   map[string][]string `json:"missing_items"` // value -> media types it applies to
+	EditionTypes   map[string][]string `json:"edition_types"` // value -> media types it applies to (media-shelf ADR-0024)
 	ConditionScale map[string]string   `json:"condition_scale"`
 	Platforms      []string            `json:"platforms"`
 	Countries      []string            `json:"countries"` // ISO 3166-1 alpha-2 (ADR-0017 in media-shelf)
@@ -107,10 +141,16 @@ func Load(path string) (*Schema, error) {
 	}
 	for k, mt := range s.MediaTypes {
 		mt.Key = k
-		// a copy's formats are joined by "+" and come before ":" (media-shelf ADR-0022)
-		for _, f := range mt.Formats {
+		if mt.CopiesBy == "" {
+			mt.CopiesBy = "formats" // a schema before media-shelf ADR-0024
+		}
+		if !mt.CopiesByFormats() && !slices.ContainsFunc(mt.ExtraColumns, func(c Column) bool { return c.Name == mt.CopiesBy && c.Type == "list" && c.Values != "" }) {
+			return nil, fmt.Errorf("%s: copies_by of %s is '%s', not a list column of it with a vocabulary", path, k, mt.CopiesBy)
+		}
+		// a copy's values are joined by "+" and come before ":" (media-shelf ADR-0022, ADR-0024)
+		for _, f := range append(slices.Clone(mt.Formats), s.CopyValues(mt)...) {
 			if strings.ContainsAny(f, ":+|") {
-				return nil, fmt.Errorf("%s: format '%s' of %s contains ':', '+' or '|'", path, f, k)
+				return nil, fmt.Errorf("%s: '%s' of %s contains ':', '+' or '|'", path, f, k)
 			}
 		}
 	}
