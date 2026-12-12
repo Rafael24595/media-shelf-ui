@@ -56,4 +56,5 @@ func TestCopiesBy(t *testing.T) {
 	assert.NotNil(t, load(strings.Replace(string(src), `"copies_by": "platform"`, `"copies_by": "actors"`, 1)), "a column without a vocabulary")
 	assert.NotNil(t, load(strings.Replace(string(src), `"copies_by": "platform"`, `"copies_by": "nothing"`, 1)), "no such column")
 	assert.NotNil(t, load(strings.Replace(string(src), `"Xbox 360"`, `"Xbox:360"`, 1)), "a platform holding ':'")
+	assert.NotNil(t, load(strings.Replace(string(src), `"Xbox 360"`, `"Xbox#360"`, 1)), "a platform holding '#' (ADR-0025)")
 }

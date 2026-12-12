@@ -147,10 +147,11 @@ func Load(path string) (*Schema, error) {
 		if !mt.CopiesByFormats() && !slices.ContainsFunc(mt.ExtraColumns, func(c Column) bool { return c.Name == mt.CopiesBy && c.Type == "list" && c.Values != "" }) {
 			return nil, fmt.Errorf("%s: copies_by of %s is '%s', not a list column of it with a vocabulary", path, k, mt.CopiesBy)
 		}
-		// a copy's values are joined by "+" and come before ":" (media-shelf ADR-0022, ADR-0024)
+		// a copy's values are joined by "+", numbered after "#" and come before ":" (media-shelf
+		// ADR-0022, ADR-0024, ADR-0025)
 		for _, f := range append(slices.Clone(mt.Formats), s.CopyValues(mt)...) {
-			if strings.ContainsAny(f, ":+|") {
-				return nil, fmt.Errorf("%s: '%s' of %s contains ':', '+' or '|'", path, f, k)
+			if strings.ContainsAny(f, ":+|#") {
+				return nil, fmt.Errorf("%s: '%s' of %s contains ':', '+', '#' or '|'", path, f, k)
 			}
 		}
 	}

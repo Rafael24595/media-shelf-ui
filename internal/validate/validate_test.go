@@ -154,6 +154,9 @@ func TestCopies(t *testing.T) {
 		{"one value per copy", "DVD|Blu-ray|4K UHD", "DVD:3|Blu-ray+4K UHD:5", "Blu-ray+4K UHD:slipcover|DVD:inserts"},
 		{"a format named by no prefix is a copy of its own", "DVD|Blu-ray|Digital", "DVD:3|Blu-ray:5", ""},
 		{"a copy may have only missing items", "DVD|Blu-ray", "DVD:4", "Blu-ray:slipcover"},
+		{"a second DVD (ADR-0025)", "DVD|Blu-ray", "DVD:3|DVD#2:5|Blu-ray:4", "DVD#2:slipcover"},
+		{"a second box of a copy of two formats", "Blu-ray|4K UHD", "Blu-ray+4K UHD:5|Blu-ray+4K UHD#2:3", ""},
+		{"numbered copies run from 2", "DVD", "DVD:3|DVD#2:4|DVD#3:5", ""},
 	}
 	for _, c := range clean {
 		assert.Empty(t, issues(c.formats, c.condition, c.missing), c.name)
@@ -181,6 +184,18 @@ func TestCopies(t *testing.T) {
 			"error missing_items: 'other' requires an explanation in notes"},
 		{"two unprefixed conditions", "DVD", "3|4", "",
 			"error condition: '3|4' must be an integer 1-5"},
+		{"a copy numbered 1", "DVD", "DVD:3|DVD#1:4", "",
+			"error condition: copy 'DVD#1' has a number that is not 2 or more"},
+		{"a number that is not one", "DVD", "DVD:3|DVD#b:4", "",
+			"error condition: copy 'DVD#b' has a number that is not 2 or more"},
+		{"a gap in the numbers", "DVD", "DVD:3|DVD#3:4", "",
+			"error copies: 'DVD#3' without 'DVD#2'"},
+		{"a numbered copy of a format not in the row", "DVD", "DVD:3|VHS#2:4", "",
+			"error condition: copy 'VHS#2' names 'VHS', which is not a format of the row"},
+		{"two conditions for a numbered copy", "DVD", "DVD:3|DVD#2:4|DVD#2:5", "",
+			"error condition: copy 'DVD#2' has more than one condition"},
+		{"a condition on a second digital copy", "DVD|Digital", "DVD:4|Digital#2:5", "",
+			"warning condition: set on 'Digital#2', a digital-only copy"},
 	}
 	for _, c := range broken {
 		got := issues(c.formats, c.condition, c.missing)
@@ -213,6 +228,8 @@ func TestGameCopiesByPlatform(t *testing.T) {
 		{"one box for two platforms", "PS4|PS5", "PS4+PS5:Physical", "PS4+PS5:5", "", "PS4+PS5:limited|PS4+PS5:steelbook"},
 		{"kinds for the whole edition beside a whole condition", "PS3|Xbox 360", "Physical", "4", "", "goty"},
 		{"kinds per copy beside a whole condition", "PS3|Xbox 360", "Physical", "4", "", "PS3:collectors"},
+		{"two PS3 copies (ADR-0025)", "PS3|Xbox 360", "Physical", "PS3:5|PS3#2:4|Xbox 360:4", "", "PS3:collectors|PS3#2:goty"},
+		{"two PS3 copies with formats per copy", "PS3|Xbox 360", "PS3:Physical|PS3#2:Physical|Xbox 360:Physical", "", "", ""},
 	}
 	for _, c := range clean {
 		assert.Empty(t, issues(c.platform, c.formats, c.condition, c.missing, c.kinds), c.name)
@@ -240,6 +257,10 @@ func TestGameCopiesByPlatform(t *testing.T) {
 			"error edition_types: 'deluxe' not in vocabulary"},
 		{"other without notes", "PS3", "Physical", "", "", "other",
 			"error edition_types: 'other' requires an explanation in notes"},
+		{"a numbered copy without formats when they are per copy", "PS3", "PS3:Physical", "PS3:5|PS3#2:4", "", "",
+			"error formats: copy 'PS3#2' has no format"},
+		{"a numbered copy on a platform not in the row", "PS3", "Physical", "", "", "PS4#2:goty",
+			"error edition_types: copy 'PS4#2' names 'PS4', which is not a platform of the row"},
 	}
 	for _, c := range broken {
 		got := issues(c.platform, c.formats, c.condition, c.missing, c.kinds)

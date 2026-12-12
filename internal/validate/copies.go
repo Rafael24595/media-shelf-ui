@@ -11,13 +11,35 @@ import (
 // condition and missing_items is prefixed with its copy, the values naming the copy joined by
 // "+" (DVD:3|Blu-ray+4K UHD:5; in video games, whose copies are their platforms, PS3:5).
 // Without prefixes the values apply to the edition as a whole; edition_types, the kinds of
-// edition, follow the same rule on their own.
+// edition, follow the same rule on their own. A second copy of the same values is numbered,
+// in the prefixes only: PS3#2, DVD#2 (media-shelf ADR-0025).
 
 // copyValue is a value of condition or missing_items with its copy, if any.
 type copyValue struct {
 	named bool   // written with a prefix
 	copy  string // the prefix as written
 	value string
+}
+
+// copyNumber splits a copy as written into its values and its number: "PS3#2" is "PS3" and 2,
+// "PS3" is "PS3" and 1. ok is false when the number is not an integer from 2 without leading
+// zeros.
+func copyNumber(k string) (base string, n int, ok bool) {
+	base, num, numbered := strings.Cut(k, "#")
+	if !numbered {
+		return k, 1, true
+	}
+	n = 0
+	for i, c := range num {
+		if c < '0' || c > '9' || (i == 0 && c == '0') {
+			return base, 0, false
+		}
+		n = n*10 + int(c-'0')
+		if n > 1000 {
+			return base, 0, false
+		}
+	}
+	return base, n, n >= 2
 }
 
 // splitCopies reads a condition or missing_items field into its values.
@@ -67,13 +89,23 @@ func checkCopies(s *schema.Schema, mt *schema.MediaType, r map[string]string, ad
 	}
 
 	// the copies of the row: each prefix names values of the row, once, and no value is in two
+	// A numbered copy (PS3#2, ADR-0025) repeats values of the row, so it is not held to "no
+	// value in two copies"; the numbers of each copy run from 2 without gaps.
 	owner := map[string]string{} // value -> copy
 	badCopy := map[string]bool{}
+	numbered := map[string]map[int]bool{} // copy values -> their numbers from 2
+	var numberedCopies []string           // as written, in the order first seen
 	checkCopy := func(field, k string) bool {
 		if badCopy[k] {
 			return false
 		}
-		names := strings.Split(k, "+")
+		base, n, ok := copyNumber(k)
+		if !ok {
+			add(Error, field, fmt.Sprintf("%s: copy '%s' has a number that is not 2 or more", field, k))
+			badCopy[k] = true
+			return false
+		}
+		names := strings.Split(base, "+")
 		seen := map[string]bool{}
 		for _, f := range names {
 			switch {
@@ -83,18 +115,46 @@ func checkCopies(s *schema.Schema, mt *schema.MediaType, r map[string]string, ad
 				add(Error, field, fmt.Sprintf("%s: copy '%s' names '%s', which is not a %s of the row", field, k, f, noun))
 			case seen[f]:
 				add(Error, field, fmt.Sprintf("%s: copy '%s' names '%s' twice", field, k, f))
-			case owner[f] != "" && owner[f] != k:
+			case n == 1 && owner[f] != "" && owner[f] != k:
 				add(Error, field, fmt.Sprintf("%s: '%s' is in copies '%s' and '%s'", field, f, owner[f], k))
 			default:
 				seen[f] = true
-				owner[f] = k
+				if n == 1 {
+					owner[f] = k
+				}
 				continue
 			}
 			badCopy[k] = true
 			return false
 		}
+		if n > 1 {
+			if numbered[base] == nil {
+				numbered[base] = map[int]bool{}
+			}
+			if !numbered[base][n] {
+				numberedCopies = append(numberedCopies, k)
+			}
+			numbered[base][n] = true
+		}
 		return true
 	}
+	// after every field: the numbers of a copy run from 2, and with formats per copy, every
+	// numbered copy has its own
+	formatsOf := map[string][]string{} // copy -> its formats, when prefixed
+	defer func() {
+		for _, k := range numberedCopies {
+			base, n, _ := copyNumber(k)
+			for m := 2; m < n; m++ {
+				if !numbered[base][m] {
+					add(Error, "condition", fmt.Sprintf("copies: '%s' without '%s#%d'; numbered copies run from 2 without gaps", k, base, m))
+					break
+				}
+			}
+			if !byFormats && len(formatsOf) > 0 && formatsOf[k] == nil {
+				add(Error, "formats", fmt.Sprintf("formats: copy '%s' has no format; every copy needs one when they are prefixed", k))
+			}
+		}
+	}()
 	allDigital := func(fs []string) bool {
 		for _, f := range fs {
 			if !contains(s.Vocabularies.DigitalFormats, f) {
@@ -106,7 +166,6 @@ func checkCopies(s *schema.Schema, mt *schema.MediaType, r map[string]string, ad
 
 	// formats per copy, where formats do not name the copies (video games, ADR-0024): all
 	// unprefixed (every copy) or all prefixed, every copy with its own
-	formatsOf := map[string][]string{} // copy -> its formats, when prefixed
 	if !byFormats {
 		values := splitCopies(r["formats"])
 		named := 0
@@ -151,7 +210,8 @@ func checkCopies(s *schema.Schema, mt *schema.MediaType, r map[string]string, ad
 	copyFormats := func(c copyValue) []string {
 		switch {
 		case byFormats && c.named:
-			return strings.Split(c.copy, "+")
+			base, _, _ := copyNumber(c.copy)
+			return strings.Split(base, "+")
 		case !byFormats && c.named && formatsOf[c.copy] != nil:
 			return formatsOf[c.copy]
 		case !byFormats && len(formatsOf) > 0:
