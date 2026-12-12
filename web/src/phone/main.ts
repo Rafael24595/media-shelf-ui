@@ -19,10 +19,10 @@ import { state } from '../core/state.js';
 
 const view = $('#view');
 
-function draw(): void {
+// draw draws the page of the address, scrolled to scroll (the top unless coming back).
+function draw(scroll = 0): void {
   const parts = location.pathname.split('/').filter(Boolean).map(decodeURIComponent);
   view.replaceChildren();
-  view.scrollTop = 0;
   let heading = 'media-shelf';
   let tab = 'look-up';
   let back = false;
@@ -52,6 +52,7 @@ function draw(): void {
   $('#back').hidden = !back;
   for (const a of document.querySelectorAll<HTMLAnchorElement>('.tabs a')) a.classList.toggle('on', a.dataset.tab === tab);
   drawCount();
+  view.scrollTop = scroll; // the page is drawn whole: its height is known
 }
 
 // drawCount says on the Review tab how many proposals wait to be decided on the computer.
@@ -73,22 +74,33 @@ async function refresh(): Promise<void> {
   } catch {
     return; // what was loaded stays
   }
-  if (location.pathname + location.search === at && signature() !== before) draw();
+  if (location.pathname + location.search === at && signature() !== before) draw(view.scrollTop);
 }
 
 const signature = (): string => JSON.stringify([queueFile().version, state.requests?.list, state.photos?.list]);
 
-function show(): void {
-  draw();
+function show(scroll = 0): void {
+  draw(scroll);
   void refresh();
+}
+
+// Each history entry keeps how far its page was scrolled (scroll) and what else it needs to
+// look as it was left (see look-up's rows): Back draws it there again.
+function keepState(): void {
+  history.replaceState({ ...history.state, scroll: view.scrollTop }, '');
 }
 
 // go opens an address of the page; such entries are marked, so Back goes back to them
 // only when the page itself made them, not out of the page.
 function go(url: string): void {
+  keepState();
   history.pushState({ inPage: true }, '', url);
   show();
 }
+
+// sends are the pages with buttons that send photos: coming back to them from the camera
+// must not draw them again
+const sends = (path: string): boolean => path.startsWith('/photos') || /^\/review\/[^/]+$/.test(path);
 
 async function start(): Promise<void> {
   try {
@@ -105,10 +117,10 @@ async function start(): Promise<void> {
     if (a.id === 'back' && history.state?.inPage) history.back();
     else go(a.pathname + a.search);
   });
-  window.addEventListener('popstate', show);
-  // back on the page: not on Photos, where coming back from the camera must not redraw it
+  history.scrollRestoration = 'manual'; // the page scrolls #view, not the window: it restores it itself
+  window.addEventListener('popstate', () => show(Number(history.state?.scroll) || 0));
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && !location.pathname.startsWith('/photos')) void refresh();
+    if (!document.hidden && !sends(location.pathname)) void refresh();
   });
   draw();
 }

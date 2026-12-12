@@ -21,7 +21,8 @@ export function renderLookUp(view: HTMLElement): void {
   // the collection asked for, else the first one with something in it
   let shown = keys.includes(params.get('in') || '') ? params.get('in')! : keys.find((k) => rowsOf(k).length) ?? keys[0]!;
   let order = ORDERS.some((o) => o.key === params.get('order')) ? params.get('order')! : ORDERS[0]!.key;
-  let limit = PAGE;
+  // the rows drawn: as many as when the page was left, when Back comes back to it
+  let limit = Math.max(PAGE, Number(history.state?.rows) || 0);
   const page = render('phone/look-up').mount(view);
   const input = page.slot<HTMLInputElement>('query');
   input.value = query;
@@ -41,6 +42,7 @@ export function renderLookUp(view: HTMLElement): void {
     }
   };
   const drawRows = () => {
+    history.replaceState({ ...history.state, rows: limit }, '');
     page.clear('results');
     const rows = ordered(browse(rowsOf(shown), query), order, shown === 'wish');
     page.text('hint', !rows.length ? (query ? 'Nothing found.' : 'Nothing here yet.')
