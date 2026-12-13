@@ -7,7 +7,7 @@ import { loadPhotos } from '../core/api.js';
 import type { ErrorResponse, Photo, UploadResponse } from '../core/api-types.js';
 import { el, toast } from '../core/dom.js';
 import { noThumbnail, plural } from '../core/labels.js';
-import { PHOTO_FOLDERS, photoExists, photoShown, photosIn, photoThumbURL, skipReason, wrapIndex, zoomPoint } from '../core/photos.js';
+import { PHOTO_FOLDERS, onPicture, photoExists, photoShown, photosIn, photoThumbURL, skipReason, wrapIndex, zoomPoint } from '../core/photos.js';
 import type { Shown } from '../core/photos.js';
 import { state } from '../core/state.js';
 import { Fragment, render } from '../core/template.js';
@@ -48,8 +48,8 @@ export function photoStrip(names: string[], fresh: Set<string> = new Set(), { ma
   return strip.slot('photos');
 }
 
-// openLightbox shows photos full screen: ←/→ to move, click to zoom at that point, Esc or
-// Back to close (it is a step in the history, core/viewer-history.ts); tools, when given,
+// openLightbox shows photos full screen: ←/→ to move, click to zoom at that point, Esc, Back
+// or a click on the dark space around the photo to close (it is a step in the history, core/viewer-history.ts); tools, when given,
 // are drawn in its bar for the photo shown. shownOf gives each name's addresses (the photo folder's by default; item images use
 // their own): the reduced version shows at once and the picture itself replaces it once
 // loaded, so moving through large photos never waits on a blank screen (ADR-0019).
@@ -63,8 +63,9 @@ export function openLightbox(names: string[], index = 0, shownOf: (name: string)
   const lb = new Fragment(box);
   const img = lb.slot<HTMLImageElement>('img');
   const stage = lb.slot('stage');
+  const natural = () => ({ width: img.naturalWidth, height: img.naturalHeight });
   const setHint = () => lb.text('hint', loading ? 'Loading full size…'
-    : box.classList.contains('zoom') ? 'Click to fit the screen' : 'Click the photo to zoom in');
+    : box.classList.contains('zoom') ? 'Click to fit the screen' : 'Click the photo to zoom in, outside it to close');
   function show(n: number): void {
     i = wrapIndex(n, names.length);
     box.classList.remove('zoom');
@@ -109,9 +110,23 @@ export function openLightbox(names: string[], index = 0, shownOf: (name: string)
   }
   lb.on('close', 'click', close)
     .on('prev', 'click', () => show(i - 1)).on('next', 'click', () => show(i + 1))
+    // fitted, the picture's element fills the stage and a click beside the picture closes;
+    // zoomed, a click on the stage around a picture smaller than the window fits it again
+    .on('stage', 'click', (event) => {
+      if (event.target !== stage) return;
+      if (!box.classList.contains('zoom')) { close(); return; }
+      box.classList.remove('zoom');
+      setHint();
+    })
+    .on('img', 'mousemove', (event) => {
+      const e = event as MouseEvent;
+      img.classList.toggle('beside', !box.classList.contains('zoom') && !onPicture(img.getBoundingClientRect(), natural(), { x: e.clientX, y: e.clientY }));
+    })
     .on('img', 'click', (event) => {
       const e = event as MouseEvent;
-      const at = zoomPoint(img.getBoundingClientRect(), { width: img.naturalWidth, height: img.naturalHeight }, { x: e.clientX, y: e.clientY });
+      const click = { x: e.clientX, y: e.clientY };
+      if (!box.classList.contains('zoom') && !onPicture(img.getBoundingClientRect(), natural(), click)) { close(); return; }
+      const at = zoomPoint(img.getBoundingClientRect(), natural(), click);
       const zoom = box.classList.toggle('zoom');
       setHint();
       if (zoom) {

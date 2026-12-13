@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert';
 import { beforeEach, describe, it } from 'node:test';
 
 import {
-  chosenPhotos, openCatalogRequests, photoExists, photoShown, photosIn, photoThumbURL, photoURL, skipReason, wrapIndex, zoomPoint,
+  chosenPhotos, onPicture, openCatalogRequests, photoExists, photoShown, photosIn, photoThumbURL, photoURL, skipReason, wrapIndex, zoomPoint,
 } from '../src/core/photos.js';
 import { photo, photos, request, requests, resetState } from './fixture.js';
 
@@ -86,5 +86,23 @@ describe('chosenPhotos', () => {
   it('keeps the photos not left out, in order', () => {
     assert.deepEqual(chosenPhotos(['a', 'b', 'c'], new Set(['b', 'z'])), ['a', 'c']);
     assert.deepEqual(chosenPhotos(['a'], new Set()), ['a']);
+  });
+});
+
+describe('onPicture', () => {
+  // the same 1000×500 box: a 1:1 picture is 484×484, centred: x from 258 to 742, y from 0 to 484
+  const box = { left: 0, top: 0, width: 1000, height: 500 };
+  const square = { width: 100, height: 100 };
+  it('is on the picture inside its drawn area', () => {
+    assert.ok(onPicture(box, square, { x: 500, y: 242 }));
+    assert.ok(onPicture(box, square, { x: 258, y: 0 }), 'its edge');
+  });
+  it('is beside it in the dark space around it', () => {
+    assert.ok(!onPicture(box, square, { x: 100, y: 242 }), 'left of it');
+    assert.ok(!onPicture(box, square, { x: 900, y: 242 }), 'right of it');
+    assert.ok(!onPicture(box, square, { x: 500, y: 495 }), 'in the space below it');
+  });
+  it('takes the whole element while the picture has no size yet', () => {
+    assert.ok(onPicture(box, { width: 0, height: 0 }, { x: 10, y: 10 }));
   });
 });

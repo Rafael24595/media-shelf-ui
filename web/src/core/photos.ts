@@ -50,16 +50,30 @@ export function skipReason(reason: string): string {
 // wrapIndex moves through n items in a circle: one before the first is the last.
 export const wrapIndex = (i: number, n: number): number => (i + n) % n;
 
-// zoomPoint is where a click falls on a picture shown with object-fit: contain inside box,
-// as fractions of its width and height (0 to 1). box is the element's rectangle; the picture
-// leaves padX on each side and padBottom below it.
-export function zoomPoint(
-  box: Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>, natural: { width: number; height: number }, click: { x: number; y: number },
-  padX = 56, padBottom = 16,
-): { x: number; y: number } {
+type Box = Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>;
+type Size = { width: number; height: number };
+type Point = { x: number; y: number };
+
+// pictureArea is where a picture shown with object-fit: contain inside box is drawn. box is
+// the element's rectangle; the picture leaves padX on each side and padBottom below it.
+function pictureArea(box: Box, natural: Size, padX: number, padBottom: number): Box {
   const scale = Math.min((box.width - 2 * padX) / natural.width, (box.height - padBottom) / natural.height);
-  const w = natural.width * scale, h = natural.height * scale;
-  const left = box.left + (box.width - w) / 2, top = box.top + (box.height - padBottom - h) / 2;
+  const width = natural.width * scale, height = natural.height * scale;
+  return { left: box.left + (box.width - width) / 2, top: box.top + (box.height - padBottom - height) / 2, width, height };
+}
+
+// zoomPoint is where a click falls on a picture shown with object-fit: contain inside box,
+// as fractions of its width and height (0 to 1); clicks beside it fall on its edge.
+export function zoomPoint(box: Box, natural: Size, click: Point, padX = 56, padBottom = 16): Point {
+  const a = pictureArea(box, natural, padX, padBottom);
   const clamp = (x: number) => Math.min(1, Math.max(0, x));
-  return { x: clamp((click.x - left) / w), y: clamp((click.y - top) / h) };
+  return { x: clamp((click.x - a.left) / a.width), y: clamp((click.y - a.top) / a.height) };
+}
+
+// onPicture tells whether a click on the element falls on the picture itself, not on the
+// dark space around it (where a click closes the viewer).
+export function onPicture(box: Box, natural: Size, click: Point, padX = 56, padBottom = 16): boolean {
+  if (!natural.width || !natural.height) return true; // not loaded yet: the whole element
+  const a = pictureArea(box, natural, padX, padBottom);
+  return click.x >= a.left && click.x <= a.left + a.width && click.y >= a.top && click.y <= a.top + a.height;
 }

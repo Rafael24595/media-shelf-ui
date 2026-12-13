@@ -61,6 +61,8 @@
 #lightbox .pnone { color: var(--muted); font-size: 12px; padding: 6px 8px; }
 #lightbox .stage { position: relative; flex: 1; min-height: 0; overflow: hidden; }
 #lightbox .stage img { display: block; width: 100%; height: 100%; object-fit: contain; padding: 0 56px 16px; cursor: zoom-in; }
+/* the dark space beside the photo closes it */
+#lightbox .stage img.beside { cursor: default; }
 #lightbox .nav { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 64px; padding: 0; font-size: 26px; border: none; border-radius: 8px; z-index: 1; }
 #lightbox .nav.prev { left: 6px; }
 #lightbox .nav.next { right: 6px; }
