@@ -24,7 +24,7 @@
       </div>
       <div class="pgrid big" data-slot="grid">
         <!-- in pending, the box chooses the photos the catalog request will send -->
-        <template data-slot="photo"><div class="pitem" data-slot="cell"><input type="checkbox" class="pcheck" data-slot="check"><button type="button" class="pdelete" data-slot="delete" title="Move to the trash" aria-label="Move to the trash">🗑</button><button type="button" class="thumb" data-slot="thumb"><img loading="lazy" data-slot="img"></button><div class="pname" data-slot="name"></div></div></template>
+        <template data-slot="photo"><div class="pitem" data-slot="cell"><input type="checkbox" class="pcheck" data-slot="check"><a class="pbusy" data-slot="busy"></a><button type="button" class="pdelete" data-slot="delete" title="Move to the trash" aria-label="Move to the trash">🗑</button><button type="button" class="thumb" data-slot="thumb"><img loading="lazy" data-slot="img"></button><div class="pname" data-slot="name"></div></div></template>
         <template data-slot="none"><span class="sub">None.</span></template>
       </div>
     </details>

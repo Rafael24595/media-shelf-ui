@@ -90,6 +90,9 @@
    left out are dimmed */
 .pitem .pcheck { position: absolute; top: 6px; left: 6px; z-index: 1; width: 18px; height: 18px; margin: 0; cursor: pointer; }
 .pitem.out .thumb { opacity: .4; }
+/* a photo already in a catalog request still open: where it is, instead of the box (ADR-0038) */
+.pitem .pbusy { position: absolute; top: 6px; left: 6px; z-index: 1; background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 4px; text-decoration: none; }
+.pitem.busy .thumb { opacity: .6; }
 .pupload { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 8px 0 0; }
 .psection .psection-help { margin-top: 6px; }
 .psection .pupload { margin-top: 14px; }

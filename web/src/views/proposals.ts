@@ -37,10 +37,11 @@ export interface RequestFormOptions {
   fixedPhotos?: boolean;
   upload?: string;
   notePlaceholder?: string;
+  sent?: (request: Request) => void; // after the request is created, before the view is drawn again
 }
 
 export function requestForm({
-  kind, photos: offered = [], entries = [], title, note: initialNote = '', retryOf = '', fixedPhotos = false, upload = '', notePlaceholder = '',
+  kind, photos: offered = [], entries = [], title, note: initialNote = '', retryOf = '', fixedPhotos = false, upload = '', notePlaceholder = '', sent,
 }: RequestFormOptions): void {
   if (!canNotify() || !state.requests) return;
   const names = state.requests.notifiers;
@@ -144,6 +145,7 @@ export function requestForm({
     try {
       const res = await postJSON<{ request: Request }>('/api/requests', { kind, photos: chosen, entries, note: note.value, notifier, retry_of: retryOf });
       state.drawerGuard = null;
+      sent?.(res.request);
       toast(`${res.request.id}: ${notifier} notified`);
       await loadRequests();
       state.stale = true;

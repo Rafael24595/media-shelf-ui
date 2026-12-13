@@ -3,12 +3,14 @@
 // (ADR-0037). The markup is in photos.html (ADR-0012).
 
 import { dropTarget, openLightbox, uploadButton, uploadPhotos } from '../components/photos.js';
+import type { Request } from '../core/api-types.js';
 import { loadPhotos, loadQueue, loadTrash, photoUses, purgePhotos, restorePhoto, trashPhoto } from '../core/api.js';
 import { $, checkedOf, el, toast } from '../core/dom.js';
 import { blockedText, deleteQuestion, FOLDER_NAMES, trashText, trashThumbURL, trashURL } from '../core/trash.js';
 import { REQ_STATUS } from '../core/labels.js';
 import { canNotify } from '../core/model.js';
 import { chosenPhotos, openCatalogRequests, photosIn, photoThumbURL } from '../core/photos.js';
+import { busyWith } from '../core/proposals.js';
 import { state } from '../core/state.js';
 import { render, type Fragment } from '../core/template.js';
 import { renderNav } from './nav.js';
@@ -72,16 +74,28 @@ export function renderPhotos(): void {
     page.clear('sections');
     for (const [folder, title, help, open] of SECTIONS) {
       page.add('sections', 'section', (s) => {
-        const names = photosIn(folder);
+        const all = photosIn(folder);
+        // photos already in a catalog request still open are shown with it, and cannot be
+        // chosen again until it ends (ADR-0038)
+        const busy = folder === 'pending' ? busyWith(state.requests?.list ?? [], 'catalog', all, []) : new Map<string, Request>();
+        const names = all.filter((n) => !busy.has(n));
         const choosing = folder === 'pending' && canNotify() && names.length > 0;
         const bar: ChoiceBar = { chosen: s.slot('chosen'), ask: s.slot('ask'), all: s.slot('choose-all'), none: s.slot('choose-none') };
-        s.prop('section', 'open', open).text('title', `${title} (${names.length})`).text('help', help);
-        if (!names.length) s.add('grid', 'none', () => {});
-        names.forEach((n, i) => s.add('grid', 'photo', (p) => {
-          p.attr('thumb', 'title', n).on('thumb', 'click', () => openLightbox(names, i, undefined, lightboxTools))
+        s.prop('section', 'open', open).text('title', `${title} (${all.length})`).text('help', help);
+        if (!all.length) s.add('grid', 'none', () => {});
+        all.forEach((n, i) => s.add('grid', 'photo', (p) => {
+          p.attr('thumb', 'title', n).on('thumb', 'click', () => openLightbox(all, i, undefined, lightboxTools))
             .on('delete', 'click', () => { void deletePhoto(n); })
             .attr('img', 'src', photoThumbURL(n)).attr('img', 'alt', n)
             .text('name', n);
+          const taken = busy.get(n);
+          p.show('busy', taken);
+          if (taken) {
+            p.show('check', false).toggle('cell', 'busy', true)
+              .text('busy', taken.status === 'proposed' ? 'Proposal ready' : 'Cataloging').href('busy', `/proposals#${taken.id}`)
+              .attr('busy', 'title', `In ${taken.id} (${(REQ_STATUS[taken.status] ?? taken.status).toLowerCase()}): open it`);
+            return;
+          }
           if (!choosing) { p.show('check', false); return; }
           const cell = p.slot('cell');
           p.prop('check', 'checked', !leftOut.has(n)).toggle('cell', 'out', leftOut.has(n))
@@ -90,12 +104,12 @@ export function renderPhotos(): void {
               const on = checkedOf(e);
               if (on) leftOut.delete(n); else leftOut.add(n);
               cell.classList.toggle('out', !on);
-              drawChoice(bar, names);
+              drawChoice(bar, names, busy.size);
             });
         }));
         if (folder === 'pending') drawPending(s, names);
         else s.show('upload-bar', false).show('requests-row', false);
-        if (choosing) drawChoice(bar, names);
+        if (choosing) drawChoice(bar, names, busy.size);
         else s.show('choose-bar', false);
         s.show('help', Boolean(help));
       });
@@ -144,7 +158,8 @@ export function renderPhotos(): void {
     const requests = openCatalogRequests();
     dropTarget(s.slot('section'), upload);
     s.replace('upload', uploadButton('Upload photos…', upload))
-      .on('ask', 'click', () => requestForm({ kind: 'catalog', photos: chosenPhotos(names, leftOut), title: 'Ask for cataloging', fixedPhotos: true }))
+      // once asked, the photos left out are chosen again: the next request is ready for them
+      .on('ask', 'click', () => requestForm({ kind: 'catalog', photos: chosenPhotos(names, leftOut), title: 'Ask for cataloging', fixedPhotos: true, sent: () => leftOut.clear() }))
       .on('choose-all', 'click', () => { leftOut.clear(); draw(); })
       .on('choose-none', 'click', () => { for (const n of names) leftOut.add(n); draw(); })
       .show('requests-row', requests.length > 0);
@@ -153,9 +168,9 @@ export function renderPhotos(): void {
 
   // drawChoice says how many photos the catalog request will send (with none, it cannot be
   // sent) and enables marking or unmarking them all when it changes something
-  function drawChoice({ chosen, ask, all, none }: ChoiceBar, names: string[]): void {
+  function drawChoice({ chosen, ask, all, none }: ChoiceBar, names: string[], cataloging = 0): void {
     const n = chosenPhotos(names, leftOut).length;
-    chosen.textContent = `${n} of ${names.length} chosen`;
+    chosen.textContent = `${n} of ${names.length} chosen` + (cataloging ? ` · ${cataloging} being cataloged` : '');
     ask.textContent = `Ask for cataloging (${n})`;
     ask.disabled = n === 0;
     all.disabled = n === names.length;
