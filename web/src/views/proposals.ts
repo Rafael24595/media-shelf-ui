@@ -51,6 +51,7 @@ export function requestForm({
   const busy = busyWith(state.requests.list, kind, photos, entries);
   let chosen = fixedPhotos ? [...photos] : photos.filter((p) => !busy.has(p));
   const sendBtn = el('button', { class: 'primary', onclick: () => send() }, names.length > 1 ? 'Notify' : `Notify ${names[0]}`);
+  let sending = false; // a request on its way
   openDrawer(title, [], [sendBtn, el('button', { onclick: () => closeDrawer() }, 'Cancel')]);
   const form = render('views/request-form').mount($('#drawer .body'));
   const general = form.slot('general');
@@ -94,7 +95,7 @@ export function requestForm({
     const blocked = blocking();
     busyNotice.replaceChildren(...blocked.map((n) => el('div', {}, busyText(n, busy.get(n)!))));
     busyNotice.hidden = !blocked.length;
-    sendBtn.disabled = blocked.length > 0 || !canSendRequest(kind, chosen, entries, note.value);
+    sendBtn.disabled = sending || blocked.length > 0 || !canSendRequest(kind, chosen, entries, note.value);
   }
 
   function drawPhotos(): void {
@@ -130,7 +131,15 @@ export function requestForm({
     }));
   }
 
+  // send creates the request once: the button stays disabled from the click until the answer,
+  // so a second click while it travels cannot create another (wish and other requests are
+  // not refused by the server when repeated, ADR-0038)
   async function send(): Promise<void> {
+    if (sending) return;
+    sending = true;
+    const label = sendBtn.textContent;
+    sendBtn.disabled = true;
+    sendBtn.textContent = 'Sending…';
     general.replaceChildren();
     try {
       const res = await postJSON<{ request: Request }>('/api/requests', { kind, photos: chosen, entries, note: note.value, notifier, retry_of: retryOf });
@@ -141,6 +150,9 @@ export function requestForm({
       closeDrawer({ force: true });
     } catch (err) {
       general.append(el('div', { class: 'notice err' }, 'The request could not be created: ' + message(err)));
+      sending = false;
+      sendBtn.textContent = label;
+      drawSummary();
     }
   }
 
