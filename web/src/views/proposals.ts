@@ -59,7 +59,9 @@ export function requestForm({
   if (notePlaceholder) note.placeholder = notePlaceholder;
   form.on('notifier', 'change', (e) => { notifier = valueOf(e); })
     .prop('note', 'value', initialNote)
-    .on('note', 'input', () => drawPhotos())
+    // typing only changes what is asked and whether it can be sent: drawing the photos again
+    // on every key made typing lag
+    .on('note', 'input', () => drawSummary())
     .on('photos-all', 'click', () => choose([...photos]))
     .on('photos-none', 'click', () => choose([]))
     .show('notifier-label', names.length > 1).show('notifier-row', names.length > 1)
@@ -78,9 +80,14 @@ export function requestForm({
   }
   state.drawerGuard = () => note.value.trim() !== initialNote.trim() || chosen.length !== offered.length;
 
-  function drawPhotos(): void {
+  
+  function drawSummary(): void {
     form.text('what', requestSummary(kind, chosen, entries));
     sendBtn.disabled = !canSendRequest(kind, chosen, entries, note.value);
+  }
+
+  function drawPhotos(): void {
+    drawSummary();
     photosLabel.hidden = photosRow.hidden = !photos.length;
     if (!photos.length) return;
     if (!fixedPhotos) form.text('photos-count', `${chosen.length} of ${photos.length} chosen`);
