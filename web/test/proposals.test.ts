@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert';
 import { beforeEach, describe, it } from 'node:test';
 
 import {
-  canSendRequest, cardSignature, closedStatus, dependencies, describeOperation, refNames, requestSummary, resolveSelection, resultText, resultTone, withRefs,
+  busyText, busyWith, canSendRequest, cardSignature, closedStatus, dependencies, describeOperation, refNames, requestSummary, resolveSelection, resultText, resultTone, withRefs,
   activityNote, pollText, reviewerActivity, reviewerSince, reviewerWatch, splitRequests, statusTone, toggled, waitingForReviewer,
 } from '../src/core/proposals.js';
 import type { Operation } from '../src/core/api-types.js';
@@ -336,5 +336,31 @@ describe('references to rows the proposal creates', () => {
   it('names them by their id once applied', () => {
     const refs = refNames(ops, [{ index: 0, status: 'applied', id: 'MOV-0737' }, { index: 1, status: 'conflict' }]);
     assert.equal(withRefs('${t1}|${t2}', refs), 'MOV-0737|[new movie #2]');
+  });
+});
+
+// A photo or entry an active request of the same kind has cannot be asked about again
+// (ADR-0038); the server refuses it too (requests.Busy).
+describe('busyWith', () => {
+  const list = [
+    request({ id: 'REQ-1', kind: 'catalog', status: 'applied', photos: ['a.jpg'] }),
+    request({ id: 'REQ-2', kind: 'catalog', status: 'proposed', photos: ['b.jpg'] }),
+    request({ id: 'REQ-3', kind: 'catalog', status: 'in_progress', photos: ['c.jpg'], problem: 'unreadable' }),
+    request({ id: 'REQ-4', kind: 'review', status: 'pending', photos: ['d.jpg'], entries: ['REV-0001'] }),
+  ];
+  it('names the active request of the same kind for each photo', () => {
+    const busy = busyWith(list, 'catalog', ['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg'], []);
+    assert.deepEqual([...busy.keys()], ['b.jpg']);
+    assert.equal(busy.get('b.jpg')?.id, 'REQ-2');
+  });
+  it('looks at the entries of a review request', () => {
+    assert.equal(busyWith(list, 'review', ['d.jpg'], ['REV-0001']).get('REV-0001')?.id, 'REQ-4');
+    assert.equal(busyWith(list, 'review', [], ['REV-0002']).size, 0);
+  });
+  it('never holds back wishes or other requests', () => {
+    assert.equal(busyWith(list, 'wish', ['b.jpg'], []).size, 0);
+  });
+  it('says what to do', () => {
+    assert.equal(busyText('b.jpg', list[1]!), 'b.jpg is already in REQ-2 (proposal ready): apply or reject that request, or wait for its reviewer, before asking again');
   });
 });

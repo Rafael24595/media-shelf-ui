@@ -376,12 +376,8 @@ func (s *Store) prepareCreate(sch *schema.Schema, media, version string, fields 
 		item["reviewed"] = "false"
 	}
 	// one row per title: refuse an exact duplicate (same original title and year)
-	key := fold(item["original_title"]) + "|" + yearOf(item["release_date"])
-	for _, it := range items {
-		if fold(it["original_title"])+"|"+yearOf(it["release_date"]) == key && item["original_title"] != "" {
-			return nil, &ValidationError{[]validate.Issue{{Severity: validate.Error, Field: "original_title",
-				Message: fmt.Sprintf("original_title: '%s' already exists as %s; add the new format to that row instead (one row per title)", it["original_title"], it["id"])}}}
-		}
+	if it := DuplicateOf(items, item); it != nil {
+		return nil, &ValidationError{[]validate.Issue{{Severity: validate.Error, Field: "original_title", Message: DuplicateMessage(it)}}}
 	}
 	item["id"] = nextID(items, sch.MediaTypes[media].IDPrefix)
 	if issues := errorsOnly(validate.CheckRow(sch, media, item, filepath.Base(path), len(items)+2)); len(issues) > 0 {
@@ -439,6 +435,31 @@ func (s *Store) SetReviewed(media, version string, ids []string, value bool) (in
 		return 0, "", err
 	}
 	return n, v, nil
+}
+
+// RowKey is what "one row per title" compares two rows of a media type by: the original
+// title, folded, and the year, so remakes of another year are rows of their own.
+func RowKey(row Item) string {
+	return fold(row["original_title"]) + "|" + yearOf(row["release_date"])
+}
+
+// DuplicateOf returns the row of items that row would repeat (same RowKey), or nil.
+func DuplicateOf(items []Item, row Item) Item {
+	if row["original_title"] == "" {
+		return nil
+	}
+	key := RowKey(row)
+	for _, it := range items {
+		if RowKey(it) == key {
+			return it
+		}
+	}
+	return nil
+}
+
+// DuplicateMessage is why a new row that repeats existing is refused.
+func DuplicateMessage(existing Item) string {
+	return fmt.Sprintf("original_title: '%s' already exists as %s; add the new format to that row instead (one row per title)", existing["original_title"], existing["id"])
 }
 
 func yearOf(d string) string {

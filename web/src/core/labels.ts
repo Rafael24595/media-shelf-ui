@@ -68,7 +68,7 @@ export const REQ_STATUS: Record<string, string> = { pending: 'Pending', in_progr
 
 export const REQ_KIND: Record<string, string> = { catalog: 'Cataloging', review: 'Review', wish: 'Wish', other: 'Other' };
 
-export const OP_STATUS: Record<string, string> = { ok: '', conflict: 'Conflict', invalid: 'Invalid', applied: 'Applied', skipped: 'Skipped', not_selected: 'Not selected' };
+export const OP_STATUS: Record<string, string> = { ok: '', duplicate: 'Duplicate', conflict: 'Conflict', invalid: 'Invalid', applied: 'Applied', skipped: 'Skipped', not_selected: 'Not selected' };
 
 // noThumbnail is the note on an uploaded image the system cannot reduce: it is kept and shown
 // as it is, without a thumbnail (ADR-0030).

@@ -1,6 +1,6 @@
 # ADR-0008: Review requests, proposals and configurable notifiers
 
-- **Status:** Accepted
+- **Status:** Accepted; one request at a time for the same photos, and duplicate rows checked, since ADR-0038
 - **Date:** 2026-11-10
 
 ## Context

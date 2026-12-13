@@ -5,6 +5,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -105,6 +106,11 @@ func (s *server) requestCreate(_ http.ResponseWriter, r *http.Request, _ *router
 		version = sch.Version
 	}
 	req, err := s.rq.Create(body.Kind, body.Photos, body.Entries, strings.TrimSpace(body.Note), "media-shelf-ui", version)
+	var busy *requests.BusyError
+	if errors.As(err, &busy) {
+		// asked already: 409, like any other clash with the current state
+		return result.JsonErr(http.StatusConflict, errorResponse{Error: "busy", Message: err.Error()})
+	}
 	if err != nil {
 		return failure(&store.BadRequestError{Msg: err.Error()})
 	}

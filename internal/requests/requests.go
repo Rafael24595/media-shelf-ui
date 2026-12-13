@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -120,7 +121,7 @@ type Request struct {
 // Check is the state of one operation against the current data, before applying.
 type Check struct {
 	Index   int    `json:"index"`
-	Status  string `json:"status"` // ok, conflict, invalid
+	Status  string `json:"status"` // ok, duplicate (one row per title, ADR-0038), conflict, invalid
 	Message string `json:"message,omitempty"`
 }
 
@@ -133,8 +134,9 @@ type Hooks struct {
 
 // Box is the requests folder.
 type Box struct {
-	dir string
-	mu  sync.Mutex
+	dir      string
+	mu       sync.Mutex // around reading and writing a file
+	createMu sync.Mutex // one creation at a time, from checking what is busy to writing
 }
 
 // New returns the box in <photosDir>/requests ("" photosDir: not configured).
@@ -216,13 +218,80 @@ func (b *Box) Get(id string) (*Request, error) {
 	return &r, nil
 }
 
-// Create writes a new pending request and returns it.
+// Active tells whether a request is still open: waiting for its reviewer (pending, in
+// progress) or for its owner (proposed).
+func (r *Request) Active() bool {
+	return r.Problem == "" && (r.Status == Pending || r.Status == InProgress || r.Status == Proposed)
+}
+
+// Busy names, for each photo a catalog request would look at, or each entry a review request
+// would, the active request of the same kind already looking at it (ADR-0038): asked twice,
+// two reviewers would propose the same rows. Other kinds are never busy.
+func Busy(list []*Request, kind string, photos, entries []string) map[string]*Request {
+	out := map[string]*Request{}
+	var asked []string
+	switch kind {
+	case "catalog":
+		asked = photos
+	case "review":
+		asked = entries
+	default:
+		return out
+	}
+	for _, r := range list {
+		if r.Kind != kind || !r.Active() {
+			continue
+		}
+		held := r.Photos
+		if kind == "review" {
+			held = r.Entries
+		}
+		for _, a := range asked {
+			if _, seen := out[a]; !seen && slices.Contains(held, a) {
+				out[a] = r
+			}
+		}
+	}
+	return out
+}
+
+// BusyError refuses a request whose photos or entries an active request of the same kind is
+// already looking at (ADR-0038).
+type BusyError struct{ Busy map[string]*Request }
+
+func (e *BusyError) Error() string {
+	names := make([]string, 0, len(e.Busy))
+	for n := range e.Busy {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	parts := make([]string, len(names))
+	for i, n := range names {
+		r := e.Busy[n]
+		parts[i] = fmt.Sprintf("%s is already in %s (%s)", n, r.ID, r.Status)
+	}
+	return strings.Join(parts, "; ") + ": apply or reject that request, or wait for its reviewer, before asking again"
+}
+
+// Create writes a new pending request and returns it. A catalog request for photos, or a
+// review request for entries, that an active request of the same kind already has is
+// refused with a BusyError (ADR-0038); creations are taken one at a time, so two sent
+// together (a double click, two tabs) cannot both pass.
 func (b *Box) Create(kind string, photos, entries []string, note, createdBy, schemaVersion string) (*Request, error) {
 	if !b.Configured() {
 		return nil, errors.New("requests need a photo folder (photos_dir)")
 	}
 	if kind != "catalog" && kind != "review" && kind != "wish" && kind != "other" {
 		return nil, fmt.Errorf("unknown kind %q", kind)
+	}
+	b.createMu.Lock()
+	defer b.createMu.Unlock()
+	list, err := b.List()
+	if err != nil {
+		return nil, err
+	}
+	if busy := Busy(list, kind, photos, entries); len(busy) > 0 {
+		return nil, &BusyError{Busy: busy}
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()

@@ -14,7 +14,7 @@ import { OP_STATUS, plural, REQ_KIND, REQ_STATUS } from '../core/labels.js';
 import { canNotify, dataSignature } from '../core/model.js';
 import { photoThumbURL } from '../core/photos.js';
 import {
-  activityNote, canSendRequest, cardSignature, LOCALE, closedStatus, dependencies, describeOperation, pollText, refNames, requestSummary, resolveSelection,
+  activityNote, busyText, busyWith, canSendRequest, cardSignature, LOCALE, closedStatus, dependencies, describeOperation, pollText, refNames, requestSummary, resolveSelection,
   resultText, resultTone, reviewerActivity, splitRequests, statusTone, toggled, waitingForReviewer, type Limits,
 } from '../core/proposals.js';
 import { state } from '../core/state.js';
@@ -46,7 +46,10 @@ export function requestForm({
   const names = state.requests.notifiers;
   let notifier = names[0] ?? '';
   const photos = [...offered];
-  let chosen = [...photos];
+  // photos or entries an active request of the same kind already has cannot be asked about
+  // again (ADR-0038): such photos start left out and cannot be chosen
+  const busy = busyWith(state.requests.list, kind, photos, entries);
+  let chosen = fixedPhotos ? [...photos] : photos.filter((p) => !busy.has(p));
   const sendBtn = el('button', { class: 'primary', onclick: () => send() }, names.length > 1 ? 'Notify' : `Notify ${names[0]}`);
   openDrawer(title, [], [sendBtn, el('button', { onclick: () => closeDrawer() }, 'Cancel')]);
   const form = render('views/request-form').mount($('#drawer .body'));
@@ -62,7 +65,7 @@ export function requestForm({
     // typing only changes what is asked and whether it can be sent: drawing the photos again
     // on every key made typing lag
     .on('note', 'input', () => drawSummary())
-    .on('photos-all', 'click', () => choose([...photos]))
+    .on('photos-all', 'click', () => choose(photos.filter((p) => !busy.has(p))))
     .on('photos-none', 'click', () => choose([]))
     .show('notifier-label', names.length > 1).show('notifier-row', names.length > 1)
     .show('photos-choice', !fixedPhotos);
@@ -78,12 +81,20 @@ export function requestForm({
   } else {
     form.show('upload-label', false).show('upload-row', false);
   }
-  state.drawerGuard = () => note.value.trim() !== initialNote.trim() || chosen.length !== offered.length;
+  const firstChosen = chosen.length; // busy photos start left out
+  state.drawerGuard = () => note.value.trim() !== initialNote.trim() || chosen.length !== firstChosen;
 
-  
+  // what blocks sending: the chosen photos or the entries already asked about
+  const blocking = () => [...chosen, ...entries].filter((n) => busy.has(n));
+  const busyNotice = el('div', { class: 'notice warn' });
+  general.after(busyNotice);
+
   function drawSummary(): void {
     form.text('what', requestSummary(kind, chosen, entries));
-    sendBtn.disabled = !canSendRequest(kind, chosen, entries, note.value);
+    const blocked = blocking();
+    busyNotice.replaceChildren(...blocked.map((n) => el('div', {}, busyText(n, busy.get(n)!))));
+    busyNotice.hidden = !blocked.length;
+    sendBtn.disabled = blocked.length > 0 || !canSendRequest(kind, chosen, entries, note.value);
   }
 
   function drawPhotos(): void {
@@ -101,6 +112,15 @@ export function requestForm({
       if (fixedPhotos) {
         // a click shows the photo; there is nothing to choose
         p.attr('thumb', 'title', name).on('thumb', 'click', () => openLightbox(photos, i)).show('zoom', false).show('badge', false);
+        return;
+      }
+      const taken = busy.get(name);
+      if (taken && !on) {
+        // another request has it: shown, not offered
+        p.toggle('cell', 'out', true).attr('thumb', 'title', busyText(name, taken))
+          .text('name', `${name} · in ${taken.id}`)
+          .on('thumb', 'click', () => toast(busyText(name, taken), 'err'))
+          .show('badge', false);
         return;
       }
       p.toggle('cell', 'on', on)

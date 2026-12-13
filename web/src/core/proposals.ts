@@ -3,7 +3,7 @@
 // together. views/proposals.ts draws them.
 
 import type { Operation, Request, RequestStatus, Result } from './api-types.js';
-import { label, MEDIA_SINGULAR, OP_STATUS, plural, REASON_LABELS, REQ_KIND } from './labels.js';
+import { label, MEDIA_SINGULAR, OP_STATUS, plural, REASON_LABELS, REQ_KIND, REQ_STATUS } from './labels.js';
 import { findItem } from './model.js';
 import { state } from './state.js';
 import { wantedEdition } from './wishlist.js';
@@ -169,6 +169,25 @@ export function requestSummary(kind: string, photos: string[], entries: string[]
 // for a wish request, a note (media-shelf ADR-0020).
 export const canSendRequest = (kind: string, photos: string[], entries: string[], note = ''): boolean =>
   photos.length > 0 || entries.length > 0 || (kind === 'wish' && note.trim() !== '');
+
+// busyWith names, for each photo a catalog request would look at, or each entry a review
+// request would, the active request of the same kind already looking at it: the server
+// refuses to ask twice (ADR-0038). Other kinds are never busy. Mirrors requests.Busy.
+export function busyWith(list: Request[], kind: string, photos: string[], entries: string[]): Map<string, Request> {
+  const out = new Map<string, Request>();
+  if (kind !== 'catalog' && kind !== 'review') return out;
+  const asked = kind === 'catalog' ? photos : entries;
+  for (const r of list) {
+    if (r.kind !== kind || r.problem || !['pending', 'in_progress', 'proposed'].includes(r.status)) continue;
+    const held = kind === 'catalog' ? r.photos : r.entries;
+    for (const a of asked) if (!out.has(a) && held.includes(a)) out.set(a, r);
+  }
+  return out;
+}
+
+// busyText says why a photo or entry cannot be asked about again.
+export const busyText = (name: string, r: Request): string =>
+  `${name} is already in ${r.id} (${text(REQ_STATUS, r.status).toLowerCase()}): apply or reject that request, or wait for its reviewer, before asking again`;
 
 // toggled adds name to the chosen photos, or takes it out, keeping the order they were
 // offered in.

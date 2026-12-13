@@ -425,10 +425,10 @@ var (
 		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[requestCheckResponse]()}, docs.StatusNotFound),
 	}
 	docRequestCreate = docs.DocRoute{
-		Description: "Creates a request and notifies the chosen reviewer in the background." + headerNote,
+		Description: "Creates a request and notifies the chosen reviewer in the background. A catalog request for photos, or a review request for entries, that an active request of the same kind already has is refused with 409 (ADR-0038)." + headerNote,
 		Tags:        docs.DocTags(tagRequests),
 		Request:     docs.DocJsonPayload[requestBody](),
-		Responses:   errorsOf(docs.DocResponses{docs.StatusCreated: docs.DocJsonPayload[requestResponse]()}, docs.StatusBadRequest, docs.StatusNotFound),
+		Responses:   errorsOf(docs.DocResponses{docs.StatusCreated: docs.DocJsonPayload[requestResponse]()}, docs.StatusBadRequest, docs.StatusNotFound, docs.StatusConflict),
 	}
 	docRequestApply = docs.DocRoute{
 		Description: "Applies the selected operations of a proposal through the store." + headerNote,

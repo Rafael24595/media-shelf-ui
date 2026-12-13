@@ -335,7 +335,7 @@ export interface Request {
 // Check is whether one operation of a proposal can still be applied (requests.Check).
 export interface Check {
   index: number;
-  status: string; // ok, conflict, invalid
+  status: string; // ok, duplicate (one row per title, ADR-0038), conflict, invalid
   message?: string;
 }
 

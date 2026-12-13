@@ -2,6 +2,7 @@ package requests
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -320,4 +321,98 @@ func TestAProposalLeavesRowsUnreviewed(t *testing.T) {
 	assert.Equal(t, "false", reviewed[added], "a new row, though the proposal said true")
 	assert.Equal(t, "false", reviewed["MOV-0002"], "a reviewed row changed by a proposal")
 	assert.Equal(t, "false", reviewed["MOV-0004"], "a proposal cannot mark it reviewed")
+}
+
+// A catalog request for photos, or a review request for entries, that an active request of
+// the same kind already has is refused, even when two are sent at once (ADR-0038).
+func TestABusyRequestIsRefused(t *testing.T) {
+	b := New(t.TempDir())
+	first, err := b.Create("catalog", []string{"a.jpg"}, nil, "", "t", "")
+	require.Nil(t, err)
+
+	_, err = b.Create("catalog", []string{"b.jpg", "a.jpg"}, nil, "", "t", "")
+	var busy *BusyError
+	require.True(t, errors.As(err, &busy), "a photo in a pending catalog request: %v", err)
+	assert.Equal(t, first.ID, busy.Busy["a.jpg"].ID)
+	assert.Size(t, 1, busy.Busy, "only the photo already asked for")
+	assert.True(t, strings.Contains(err.Error(), "a.jpg is already in "+first.ID+" (pending)"), err.Error())
+
+	_, err = b.Create("catalog", []string{"b.jpg"}, nil, "", "t", "")
+	assert.Nil(t, err, "other photos")
+	_, err = b.Create("review", []string{"a.jpg"}, []string{"REV-0001"}, "", "t", "")
+	assert.Nil(t, err, "another kind looks at the photo for something else")
+	_, err = b.Create("review", nil, []string{"REV-0001"}, "", "t", "")
+	assert.True(t, errors.As(err, &busy), "an entry in a pending review request")
+
+	_, err = b.Reject(first.ID, "")
+	require.Nil(t, err)
+	_, err = b.Create("catalog", []string{"a.jpg"}, nil, "", "t", "")
+	assert.Nil(t, err, "once the first is closed it can be asked again")
+}
+
+func TestTwoRequestsSentTogether(t *testing.T) {
+	b := New(t.TempDir())
+	errs := make(chan error, 2)
+	for range 2 {
+		go func() {
+			_, err := b.Create("catalog", []string{"a.jpg"}, nil, "", "t", "")
+			errs <- err
+		}()
+	}
+	failed := 0
+	for range 2 {
+		if <-errs != nil {
+			failed++
+		}
+	}
+	assert.Equal(t, 1, failed, "one of two requests sent together must be refused")
+}
+
+func TestBusyCountsOnlyActiveRequests(t *testing.T) {
+	list := []*Request{
+		{ID: "REQ-1", Kind: "catalog", Status: Applied, Photos: []string{"a.jpg"}},
+		{ID: "REQ-2", Kind: "catalog", Status: Failed, Photos: []string{"a.jpg"}},
+		{ID: "REQ-3", Kind: "catalog", Status: Proposed, Photos: []string{"b.jpg"}},
+		{ID: "REQ-4", Kind: "catalog", Status: InProgress, Photos: []string{"c.jpg"}, Problem: "unreadable"},
+	}
+	busy := Busy(list, "catalog", []string{"a.jpg", "b.jpg", "c.jpg"}, nil)
+	assert.Size(t, 1, busy)
+	assert.Equal(t, "REQ-3", busy["b.jpg"].ID, "a proposal not yet applied or rejected")
+	assert.Size(t, 0, Busy(list, "wish", []string{"b.jpg"}, nil), "wishes are never busy")
+}
+
+// An add_row that repeats a row of the data, or an earlier add_row of the proposal, is
+// reported as duplicate before applying, by the store's own rule (ADR-0038).
+func TestDuplicateRowsAreReported(t *testing.T) {
+	st := testStore(t)
+	row := func(title, date string) string {
+		return `{"op": "add_row", "media": "movie", "fields": {"original_title": "` + title + `", "edition_title": "x", "formats": "DVD", "release_date": "` + date + `", "consumed": "false", "reviewed": "false"}}`
+	}
+	b := New(t.TempDir())
+	id := "REQ-20261213-190000"
+	body := `{"contract": "media-shelf-request/1", "id": "` + id + `", "kind": "catalog", "status": "proposed",
+  "created": "2026-12-13T19:00:00+01:00", "photos": [], "entries": [],
+  "proposal": {"by": "test", "summary": "s", "operations": [` +
+		row("forrest gump!", "1994") + `,` + row("Forrest Gump", "2031") + `,` +
+		row("Dune", "1984") + `,` + row("Dune", "2021") + `,` + row("Dúne", "1984-12-14") + `]}}`
+	require.Nil(t, os.MkdirAll(b.dir, 0o755))
+	require.Nil(t, os.WriteFile(b.Path(id), []byte(body), 0o644))
+	r, err := b.Get(id)
+	require.Nil(t, err)
+
+	checks := CheckAll(st, r.Proposal)
+	want := []string{"duplicate", "ok", "ok", "ok", "duplicate"}
+	require.Size(t, len(want), checks)
+	for i, c := range checks {
+		assert.Equal(t, want[i], c.Status, "check %d (%s)", i, c.Message)
+	}
+	assert.Equal(t, "original_title: 'Forrest Gump' already exists as MOV-0003; add the new format to that row instead (one row per title)", checks[0].Message)
+	assert.Equal(t, "original_title: 'Dúne' is added by operation 3 of this proposal too (one row per title)", checks[4].Message, "a remake of another year is not one")
+
+	// what the check says is what applying finds
+	r, err = b.Apply(st, id, []int{0, 1, 2, 3, 4}, "", Hooks{})
+	require.Nil(t, err)
+	for i, w := range []string{"invalid", "applied", "applied", "applied", "invalid"} {
+		assert.Equal(t, w, r.Review.Results[i].Status, "result %d: %s", i, r.Review.Results[i].Message)
+	}
 }

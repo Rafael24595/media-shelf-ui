@@ -110,7 +110,10 @@ func conflicts(item store.Item, changes map[string]Change) string {
 }
 
 // CheckAll reports, for every operation of a proposal, whether it can still be applied
-// (shape and "from" values; schema validation only happens when applying).
+// (shape and "from" values; schema validation only happens when applying). An add_row that
+// repeats a row already in the data, or one added earlier in the same proposal, is reported
+// as "duplicate": the store refuses it (one row per title), so it is said before applying
+// (ADR-0038).
 func CheckAll(st *store.Store, p *Proposal) []Check {
 	out := []Check{}
 	if p == nil {
@@ -135,6 +138,25 @@ func CheckAll(st *store.Store, p *Proposal) []Check {
 		return c
 	}
 	refs := map[string]bool{}
+	type added struct {
+		row   store.Item
+		index int
+	}
+	adds := map[string][]added{} // media -> the rows this proposal adds before the current one
+	duplicate := func(op Operation) string {
+		row := store.Item(op.Fields)
+		if c := get(op.Media); c != nil {
+			if it := store.DuplicateOf(c.Items, row); it != nil {
+				return store.DuplicateMessage(it)
+			}
+		}
+		for _, a := range adds[op.Media] {
+			if store.DuplicateOf([]store.Item{a.row}, row) != nil {
+				return fmt.Sprintf("original_title: '%s' is added by operation %d of this proposal too (one row per title)", row["original_title"], a.index+1)
+			}
+		}
+		return ""
+	}
 	for i, op := range p.Operations {
 		ch := Check{Index: i, Status: "ok"}
 		if msg := shape(st, op); msg != "" {
@@ -167,6 +189,12 @@ func CheckAll(st *store.Store, p *Proposal) []Check {
 			if msg := rowProblems(st, op, get(op.Media)); msg != "" {
 				ch.Status, ch.Message = "invalid", msg
 			}
+		}
+		if ch.Status == "ok" && op.Op == "add_row" {
+			if msg := duplicate(op); msg != "" {
+				ch.Status, ch.Message = "duplicate", msg
+			}
+			adds[op.Media] = append(adds[op.Media], added{op.Fields, i})
 		}
 		if ch.Status == "ok" && (op.Op == "add_wish" || op.Op == "update_wish") && len(refsIn(op)) == 0 {
 			if msg := wishProblems(st, op, get(wishlistKey)); msg != "" {
