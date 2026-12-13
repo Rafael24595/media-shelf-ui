@@ -281,7 +281,12 @@ function describe(op: Operation): OperationDescription {
     }
     case 'update_row': {
       const it = findItem(op.id ?? '')?.item;
-      return { ...d, verb: `Change ${op.id}`, title: it ? ` · ${it.edition_title}` : '', changes: unreviewing(changes(rowLabel), it, rowLabel('reviewed')) };
+      const title = it ? ` · ${it.edition_title}` : '';
+      // photos alone are linked to the row, which stays as it is (media-shelf ADR-0027)
+      if (!Object.keys(op.changes ?? {}).length && op.photos?.length) {
+        return { ...d, verb: `Link photos to ${op.id}`, title, detail: ` · ${op.photos.join(', ')}` };
+      }
+      return { ...d, verb: `Change ${op.id}`, title, changes: unreviewing(changes(rowLabel), it, rowLabel('reviewed')) };
     }
     case 'add_entry': {
       const f = op.fields || {};

@@ -63,8 +63,9 @@ func shape(st *store.Store, op Operation) string {
 		if sch.MediaTypes[op.Media] == nil {
 			return fmt.Sprintf("unknown media type %q", op.Media)
 		}
-		if op.ID == "" || len(op.Changes) == 0 {
-			return "update_row needs id and changes"
+		// photos alone link them to the row without changing it (media-shelf ADR-0027)
+		if op.ID == "" || len(op.Changes) == 0 && len(op.Photos) == 0 {
+			return "update_row needs id and changes or photos"
 		}
 	case "add_entry":
 		if len(op.Fields) == 0 {
@@ -374,7 +375,9 @@ func applyOne(st *store.Store, op Operation, ids map[string]string, hooks Hooks)
 	case "add_row":
 		fields["reviewed"] = unreviewed
 	case "update_row":
-		changes["reviewed"] = unreviewed
+		if len(changes) > 0 {
+			changes["reviewed"] = unreviewed
+		}
 	}
 	target := resolve(op.ID, ids)
 	fail := func(err error) Result {
@@ -419,6 +422,11 @@ func applyOne(st *store.Store, op Operation, ids map[string]string, hooks Hooks)
 			if msg := conflicts(item, op.Changes); msg != "" {
 				return Result{Status: "conflict", Message: msg}
 			}
+		}
+		// only photos: the row stays as it is, reviewed mark included; RowApplied links them
+		// (media-shelf ADR-0027)
+		if len(changes) == 0 {
+			return Result{Status: "applied", ID: target}
 		}
 		if _, _, err := st.Update(op.Media, target, c.Version, changes); err != nil {
 			return fail(err)

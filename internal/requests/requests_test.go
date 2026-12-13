@@ -3,6 +3,7 @@ package requests
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -415,4 +416,42 @@ func TestDuplicateRowsAreReported(t *testing.T) {
 	for i, w := range []string{"invalid", "applied", "applied", "applied", "invalid"} {
 		assert.Equal(t, w, r.Review.Results[i].Status, "result %d: %s", i, r.Review.Results[i].Message)
 	}
+}
+
+// An update_row with photos and no changes links the photos to the row and leaves the row as
+// it is, reviewed mark included (media-shelf ADR-0027); with neither it is invalid.
+func TestUpdateRowWithOnlyPhotos(t *testing.T) {
+	st := testStore(t)
+	before, err := st.List("movie")
+	require.Nil(t, err)
+	b := New(t.TempDir())
+	id := "REQ-20261214-002154"
+	body := `{"contract": "media-shelf-request/1", "id": "` + id + `", "kind": "review", "status": "proposed",
+  "created": "2026-12-14T00:21:54+01:00", "photos": ["close.jpg"], "entries": [],
+  "proposal": {"by": "test", "summary": "s", "operations": [
+    {"op": "update_row", "media": "movie", "id": "MOV-0003", "changes": {}, "photos": ["close.jpg"]},
+    {"op": "update_row", "media": "movie", "id": "MOV-0003", "changes": {}},
+    {"op": "update_row", "media": "movie", "id": "MOV-9999", "photos": ["close.jpg"]}]}}`
+	require.Nil(t, os.MkdirAll(b.dir, 0o755))
+	require.Nil(t, os.WriteFile(b.Path(id), []byte(body), 0o644))
+	r, err := b.Get(id)
+	require.Nil(t, err)
+
+	checks := CheckAll(st, r.Proposal)
+	assert.Equal(t, "ok", checks[0].Status, checks[0].Message)
+	assert.Equal(t, "invalid", checks[1].Status)
+	assert.Equal(t, "update_row needs id and changes or photos", checks[1].Message)
+	assert.Equal(t, "conflict", checks[2].Status, "a row that does not exist")
+
+	var linked []string
+	r, err = b.Apply(st, id, []int{0}, "", Hooks{RowApplied: func(op Operation, rowID string) {
+		linked = append(linked, rowID+":"+strings.Join(op.Photos, ","))
+	}})
+	require.Nil(t, err)
+	assert.Equal(t, "applied", r.Review.Results[0].Status, r.Review.Results[0].Message)
+	assert.Equal(t, "MOV-0003:close.jpg", strings.Join(linked, " "), "the photos are linked")
+	after, err := st.List("movie")
+	require.Nil(t, err)
+	assert.Equal(t, before.Version, after.Version, "the data is not written")
+	assert.Equal(t, fmt.Sprint(findItem(before.Items, "MOV-0003")), fmt.Sprint(findItem(after.Items, "MOV-0003")), "the row, reviewed mark included, is as it was")
 }

@@ -75,6 +75,14 @@ describe('describeOperation', () => {
     assert.equal(d.fields, null);
     assert.equal(describeOperation({ op: 'update_row', media: 'movie', id: 'MOV-0404' }).title, '');
   });
+  it('describes photos alone as linked to the row, which keeps its mark (media-shelf ADR-0027)', () => {
+    resetState({ data: { video_game: items({ id: 'GAM-0128', edition_title: 'Leyendas Pokémon Z-A', reviewed: 'true' }) } });
+    const d = describeOperation({ op: 'update_row', media: 'video_game', id: 'GAM-0128', changes: {}, photos: ['REV-0106_1.jpg', 'close.jpg'] });
+    assert.equal(d.verb, 'Link photos to GAM-0128');
+    assert.equal(d.title, ' · Leyendas Pokémon Z-A');
+    assert.equal(d.detail, ' · REV-0106_1.jpg, close.jpg');
+    assert.equal(d.changes, null, 'nothing changes, the reviewed mark neither');
+  });
   it('says that a reviewed row a proposal changes loses the mark (ADR-0036)', () => {
     resetState({ data: { movie: items({ id: 'MOV-0001', edition_title: 'Alien', reviewed: 'true' }, { id: 'MOV-0002', edition_title: 'Heat', reviewed: 'false' }) } });
     const change = (id: string, changes: Record<string, { from: string; to: string }>) =>
