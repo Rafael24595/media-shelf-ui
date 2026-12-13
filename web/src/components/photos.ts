@@ -11,6 +11,7 @@ import { PHOTO_FOLDERS, photoExists, photoShown, photosIn, photoThumbURL, skipRe
 import type { Shown } from '../core/photos.js';
 import { state } from '../core/state.js';
 import { Fragment, render } from '../core/template.js';
+import { enterViewer, leaveViewer } from '../core/viewer-history.js';
 
 // LightboxTools gives what a page offers for the photo shown full screen, drawn in the
 // viewer's bar, or null; it can close the viewer or draw the tools again (after a change).
@@ -47,8 +48,9 @@ export function photoStrip(names: string[], fresh: Set<string> = new Set(), { ma
   return strip.slot('photos');
 }
 
-// openLightbox shows photos full screen: ←/→ to move, click to zoom at that point, Esc to
-// close; tools, when given, are drawn in its bar for the photo shown. shownOf gives each name's addresses (the photo folder's by default; item images use
+// openLightbox shows photos full screen: ←/→ to move, click to zoom at that point, Esc or
+// Back to close (it is a step in the history, core/viewer-history.ts); tools, when given,
+// are drawn in its bar for the photo shown. shownOf gives each name's addresses (the photo folder's by default; item images use
 // their own): the reduced version shows at once and the picture itself replaces it once
 // loaded, so moving through large photos never waits on a blank screen (ADR-0019).
 export function openLightbox(names: string[], index = 0, shownOf: (name: string) => Shown = photoShown, tools?: LightboxTools): void {
@@ -121,6 +123,8 @@ export function openLightbox(names: string[], index = 0, shownOf: (name: string)
   function onKey(e: KeyboardEvent): void {
     // keys in a part of the tools that handles its own (a search box and its list) are theirs
     if (e.target instanceof Element && e.target.closest('[data-keys="own"]')) return;
+    // with Alt, Ctrl or ⌘ the keys are the browser's: Alt+← is Back, which closes the viewer
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
     if (e.key === 'Escape') close();
     else if (e.key === 'ArrowLeft') show(i - 1);
     else if (e.key === 'ArrowRight') show(i + 1);
@@ -131,16 +135,23 @@ export function openLightbox(names: string[], index = 0, shownOf: (name: string)
   // the page under the viewer does not scroll while it is open (the wheel would move it)
   const page = document.documentElement;
   const pageOverflow = page.style.overflow;
-  function close(): void {
+  // hide takes the viewer off the page; close also takes its step out of the history
+  function hide(): void {
     loading = '';
     stopLoading();
     window.removeEventListener('keydown', onKey, true);
     page.style.overflow = pageOverflow;
     box.remove();
   }
+  function close(): void {
+    if (!box.isConnected) return;
+    hide();
+    leaveViewer(history);
+  }
   window.addEventListener('keydown', onKey, true);
   page.style.overflow = 'hidden';
   document.body.append(box);
+  enterViewer(hide, history);
   show(i);
 }
 

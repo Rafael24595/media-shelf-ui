@@ -14,6 +14,7 @@ import { state } from './core/state.js';
 import { startThemes } from './core/theme.js';
 import { loadTemplates } from './core/template.js';
 import { legacyHash, navigate, route, setRenderer } from './core/urls.js';
+import { viewerPopState } from './core/viewer-history.js';
 import { renderRoute } from './router.js';
 import { startNav } from './views/nav.js';
 import { startRequestsWatch } from './views/proposals.js';
@@ -76,6 +77,8 @@ async function start(): Promise<void> {
     if (select && document.activeElement !== select) select.focus({ preventScroll: true });
   }, true);
   window.addEventListener('popstate', () => {
+    // Back closes the photo viewer and stays on the page
+    if (viewerPopState(history)) return;
     if (state.drawerGuard && state.drawerGuard() && !confirm(UNSAVED)) {
       // stay: put back the entry the user tried to leave
       history.pushState(state.lastHistState, '', state.lastURL);

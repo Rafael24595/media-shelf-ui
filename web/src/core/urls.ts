@@ -16,6 +16,7 @@
 import { UNSAVED } from './labels.js';
 import { mediaKeys, schema } from './model.js';
 import { state } from './state.js';
+import { onViewerStep } from './viewer-history.js';
 
 // Route is what an address shows (parseRoute): key identifies the main view.
 export type Route =
@@ -62,13 +63,14 @@ export function navigate(url: string, { replace = false, histState = null }: { r
   if (url === currentURL() && !replace) return;
   if (!confirmLeave()) return;
   state.drawerGuard = null;
-  history[replace ? 'replaceState' : 'pushState'](histState, '', url);
+  // a link followed from the photo viewer takes the place of its step (core/viewer-history.ts)
+  history[replace || onViewerStep(history) ? 'replaceState' : 'pushState'](histState, '', url);
   route();
 }
 
 // setURL changes the address without rendering (the caller already updated the screen).
 export function setURL(url: string, push?: boolean): void {
-  if (url !== currentURL()) history[push ? 'pushState' : 'replaceState'](push ? null : history.state, '', url);
+  if (url !== currentURL()) history[push && !onViewerStep(history) ? 'pushState' : 'replaceState'](push ? null : history.state, '', url);
   state.lastURL = currentURL();
   state.lastHistState = history.state;
   state.renderedKey = parseRoute(location.pathname, location.search).key;
