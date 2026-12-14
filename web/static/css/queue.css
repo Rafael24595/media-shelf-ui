@@ -3,6 +3,9 @@
 /* queue */
 .qlist { display: grid; gap: 10px; }
 .qcard { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
+/* a long word (a link in a note, a file name) breaks inside the card instead of widening it
+   past the page: queue entries, wishes and requests */
+.qcard { min-width: 0; overflow-wrap: anywhere; }
 .qcard .head { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; flex-wrap: wrap; }
 .qcard .q { margin-top: 6px; font-weight: 600; }
 .qcard .meta { margin-top: 6px; font-size: 12px; color: var(--muted); }
