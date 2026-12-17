@@ -47,6 +47,7 @@ func (l *Library) Trash(name string) (Trashed, error) {
 	if !l.Configured() || !ValidName(name) {
 		return Trashed{}, ErrNotFound
 	}
+	l.settle()
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	list, err := l.List()
@@ -170,6 +171,7 @@ func (l *Library) Restore(rel string) (Photo, error) {
 		return Photo{}, err
 	}
 	t, _ := trashed(rel)
+	l.settle()
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	list, err := l.List()
@@ -200,6 +202,7 @@ func (l *Library) Purge(rel string) error {
 	if err != nil {
 		return err
 	}
+	l.settle()
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return os.Remove(p)
@@ -211,6 +214,7 @@ func (l *Library) EmptyTrash() (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	l.settle()
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	n := 0

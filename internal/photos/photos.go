@@ -179,6 +179,7 @@ func (l *Library) move(name, from, to string) (bool, error) {
 	if !l.Configured() || !ValidName(name) {
 		return false, nil
 	}
+	l.settle()
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	src := filepath.Join(l.root, filepath.FromSlash(from), name)
@@ -322,6 +323,7 @@ func (l *Library) Unbind(name, entry string) (Photo, error) {
 	if !l.Configured() || !ValidName(name) || entry == "" || !ok || (rest != "" && rest[0] >= '0' && rest[0] <= '9') {
 		return Photo{}, fmt.Errorf("%s is not named after %s", name, entry)
 	}
+	l.settle()
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	dir := filepath.Join(l.root, filepath.FromSlash(ReviewFolder))
@@ -399,6 +401,13 @@ func (l *Library) WarmThumbs() int {
 		return 0 // unreadable: better to remove nothing
 	}
 	return l.RefreshThumbs(list)
+}
+
+// settle waits for the thumbnails being made in the background before a photo is moved,
+// renamed or deleted: one may be reading it, and Windows refuses to move or delete a file
+// that is open. Not with mu held: waiting with it would hold up every other change.
+func (l *Library) settle() {
+	l.WaitThumbs()
 }
 
 // WaitThumbs returns once the thumbnails being made in the background are done.
