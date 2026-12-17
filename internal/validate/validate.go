@@ -204,6 +204,10 @@ func CheckRow(s *schema.Schema, media string, r map[string]string, file string, 
 	if rv := r["reviewed"]; rv != "" && rv != "true" && rv != "false" {
 		add(Error, "reviewed", fmt.Sprintf("reviewed: '%s' must be 'true' or 'false'", rv))
 	}
+	// a favourite is true; any other row is false or empty, which counts as false (media-shelf ADR-0028)
+	if fv := r["favorite"]; fv != "" && fv != "true" && fv != "false" {
+		add(Error, "favorite", fmt.Sprintf("favorite: '%s' must be 'true', 'false' or empty", fv))
+	}
 
 	// condition, missing_items and edition_types, with or without copies, and the formats of each
 	// copy where formats do not name them (media-shelf ADR-0022, ADR-0024)

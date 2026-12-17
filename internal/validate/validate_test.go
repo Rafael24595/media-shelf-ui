@@ -280,3 +280,25 @@ func TestGameCopiesByPlatform(t *testing.T) {
 	require.Size(t, 1, got)
 	assert.Equal(t, "edition_types: 'goty' does not usually apply to movie", got[0].Message)
 }
+
+// A favourite is true; any other row is false or empty, which counts as false (media-shelf
+// ADR-0028).
+func TestFavorite(t *testing.T) {
+	s := loadSchema(t)
+	row := func(fav string) map[string]string {
+		return map[string]string{"id": "MOV-0001", "original_title": "X", "edition_title": "X", "formats": "DVD", "consumed": "false", "reviewed": "false", "favorite": fav}
+	}
+	for fav, want := range map[string]string{"true": "", "": "", "false": "", "yes": "favorite: 'yes' must be 'true', 'false' or empty"} {
+		var got []string
+		for _, i := range CheckRow(s, "movie", row(fav), "movies.csv", 2) {
+			if i.Field == "favorite" {
+				got = append(got, i.Message)
+			}
+		}
+		if want == "" {
+			assert.Equal(t, 0, len(got), "%q: %v", fav, got)
+		} else {
+			assert.Equal(t, want, strings.Join(got, ";"), fav)
+		}
+	}
+}
