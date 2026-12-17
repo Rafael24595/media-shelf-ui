@@ -1,6 +1,6 @@
 // HTTP access to the server (/api/...) and the loaders that fill state from it.
 
-import type { Collection, ErrorResponse, PhoneStatus, Photo, PhotoList, PhotoUses, RequestList, Schema, ThumbList, Trashed, TrashResult, WishlistResponse } from './api-types.js';
+import type { Collection, CoverList, ErrorResponse, PhoneStatus, Photo, PhotoList, PhotoUses, RequestList, Schema, ThumbList, Trashed, TrashResult, WishlistResponse } from './api-types.js';
 import { mediaKeys } from './model.js';
 import { state, type Loaded, type Photos, type Requests, type Wishlist } from './state.js';
 
@@ -194,6 +194,17 @@ export async function renamePhone(id: string, name: string): Promise<PhoneStatus
 export async function signOutPhone(id?: string): Promise<PhoneStatus> {
   const url = id ? `/api/phone/devices/${encodeURIComponent(id)}` : '/api/phone/devices';
   return (state.phone = await sendJSON<PhoneStatus>('DELETE', url));
+}
+
+// loadCovers fills state.covers with every cover and its size (ADR-0039); on failure there
+// are none, as with the thumbnails.
+export async function loadCovers(): Promise<CoverList> {
+  try {
+    state.covers = await api<CoverList>('GET', '/api/covers');
+  } catch {
+    state.covers = { low_below: 0, covers: {} };
+  }
+  return state.covers;
 }
 
 // loadThumbs fills state.thumbs with the version of every cover thumbnail, by id (ADR-0017);

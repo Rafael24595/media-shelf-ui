@@ -1,7 +1,8 @@
 <!-- A collection's list (/movies, /video-games…): toolbar, active filters, selection, table
      and pager. Filled and redrawn by collection.js. The multi-select filters depend on the
-     data and are built in code where the "multis" placeholder is. Inline elements are
-     written without spaces between them where a space would show. -->
+     data and are built in code where the "multis" and "more-multis" placeholders are. The
+     filters used less go in the More filters panel (ADR-0039). Inline elements are written
+     without spaces between them where a space would show. -->
 
 <h1 data-slot="title"></h1>
 
@@ -10,10 +11,21 @@
   <input type="search" data-slot="search">
   <span data-slot="search-in"></span>
   <select data-slot="consumed"><option value="" data-slot="consumed-label"></option><option value="true">Yes</option><option value="false">No</option></select>
-  <select aria-label="Reviewed" data-slot="reviewed"><option value="">Reviewed</option><option value="true">Yes</option><option value="false">No</option></select>
   <span data-slot="multis"></span>
-  <label class="toggle"><input type="checkbox" data-slot="incomplete">Incomplete</label>
-  <label class="toggle"><input type="checkbox" data-slot="queued">In the queue</label>
+  <!-- a panel under its button, not a dialog: the table stays in view and follows the filters -->
+  <div class="more" data-slot="more">
+    <button type="button" class="ms-btn" aria-haspopup="true" aria-expanded="false" data-slot="more-btn">More filters<span class="ms-n" data-slot="more-n"></span><span class="ms-caret">▾</span></button>
+    <div class="more-panel" data-slot="more-panel" hidden>
+      <label class="k" for="f-reviewed">Reviewed</label>
+      <select id="f-reviewed" data-slot="reviewed"><option value="">Any</option><option value="true">Yes</option><option value="false">No</option></select>
+      <label class="k" for="f-cover">Cover</label>
+      <select id="f-cover" data-slot="cover" title="Low resolution: the longer side is under the configured size (low_cover_pixels)"><option value="">Any</option><option value="missing">Missing</option><option value="low">Low resolution</option><option value="good">Good resolution</option></select>
+      <span class="k">Lists</span>
+      <span class="more-multis"><span data-slot="more-multis"></span></span>
+      <span class="k">Only</span>
+      <span class="more-checks"><label class="toggle"><input type="checkbox" data-slot="incomplete">Incomplete</label><label class="toggle"><input type="checkbox" data-slot="queued">In the queue</label></span>
+    </div>
+  </div>
   <span class="spacer"></span>
   <button class="primary" data-slot="add">+ Add</button>
 </div>

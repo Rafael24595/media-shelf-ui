@@ -228,6 +228,18 @@ export interface CoverCandidates {
   groups: CoverGroup[];
 }
 
+// CoverList is GET /api/covers (ADR-0039): every cover with its size as shown (0×0 when it
+// could not be read), and the longer side under which a cover is low resolution.
+export interface Cover {
+  name: string;
+  width: number;
+  height: number;
+}
+export interface CoverList {
+  low_below: number;
+  covers: Record<string, Cover>;
+}
+
 // ThumbList is GET /api/thumbs: row id -> version of its cover thumbnail.
 export interface ThumbList {
   thumbs: Record<string, string>;

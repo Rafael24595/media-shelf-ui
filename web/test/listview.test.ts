@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert';
 import { beforeEach, describe, it } from 'node:test';
 
 import {
-  activeFilters, clearFilters, DEFAULT_SIZE, filtered, listFields, matches, pageOf, pageSizes, paging,
+  activeFilters, clearFilters, coverClass, coverSize, DEFAULT_SIZE, filtered, listFields, matches, moreInUse, pageOf, pageSizes, paging,
   parseView, searchedFields, searchFields, searchPlaceholder, selection, sortItems, tableColumns, viewQuery, viewState,
 } from '../src/core/listview.js';
 import { state } from '../src/core/state.js';
@@ -302,5 +302,47 @@ describe('countries (ADR-0020)', () => {
     assert.deepEqual(ids('countries=ES&countries=MX&countries_match=all'), ['MOV-0002']);
     assert.deepEqual(activeFilters('movie', view('movie', 'countries=MX&countries=ES')).map((c) => c.text), ['Country: Mexico or Spain']);
     assert.equal(viewQuery('movie', view('movie', 'countries=GB')), '?countries=GB', 'the URL keeps codes');
+  });
+});
+
+describe('the Cover filter (ADR-0039)', () => {
+  const covers = {
+    'MOV-0001': { name: 'cover.jpg', width: 300, height: 450 },
+    'MOV-0002': { name: 'cover.webp', width: 1400, height: 2100 },
+    'MOV-0004': { name: 'cover.png', width: 0, height: 0 },
+  };
+  const data = () => ({ movie: items({ id: 'MOV-0001' }, { id: 'MOV-0002' }, { id: 'MOV-0003' }, { id: 'MOV-0004' }) });
+  it('classes a cover by its longer side, an unreadable one as low', () => {
+    assert.equal(coverClass(undefined, 1000), 'missing');
+    assert.equal(coverClass(covers['MOV-0001'], 1000), 'low');
+    assert.equal(coverClass({ name: 'c', width: 1000, height: 600 }, 1000), 'good');
+    assert.equal(coverClass(covers['MOV-0004'], 1000), 'low');
+    assert.equal(coverSize(covers['MOV-0001']), '300 × 450');
+    assert.equal(coverSize(covers['MOV-0004']), 'unreadable');
+    assert.equal(coverSize(undefined), '');
+  });
+  it('keeps the items with that kind of cover', () => {
+    resetState({ data: data(), covers: { low_below: 1000, covers } });
+    for (const [cover, ids] of [['missing', ['MOV-0003']], ['low', ['MOV-0001', 'MOV-0004']], ['good', ['MOV-0002']]] as const) {
+      state.view.movie = view('movie', 'cover=' + cover);
+      assert.deepEqual(filtered('movie').map((r) => r.id), ids, cover);
+    }
+  });
+  it('reads and writes the URL, and clears with its chip', () => {
+    const vs = view('movie', 'cover=low');
+    assert.equal(viewQuery('movie', vs), '?cover=low');
+    assert.equal(view('movie', 'cover=blurry').cover, '');
+    activeFilters('movie', vs).find((c) => c.text === 'Cover: low resolution')!.clear();
+    assert.equal(viewQuery('movie', vs), '');
+    const all = view('movie', 'cover=good&q=x');
+    clearFilters(all);
+    assert.equal(viewQuery('movie', all), '');
+  });
+});
+
+describe('moreInUse', () => {
+  it('counts the filters of the panel only', () => {
+    assert.equal(moreInUse(view('movie', 'consumed=true&genre=Drama&q=x')), 0);
+    assert.equal(moreInUse(view('movie', 'reviewed=false&cover=missing&tags=a&countries=ES&incomplete=1&queued=1')), 6);
   });
 });

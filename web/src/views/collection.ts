@@ -6,15 +6,15 @@ import { handleWriteError } from '../components/errors.js';
 import { multiSelect } from '../components/fields.js';
 import { loadReport } from '../components/status.js';
 import { coverPreview, hidePreview } from '../components/cover-preview.js';
-import { api, loadMedia, loadThumbs } from '../core/api.js';
+import { api, loadCovers, loadMedia, loadThumbs } from '../core/api.js';
 import type { Item, ReviewedResponse } from '../core/api-types.js';
 import { $, checkedOf, countBy, list, sameSet, toast, valueOf, year } from '../core/dom.js';
 import { copyFree } from '../core/copies.js';
 import { countryOption } from '../core/countries.js';
 import { CONSUMED_LABEL, label, MEDIA_LABELS, plural, valueLabel } from '../core/labels.js';
 import {
-  activeFilters, clearFilters, filtered, listFields, pageOf, pageSizes, paging, parseView,
-  searchedFields, searchFields, searchPlaceholder, selection, tableColumns, viewQuery, type ListFilter,
+  activeFilters, clearFilters, coverSize, filtered, IN_PANEL, listFields, moreInUse, pageOf, pageSizes, paging,
+  parseView, searchedFields, searchFields, searchPlaceholder, selection, tableColumns, viewQuery, type CoverClass, type ListFilter,
 } from '../core/listview.js';
 import { formatField, loaded, openEntriesFor } from '../core/model.js';
 import { state } from '../core/state.js';
@@ -41,7 +41,7 @@ export function renderCollection(media: string, focusId: string | null = null): 
 
   // filters, search, order and page size replace the current history entry; page changes add
   // one (ADR-0005)
-  const refresh = () => { vs.page = 0; drawTable(); };
+  const refresh = () => { vs.page = 0; drawMore(); drawTable(); };
 
   const consumedLabel = CONSUMED_LABEL[media] || 'Consumed';
   page.text('title', MEDIA_LABELS[media] || media)
@@ -50,6 +50,13 @@ export function renderCollection(media: string, focusId: string | null = null): 
     .prop('incomplete', 'checked', vs.incomplete).on('incomplete', 'change', (e) => { vs.incomplete = checkedOf(e); refresh(); })
     .prop('queued', 'checked', vs.queued).on('queued', 'change', (e) => { vs.queued = checkedOf(e); refresh(); })
     .on('add', 'click', () => openItem(media, null));
+  // the Cover filter needs every cover's size, read once (ADR-0039)
+  page.prop('cover', 'value', vs.cover).toggle('cover', 'on', vs.cover).on('cover', 'change', (e) => {
+    const value = valueOf(e) as CoverClass | '';
+    vs.cover = value;
+    page.toggle('cover', 'on', value);
+    if (value && state.covers === null) void loadCovers().then(refresh); else refresh();
+  });
   for (const key of ['consumed', 'reviewed'] as const) {
     const select = page.slot<HTMLSelectElement>(key);
     page.prop(key, 'value', vs[key]).toggle(key, 'on', vs[key]).on(key, 'change', () => {
@@ -73,7 +80,7 @@ export function renderCollection(media: string, focusId: string | null = null): 
     (f) => label(media, f), { modes: false, selectAll: true, defaults: usual });
   page.attr('search', 'placeholder', searchPlaceholder(media, vs));
   page.replace('search-in', searchIn);
-  page.replace('multis', ...listFields(media).flatMap(([field, text]) => {
+  const multi = ([field, text]: [string, string]): HTMLElement[] => {
     const filter = vs.lists[field];
     if (!filter) return [];
     // values without their copies: a missing item, a game's format (media-shelf ADR-0022, ADR-0024)
@@ -83,7 +90,18 @@ export function renderCollection(media: string, focusId: string | null = null): 
     if (!opts.length) return [];
     // countries are listed with their code too, so either can be typed to find one (ADR-0020)
     return [multiSelect(text, opts, filter, refresh, field === 'countries' ? countryOption : (v) => valueLabel(field, v))];
-  }));
+  };
+  page.replace('multis', ...listFields(media).filter(([f]) => !IN_PANEL.has(f)).flatMap(multi));
+  page.replace('more-multis', ...listFields(media).filter(([f]) => IN_PANEL.has(f)).flatMap(multi));
+  morePanel(page.slot('more-btn'), page.slot('more-panel'));
+
+  // drawMore shows on the More filters button how many of its filters are in use
+  function drawMore(): void {
+    const n = moreInUse(vs);
+    // hidden, not left out (show): the count is drawn again on every change
+    page.text('more-n', n || '').prop('more-n', 'hidden', n === 0).toggle('more-btn', 'on', n > 0);
+  }
+  drawMore();
 
   const goPage = (p: number) => {
     const np = Math.min(Math.max(0, p), pages - 1);
@@ -156,7 +174,7 @@ export function renderCollection(media: string, focusId: string | null = null): 
       })
       .text('id', it.id).href('id', href)
       .text('title', it.edition_title).text('orig', it.original_title).show('orig', it.original_title !== it.edition_title)
-      .prop('cover-icon', 'hidden', !state.thumbs?.[it.id])
+      .prop('cover-icon', 'hidden', !hasCover(it.id)).attr('cover-icon', 'title', coverTitle(it.id))
       .text('creator', list(it.creator).join(', '))
       .text('year', year(it.release_date))
       .show('consumed-yes', it.consumed === 'true').show('consumed-no', it.consumed !== 'true')
@@ -218,8 +236,10 @@ export function renderCollection(media: string, focusId: string | null = null): 
       state.current[media] = focusId;
     }
   }
-  // the cover icons and previews need the thumbnails' list, loaded once and kept up to date
+  // the cover icons need the covers' list and the previews the thumbnails' one, each loaded
+  // once and kept up to date
   if (state.thumbs === null) loadThumbs().then(markCovers);
+  if (state.covers === null) loadCovers().then(() => (vs.cover ? drawTable() : markCovers()));
   drawTable();
   if (focusId) page.slot('table-wrap').querySelector(`tr[data-id="${CSS.escape(focusId)}"]`)?.scrollIntoView({ block: 'center' });
 }
@@ -243,13 +263,54 @@ export async function bulkReviewed(media: string, value: boolean): Promise<void>
   }
 }
 
-// markCovers shows the cover icon on the rows on the page whose item has a thumbnail.
+// hasCover tells whether an item has a cover: by the covers' list, WebP ones included
+// (ADR-0039), or by the thumbnails' until it has loaded.
+const hasCover = (id: string): boolean => Boolean(state.covers ? state.covers.covers[id] : state.thumbs?.[id]);
+
+// coverTitle is the cover icon's tooltip: the cover's size, once the covers' list is loaded.
+const coverTitle = (id: string): string => {
+  const size = coverSize(state.covers?.covers[id]);
+  return size ? `Cover, ${size}` : 'Has a cover';
+};
+
+// markCovers shows the cover icon on the rows on the page whose item has a cover.
 function markCovers(): void {
   for (const tr of document.querySelectorAll<HTMLElement>('#view tr[data-id]')) {
     const icon = tr.querySelector<HTMLElement>('.cover-icon');
-    if (icon) icon.hidden = !state.thumbs?.[tr.dataset.id ?? ''];
+    if (!icon) continue;
+    icon.hidden = !hasCover(tr.dataset.id ?? '');
+    icon.title = coverTitle(tr.dataset.id ?? '');
   }
 }
 
-// a cover changed in an item's drawer: the list of thumbnails and the icons follow
-window.addEventListener('covers-changed', () => loadThumbs().then(markCovers));
+// a cover changed in an item's drawer: the lists of covers and thumbnails and the icons follow
+window.addEventListener('covers-changed', () => { void Promise.all([loadThumbs(), loadCovers()]).then(markCovers); });
+
+// the More filters panel open, if any: one at a time, closed by a click outside it or Escape
+let openMore: { btn: HTMLElement; panel: HTMLElement } | null = null;
+
+function setMore(btn: HTMLElement, panel: HTMLElement, open: boolean): void {
+  if (openMore && openMore.panel !== panel) setMore(openMore.btn, openMore.panel, false);
+  panel.hidden = !open;
+  btn.setAttribute('aria-expanded', String(open));
+  openMore = open ? { btn, panel } : null;
+}
+
+// morePanel makes btn open and close panel. The listeners of the page are added once (below),
+// so drawing the list again does not add more.
+function morePanel(btn: HTMLElement, panel: HTMLElement): void {
+  btn.addEventListener('click', () => setMore(btn, panel, panel.hidden === true));
+}
+
+document.addEventListener('mousedown', (e) => {
+  if (!openMore || !openMore.btn.isConnected) { openMore = null; return; }
+  const t = e.target as Node;
+  if (!openMore.panel.contains(t) && !openMore.btn.contains(t)) setMore(openMore.btn, openMore.panel, false);
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || !openMore) return;
+  const { btn, panel } = openMore;
+  const inside = panel.contains(document.activeElement);
+  setMore(btn, panel, false);
+  if (inside) btn.focus();
+});

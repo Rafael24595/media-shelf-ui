@@ -2,7 +2,7 @@
 // shows (filters, search, order), paging, and the active-filter chips. No DOM:
 // views/collection.ts draws it.
 
-import type { Item } from './api-types.js';
+import type { Cover, Item } from './api-types.js';
 import { copyFree } from './copies.js';
 import { fold, list } from './dom.js';
 import { countriesText } from './countries.js';
@@ -25,12 +25,28 @@ export interface ListView {
   reviewed: '' | 'true' | 'false';
   incomplete: boolean;      // only items missing something
   queued: boolean;          // only items with open review entries
+  cover: '' | CoverClass;   // only items with no cover, or a cover of low or good resolution (ADR-0039)
   lists: Record<string, ListFilter>; // list column -> its filter
   sort: string;             // a tableColumns key
   dir: 1 | -1;
   page: number;             // 0-based
   size: number;             // rows per page
 }
+
+// CoverClass is what an item's cover is, for the Cover filter (ADR-0039).
+export type CoverClass = 'missing' | 'low' | 'good';
+const COVER_CLASSES: CoverClass[] = ['missing', 'low', 'good'];
+export const COVER_LABELS: Record<CoverClass, string> = { missing: 'missing', low: 'low resolution', good: 'good resolution' };
+
+// coverClass says what a cover is: none, or low resolution when its longer side is under
+// lowBelow (a cover whose size could not be read, 0×0, counts as low: it needs a look).
+export function coverClass(cover: Cover | undefined, lowBelow: number): CoverClass {
+  if (!cover) return 'missing';
+  return Math.max(cover.width, cover.height) < lowBelow ? 'low' : 'good';
+}
+
+// coverSize is a cover's size as the cover icon's tooltip and the preview say it.
+export const coverSize = (c: Cover | undefined): string => (c ? (c.width ? `${c.width} × ${c.height}` : 'unreadable') : '');
 
 // Chip is one active filter: what it shows and how to clear it.
 export interface Chip {
@@ -86,6 +102,15 @@ export function tableColumns(media: string): [key: string, title: string][] {
   ];
 }
 
+// IN_PANEL are the list filters shown under More filters, not in the toolbar (ADR-0039).
+export const IN_PANEL = new Set(['tags', 'missing_items', 'countries']);
+
+// moreInUse counts the filters of the More filters panel that are in use, for its button.
+export function moreInUse(vs: ListView): number {
+  const lists = Object.entries(vs.lists).filter(([f, l]) => IN_PANEL.has(f) && l.values.size).length;
+  return lists + [vs.reviewed, vs.cover, vs.incomplete, vs.queued].filter(Boolean).length;
+}
+
 // listFields are the list filters that apply to a media type (it has the column).
 export function listFields(media: string): [field: string, title: string][] {
   const names = new Set(columns(media).map((c) => c.name));
@@ -96,7 +121,7 @@ export function listFields(media: string): [field: string, title: string][] {
 // default. List filter values are kept even if no row has them, so the chip shows why the
 // list is empty instead of the filter silently disappearing.
 //   q, in=<column> (repeatable: where q looks), consumed=true|false, reviewed=true|false,
-//   incomplete=1, queued=1,
+//   incomplete=1, queued=1, cover=missing|low|good,
 //   <field>=value (repeatable) and <field>_match=all for formats, platform, genre, tags,
 //   missing_items, countries (codes); sort=<column>, order=desc, page=N (1-based), size=N
 export function parseView(media: string, params: URLSearchParams): ListView {
@@ -106,6 +131,7 @@ export function parseView(media: string, params: URLSearchParams): ListView {
     q: params.get('q') || '', searchIn: new Set(params.getAll('in').filter((f) => searchFields(media).includes(f))),
     consumed: bool('consumed'), reviewed: bool('reviewed'),
     incomplete: params.get('incomplete') === '1', queued: params.get('queued') === '1',
+    cover: COVER_CLASSES.find((c) => c === params.get('cover')) ?? '',
     lists: {}, sort: 'id', dir: params.get('order') === 'desc' ? -1 : 1,
     page: Math.max(0, posInt('page') - 1), size: posInt('size') || DEFAULT_SIZE,
   };
@@ -126,6 +152,7 @@ export function viewQuery(media: string, vs: ListView): string {
   if (vs.reviewed) p.set('reviewed', vs.reviewed);
   if (vs.incomplete) p.set('incomplete', '1');
   if (vs.queued) p.set('queued', '1');
+  if (vs.cover) p.set('cover', vs.cover);
   for (const [field] of listFields(media)) {
     const f = vs.lists[field];
     if (!f || !f.values.size) continue;
@@ -151,14 +178,16 @@ export function selection(media: string): Set<string> {
 }
 
 // matches tells whether an item passes the filters and search of vs; searched are the fields
-// the search looks in (searchedFields), inQueue(id) tells whether it has open review entries.
-export function matches(item: Item, vs: ListView, searched: string[], inQueue: (id: string) => boolean): boolean {
+// the search looks in (searchedFields), inQueue(id) tells whether it has open review entries
+// and coverOf(id) what its cover is.
+export function matches(item: Item, vs: ListView, searched: string[], inQueue: (id: string) => boolean, coverOf: (id: string) => CoverClass = () => 'missing'): boolean {
   const q = fold(vs.q.trim());
   if (q && !fold(searched.map((f) => searchText(item, f)).join(' ')).includes(q)) return false;
   if (vs.consumed && item.consumed !== vs.consumed) return false;
   if (vs.reviewed && item.reviewed !== vs.reviewed) return false;
   if (vs.incomplete && !item.missing_items) return false;
   if (vs.queued && !inQueue(item.id)) return false;
+  if (vs.cover && coverOf(item.id) !== vs.cover) return false;
   for (const [field, f] of Object.entries(vs.lists)) {
     if (!f.values.size) continue;
     // a missing item counts whatever its copy, and a game's format whatever its platform
@@ -185,7 +214,9 @@ export function filtered(media: string): Item[] {
   const vs = viewState(media);
   const inQueue = (id: string) => openEntriesFor(id).length > 0;
   const searched = searchedFields(media, vs);
-  return sortItems((state.data[media]?.items ?? []).filter((it) => matches(it, vs, searched, inQueue)), vs.sort, vs.dir);
+  const covers = state.covers?.covers ?? {};
+  const coverOf = (id: string) => coverClass(covers[id], state.covers?.low_below ?? 0);
+  return sortItems((state.data[media]?.items ?? []).filter((it) => matches(it, vs, searched, inQueue, coverOf)), vs.sort, vs.dir);
 }
 
 // paging works out the pages for total rows: their number (at least one), the current page
@@ -224,6 +255,7 @@ export function activeFilters(media: string, vs: ListView): Chip[] {
   }
   if (vs.incomplete) chips.push({ text: 'Incomplete', clear: () => (vs.incomplete = false) });
   if (vs.queued) chips.push({ text: 'In the queue', clear: () => (vs.queued = false) });
+  if (vs.cover) chips.push({ text: `Cover: ${COVER_LABELS[vs.cover]}`, clear: () => (vs.cover = '') });
   return chips;
 }
 
@@ -231,6 +263,6 @@ export function activeFilters(media: string, vs: ListView): Chip[] {
 // page size stay.
 export function clearFilters(vs: ListView): void {
   vs.searchIn.clear();
-  Object.assign(vs, { q: '', consumed: '', reviewed: '', queued: false, incomplete: false });
+  Object.assign(vs, { q: '', consumed: '', reviewed: '', queued: false, incomplete: false, cover: '' });
   for (const f of Object.values(vs.lists)) { f.values.clear(); f.all = false; }
 }

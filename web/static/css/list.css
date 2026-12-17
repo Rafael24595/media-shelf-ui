@@ -85,3 +85,13 @@ td.check, th.check { width: 32px; text-align: center; cursor: default; }
 .cover-preview { position: fixed; z-index: 50; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--control-radius); box-shadow: 0 6px 24px rgba(0, 0, 0, .18); pointer-events: none; }
 .cover-preview[hidden] { display: none; }
 .cover-preview img { display: block; border-radius: 3px; }
+.cover-preview .size { font-size: 11px; color: var(--muted); text-align: center; margin-top: 3px; font-variant-numeric: tabular-nums; }
+/* More filters (ADR-0039): a panel under its button, label and control in two columns */
+.more { position: relative; }
+.more-panel {
+  position: absolute; top: calc(100% + 4px); left: 0; z-index: 14; min-width: 300px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 12px;
+  display: grid; grid-template-columns: auto 1fr; gap: 10px 12px; align-items: center;
+}
+.more-panel .k { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.more-multis, .more-checks { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }

@@ -5,6 +5,7 @@
 
 import { $, el } from '../core/dom.js';
 import { previewPlace, thumbURL } from '../core/images.js';
+import { coverSize } from '../core/listview.js';
 import { state } from '../core/state.js';
 
 // DELAY keeps the preview from flashing while the pointer crosses the table.
@@ -12,6 +13,8 @@ const DELAY = 300;
 // SIZE is the largest the preview is shown (CSS pixels); the thumbnail has twice that.
 const WIDTH = 180;
 const HEIGHT = 270;
+// SIZE_LINE is the height of the line with the cover's size under the picture.
+const SIZE_LINE = 17;
 
 let box: HTMLElement | null = null; // the single preview element, made on first use
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -19,7 +22,7 @@ let showing = 0;   // increases on every show/hide, so a late image load is igno
 
 function preview(): HTMLElement {
   if (!box) {
-    box = el('div', { class: 'cover-preview', role: 'img', hidden: true }, el('img', { alt: '' }));
+    box = el('div', { class: 'cover-preview', role: 'img', hidden: true }, el('img', { alt: '' }), el('div', { class: 'size' }));
     document.body.append(box);
     // anything that moves the page under the box hides it
     for (const ev of ['scroll', 'resize']) window.addEventListener(ev, hidePreview, { capture: true, passive: true });
@@ -50,7 +53,10 @@ function showPreview(anchor: HTMLElement, id: string, title: string): void {
     shown.width = w;
     shown.height = h;
     b.setAttribute('aria-label', 'Cover of ' + title);
-    const at = previewPlace(anchor.getBoundingClientRect(), w, h, window.innerWidth, window.innerHeight);
+    // the cover's own size, not the thumbnail's (ADR-0039), on a line under it
+    const size = coverSize(state.covers?.covers[id]);
+    $('.size', b).textContent = size;
+    const at = previewPlace(anchor.getBoundingClientRect(), w, h + (size ? SIZE_LINE : 0), window.innerWidth, window.innerHeight);
     b.style.left = `${at.left}px`;
     b.style.top = `${at.top}px`;
     b.hidden = false;
