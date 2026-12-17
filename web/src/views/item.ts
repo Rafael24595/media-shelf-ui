@@ -30,6 +30,9 @@ export interface ItemOptions {
   create?: (fields: Fields, version: string) => Promise<ItemResponse>;
 }
 
+// IMAGES_WAIT is how long an item's form waits for its images before showing without them.
+const IMAGES_WAIT = 400;
+
 export function openItem(media: string, id: string | null, opts: ItemOptions = {}): void {
   const data = loaded(media);
   const original = id ? data.items.find((x) => x.id === id) ?? null : null;
@@ -86,10 +89,19 @@ export function openItem(media: string, id: string | null, opts: ItemOptions = {
   form.text('queue-title', `Pending in the review queue (${entries.length}):`);
   for (const e of entries) form.add('queue', 'entry', (row) => row.text('link', e.id).href('link', `/queue?status=all&q=${e.id}`).text('question', e.question));
   form.show('queue', entries.length > 0);
-  // images load on their own; the slot stays empty when there are none to offer
+  // images load on their own; the slot stays empty when there are none to offer. The section
+  // goes above the fields: put in once they show, it would move them, and a list opened in
+  // the meantime closes as its field moves. So the form shows once it is in, or after
+  // IMAGES_WAIT when it takes longer.
   const imagesSlot = form.slot('images');
   if (original) {
-    itemImages(media, original.id).then((node) => { if (node && imagesSlot.isConnected) imagesSlot.replaceWith(node); });
+    const body = $('#drawer .body');
+    body.style.visibility = 'hidden';
+    const show = () => { body.style.visibility = ''; };
+    const late = setTimeout(show, IMAGES_WAIT);
+    itemImages(media, original.id)
+      .then((node) => { if (node && imagesSlot.isConnected) imagesSlot.replaceWith(node); })
+      .finally(() => { clearTimeout(late); show(); });
   }
   state.drawerItem = original ? `${media}/${original.id}` : null;
   if (original) {
