@@ -29,9 +29,11 @@
         <div class="icand-group" data-slot="box">
           <div class="icand-head"><strong data-slot="name"></strong> <span class="meta" data-slot="note"></span></div>
           <div class="iimages-list" data-slot="candidates">
+            <!-- loaded at once, not lazily: a candidate shows only after its image loads, and a
+                 lazy image that is not shown never loads (images.ts) -->
             <template data-slot="candidate">
               <figure class="icand" data-slot="fig">
-                <a class="thumb" target="_blank" rel="noopener noreferrer" data-slot="link"><img loading="lazy" decoding="async" alt="" data-slot="img"></a>
+                <a class="thumb" target="_blank" rel="noopener noreferrer" data-slot="link"><img decoding="async" alt="" data-slot="img"></a>
                 <figcaption>
                   <div class="icand-title" data-slot="title"></div>
                   <div class="meta" data-slot="note"></div>

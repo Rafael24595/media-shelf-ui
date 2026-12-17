@@ -105,8 +105,16 @@ export async function itemImages(media: string, id: string): Promise<HTMLElement
     const groups = r.body.groups;
     const nothing = noCandidates(groups);
     if (nothing) { toast(nothing, groups.some((g) => g.error) || !groups.length ? 'err' : ''); return; }
-    // the count of each group and of the whole follow the candidates whose image loads
-    const shown = () => sec.slot('groups').querySelectorAll('figure').length;
+    // a candidate shows once its image has loaded, and goes if it fails: the found list stays
+    // hidden until one shows, and when none does there is nothing found; the count of each
+    // group and of the whole follow them
+    const showing = 'figure:not([hidden])';
+    const shown = () => sec.slot('groups').querySelectorAll(showing).length;
+    let waiting = groups.reduce((n, g) => n + g.candidates.length, 0);
+    const settled = (count: () => void) => {
+      count();
+      if (--waiting === 0 && shown() === 0) toast('No cover found: the images found could not be loaded', 'err');
+    };
     const total = () => {
       const n = shown();
       sec.slot('found').hidden = n === 0;
@@ -117,7 +125,7 @@ export async function itemImages(media: string, id: string): Promise<HTMLElement
         // the copy is emptied once on the page: later changes go through its element
         const gf = new Fragment(copy.slot('box'));
         const count = () => {
-          const n = gf.slot('candidates').querySelectorAll('figure').length;
+          const n = gf.slot('candidates').querySelectorAll(showing).length;
           gf.text('name', groupTitle(g, n)).text('note', groupNote(g, n));
           gf.slot('candidates').hidden = n === 0;
           total();
@@ -126,7 +134,10 @@ export async function itemImages(media: string, id: string): Promise<HTMLElement
         gf.slot('notice').hidden = !g.notice || !g.candidates.length;
         for (const c of g.candidates) {
           gf.add('candidates', 'candidate', (f) => {
-            removeOnError(f.slot('img'), f.slot('fig'), count);
+            const fig = f.slot('fig');
+            fig.hidden = true;
+            f.slot('img').addEventListener('load', () => { fig.hidden = false; settled(count); }, { once: true });
+            removeOnError(f.slot('img'), fig, () => settled(count));
             f.attr('img', 'src', previewURL(c)).attr('img', 'alt', c.title)
               .text('title', c.title).text('note', candidateNote(c))
               .attr('link', 'title', 'See on ' + c.source)
