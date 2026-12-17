@@ -274,3 +274,9 @@ export function clearFilters(vs: ListView): void {
   Object.assign(vs, { q: '', consumed: '', reviewed: '', queued: false, incomplete: false, cover: '', favorite: false });
   for (const f of Object.values(vs.lists)) { f.values.clear(); f.all = false; }
 }
+
+// titleHead and titleLast split a title before its last word (titleHead keeps the space),
+// for the table to keep the last word with the cover icon.
+const lastSpace = (t: string): number => t.trimEnd().lastIndexOf(' ');
+export const titleHead = (t = ''): string => t.slice(0, lastSpace(t) + 1);
+export const titleLast = (t = ''): string => t.slice(lastSpace(t) + 1);

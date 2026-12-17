@@ -13,7 +13,7 @@ import { copyFree } from '../core/copies.js';
 import { countryOption } from '../core/countries.js';
 import { CONSUMED_LABEL, label, MEDIA_LABELS, plural, valueLabel } from '../core/labels.js';
 import {
-  activeFilters, clearFilters, coverSize, filtered, hasFavorites, IN_PANEL, listFields, moreInUse, pageOf, pageSizes, paging,
+  activeFilters, clearFilters, coverSize, filtered, hasFavorites, IN_PANEL, titleHead, titleLast, listFields, moreInUse, pageOf, pageSizes, paging,
   parseView, searchedFields, searchFields, searchPlaceholder, selection, tableColumns, viewQuery, viewState, type CoverClass, type ListFilter,
 } from '../core/listview.js';
 import { formatField, loaded, openEntriesFor } from '../core/model.js';
@@ -183,7 +183,8 @@ export function renderCollection(media: string, focusId: string | null = null): 
         drawSelection();
       })
       .text('id', it.id).href('id', href)
-      .text('title', it.edition_title).text('orig', it.original_title).show('orig', it.original_title !== it.edition_title)
+      // the last word goes with the cover icon, so the icon never wraps onto a line of its own
+      .text('title', titleHead(it.edition_title)).text('title-last', titleLast(it.edition_title)).text('orig', it.original_title).show('orig', it.original_title !== it.edition_title)
       .prop('cover-icon', 'hidden', !hasCover(it.id)).attr('cover-icon', 'title', coverTitle(it.id))
       .text('creator', list(it.creator).join(', '))
       .text('year', year(it.release_date))

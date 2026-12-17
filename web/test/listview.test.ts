@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert';
 import { beforeEach, describe, it } from 'node:test';
 
 import {
-  activeFilters, clearFilters, coverClass, hasFavorites, coverSize, DEFAULT_SIZE, filtered, listFields, matches, moreInUse, pageOf, pageSizes, paging,
+  activeFilters, clearFilters, coverClass, hasFavorites, titleHead, titleLast, coverSize, DEFAULT_SIZE, filtered, listFields, matches, moreInUse, pageOf, pageSizes, paging,
   parseView, searchedFields, searchFields, searchPlaceholder, selection, sortItems, tableColumns, viewQuery, viewState,
 } from '../src/core/listview.js';
 import { state } from '../src/core/state.js';
@@ -365,5 +365,13 @@ describe('the Favourites filter (ADR-0040)', () => {
     const sch = state.schema!;
     sch.core_columns = sch.core_columns.filter((c) => c.name !== 'favorite');
     assert.equal(hasFavorites('movie'), false);
+  });
+});
+
+describe('titleHead and titleLast', () => {
+  it('split a title before its last word', () => {
+    assert.deepEqual([titleHead('Descubriendo a Forrester'), titleLast('Descubriendo a Forrester')], ['Descubriendo a ', 'Forrester']);
+    assert.deepEqual([titleHead('Alien'), titleLast('Alien')], ['', 'Alien']);
+    assert.deepEqual([titleHead(''), titleLast(undefined)], ['', '']);
   });
 });

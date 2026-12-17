@@ -44,6 +44,11 @@ td .orig { display: block; font-size: 12px; color: var(--muted); }
 /* the favourites' stars (ADR-0040): a narrow column of their own, after the checkboxes;
    ☆ shows only on hovering over the row or reaching it by keyboard, ★ always */
 th.favcol, td.favcol { width: 22px; padding-left: 0; padding-right: 0; text-align: center; vertical-align: middle; }
+/* the column's heading: a faint star, so the column says what it is */
+th.favcol { color: var(--muted); opacity: .6; font-weight: normal; cursor: default; }
+/* the same star everywhere: the monospaced fonts of some themes draw it small or not at all */
+th.favcol, #view td button.fav { font-family: "Segoe UI Symbol", "Segoe UI", "DejaVu Sans", "Noto Sans Symbols 2", sans-serif; font-size: 15px; }
+th.favcol .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* by id, to win over the themes' button rules (bevels, gradients…): it is a glyph, not a button */
 #view td button.fav, #view td button.fav:hover, #view td button.fav:active {
   width: 22px; min-width: 0; min-height: 0; margin: 0; padding: 0;
@@ -95,6 +100,7 @@ td.check, th.check { width: 32px; text-align: center; cursor: default; }
 .pagenum { width: 64px; min-height: 28px; text-align: center; }
 
 /* cover icon and preview (ADR-0017) */
+.ttl .ttl-end { white-space: nowrap; } /* the last word and the cover icon, together */
 .ttl .cover-icon { display: inline-flex; vertical-align: -1px; margin-left: 6px; color: var(--muted); }
 .ttl .cover-icon[hidden] { display: none; }
 .cover-preview { position: fixed; z-index: 50; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--control-radius); box-shadow: 0 6px 24px rgba(0, 0, 0, .18); pointer-events: none; }
