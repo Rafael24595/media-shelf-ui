@@ -20,10 +20,10 @@ a cover.
 
 ### 1. The common filters stay in the toolbar; the rest go to a panel
 
-- The toolbar keeps the search, where it looks, Watched (or Read…), the format or platform
-  and the genre: what is used to find something.
+- The toolbar keeps the search, where it looks, Watched (or Read…), Reviewed and the format
+  or platform: what is used day to day (Reviewed to go through the rows still to check).
 - **More filters** opens a panel under its button, not a modal dialog: the table stays visible
-  and changes as filters are set. It holds Reviewed, the tag, missing and country filters,
+  and changes as filters are set. It holds the genre, tag, missing and country filters,
   Incomplete, In the queue and Cover, as label and control rows. The button shows how many of
   its filters are in use; clicking outside the panel or Escape closes it.
 - The chips under the toolbar keep naming every filter in use, wherever it is set, so a filter

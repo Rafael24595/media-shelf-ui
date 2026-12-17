@@ -108,12 +108,12 @@ export function tableColumns(media: string): [key: string, title: string][] {
 export const hasFavorites = (media: string): boolean => columns(media).some((c) => c.name === 'favorite');
 
 // IN_PANEL are the list filters shown under More filters, not in the toolbar (ADR-0039).
-export const IN_PANEL = new Set(['tags', 'missing_items', 'countries']);
+export const IN_PANEL = new Set(['genre', 'tags', 'missing_items', 'countries']);
 
 // moreInUse counts the filters of the More filters panel that are in use, for its button.
 export function moreInUse(vs: ListView): number {
   const lists = Object.entries(vs.lists).filter(([f, l]) => IN_PANEL.has(f) && l.values.size).length;
-  return lists + [vs.reviewed, vs.cover, vs.incomplete, vs.queued].filter(Boolean).length;
+  return lists + [vs.cover, vs.incomplete, vs.queued].filter(Boolean).length;
 }
 
 // listFields are the list filters that apply to a media type (it has the column).

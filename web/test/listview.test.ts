@@ -342,8 +342,8 @@ describe('the Cover filter (ADR-0039)', () => {
 
 describe('moreInUse', () => {
   it('counts the filters of the panel only', () => {
-    assert.equal(moreInUse(view('movie', 'consumed=true&genre=Drama&q=x')), 0);
-    assert.equal(moreInUse(view('movie', 'reviewed=false&cover=missing&tags=a&countries=ES&incomplete=1&queued=1')), 6);
+    assert.equal(moreInUse(view('movie', 'consumed=true&reviewed=false&q=x')), 0);
+    assert.equal(moreInUse(view('movie', 'genre=Drama&cover=missing&tags=a&countries=ES&incomplete=1&queued=1')), 6);
   });
 });
 
