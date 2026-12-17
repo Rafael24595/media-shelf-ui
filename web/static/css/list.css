@@ -55,7 +55,10 @@ th.favcol .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; c
   border: none; border-radius: 0; background: none; box-shadow: none; text-shadow: none; filter: none;
   font-size: 15px; line-height: 1.2; color: var(--muted); cursor: pointer; visibility: hidden;
 }
-#view tr:hover td button.fav, #view td button.fav:focus-visible, #view td button.fav.on { visibility: visible; }
+/* ☆ always there but faint, so the column reads as one to click; full on hovering its row.
+   The dark themes set --fav-faint higher: on black a faint star is lost */
+#view td button.fav { visibility: visible; opacity: var(--fav-faint, .3); }
+#view tr:hover td button.fav, #view td button.fav:focus-visible, #view td button.fav.on { opacity: 1; }
 #view td button.fav.on, #view td button.fav:hover { color: var(--fav); }
 .fav-filter { display: inline-flex; gap: 5px; align-items: center; }
 .fav-filter .star { color: var(--muted); }

@@ -14,8 +14,9 @@ made shorter (ADR-0039) and the table has little room left.
 
 1. **A star in a narrow column of its own**, after the checkboxes, with no visible title
    (beside the title it looked cramped and out of line with its heading): ★ on a favourite;
-   ☆ on any other row, seen only on hovering over the row or reaching the star by keyboard, so
-   the table is not filled with grey stars. The column's heading is a faint ★ (named
+   ☆ on any other row, always there but faint (brighter on the dark themes) and full on
+   hovering over the row or reaching the star by keyboard: the column reads as one to click,
+   and the favourites still stand out. The column's heading is a faint ★ (named
    Favourite for screen readers), so the column says what it is; the stars use one font in
    every theme, as some themes' monospaced fonts draw them small.
 2. **A click on the star marks or unmarks the item at once**, without opening it: a write of

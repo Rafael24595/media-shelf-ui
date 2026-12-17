@@ -13,7 +13,8 @@
   --ok: #3dff3d;
   --ok-soft: #002600;
   --warn: #ffb000;
-  --fav: var(--warn);
+  --fav: var(--accent); /* the theme's yellow, as its links */
+  --fav-faint: .5; /* the empty stars, on a dark background (list.css) */
   --warn-soft: #2e2000;
   --err: #ff6b6b;
   --err-soft: #330000;

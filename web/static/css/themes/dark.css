@@ -13,6 +13,7 @@
   --ok-soft: #1c2e22;
   --warn: #f0a24b;
   --fav: #f2c14e;
+  --fav-faint: .5; /* the empty stars, on a dark background (list.css) */
   --warn-soft: #33281a;
   --err: #f07171;
   --err-soft: #3a1f22;
