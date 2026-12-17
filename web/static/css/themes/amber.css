@@ -13,6 +13,7 @@
   --ok: #ffd27a;
   --ok-soft: #2e2100;
   --warn: #ff8c1a;
+  --fav: var(--warn);
   --warn-soft: #331a00;
   --err: #ff5a36;
   --err-soft: #330d05;

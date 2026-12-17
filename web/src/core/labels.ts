@@ -8,7 +8,7 @@ export const FIELD_LABELS: Record<string, string> = {
   consumed: 'Consumed', condition: 'Condition', missing_items: 'Missing', rating: 'Rating', tags: 'Tags',
   notes: 'Notes', reviewed: 'Reviewed', platform: 'Platform', isbn: 'ISBN', publisher: 'Publisher',
   pages: 'Pages', series_type: 'Type', seasons: 'Seasons', actors: 'Actors', countries: 'Countries',
-  edition_types: 'Edition',
+  edition_types: 'Edition', favorite: 'Favourite',
 };
 
 export const CREATOR_LABEL: Record<string, string> = {

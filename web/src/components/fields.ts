@@ -170,7 +170,9 @@ export function fieldControl(media: string, col: Column, value: string | undefin
   const v = vocab(col, media);
   if (col.type === 'id') return el('div', { class: 'mono', style: 'padding-top:6px' }, value || '(assigned on save)');
   if (col.type === 'boolean') {
-    return el('label', { class: 'toggle' }, el('input', { type: 'checkbox', checked: value === 'true', onchange: (e: Event) => set(String(checkedOf(e))) }), 'Yes');
+    // an optional one writes true or nothing, which counts as false: a favourite (media-shelf ADR-0028)
+    const off = col.required ? 'false' : '';
+    return el('label', { class: 'toggle' }, el('input', { type: 'checkbox', checked: value === 'true', onchange: (e: Event) => set(checkedOf(e) ? 'true' : off) }), 'Yes');
   }
   if (col.name === 'condition') {
     const scale = (schema().vocabularies.condition_scale ?? {}) as Record<string, string>;

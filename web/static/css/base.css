@@ -14,6 +14,7 @@
   --ok: #2b8a3e;
   --ok-soft: #e6f4ea;
   --warn: #b35c00;
+  --fav: #d49b00; /* the favourites' star (ADR-0040); themes of few colours set their own */
   --warn-soft: #fff1e0;
   --err: #c92a2a;
   --err-soft: #fdeaea;

@@ -26,6 +26,7 @@ export interface ListView {
   incomplete: boolean;      // only items missing something
   queued: boolean;          // only items with open review entries
   cover: '' | CoverClass;   // only items with no cover, or a cover of low or good resolution (ADR-0039)
+  favorite: boolean;        // only the owner's favourites (ADR-0040)
   lists: Record<string, ListFilter>; // list column -> its filter
   sort: string;             // a tableColumns key
   dir: 1 | -1;
@@ -102,6 +103,10 @@ export function tableColumns(media: string): [key: string, title: string][] {
   ];
 }
 
+// hasFavorites tells whether a media type's rows can be favourites (media-shelf ADR-0028):
+// data at an older schema have no such column.
+export const hasFavorites = (media: string): boolean => columns(media).some((c) => c.name === 'favorite');
+
 // IN_PANEL are the list filters shown under More filters, not in the toolbar (ADR-0039).
 export const IN_PANEL = new Set(['tags', 'missing_items', 'countries']);
 
@@ -121,7 +126,7 @@ export function listFields(media: string): [field: string, title: string][] {
 // default. List filter values are kept even if no row has them, so the chip shows why the
 // list is empty instead of the filter silently disappearing.
 //   q, in=<column> (repeatable: where q looks), consumed=true|false, reviewed=true|false,
-//   incomplete=1, queued=1, cover=missing|low|good,
+//   incomplete=1, queued=1, cover=missing|low|good, favorite=1,
 //   <field>=value (repeatable) and <field>_match=all for formats, platform, genre, tags,
 //   missing_items, countries (codes); sort=<column>, order=desc, page=N (1-based), size=N
 export function parseView(media: string, params: URLSearchParams): ListView {
@@ -131,7 +136,7 @@ export function parseView(media: string, params: URLSearchParams): ListView {
     q: params.get('q') || '', searchIn: new Set(params.getAll('in').filter((f) => searchFields(media).includes(f))),
     consumed: bool('consumed'), reviewed: bool('reviewed'),
     incomplete: params.get('incomplete') === '1', queued: params.get('queued') === '1',
-    cover: COVER_CLASSES.find((c) => c === params.get('cover')) ?? '',
+    cover: COVER_CLASSES.find((c) => c === params.get('cover')) ?? '', favorite: params.get('favorite') === '1',
     lists: {}, sort: 'id', dir: params.get('order') === 'desc' ? -1 : 1,
     page: Math.max(0, posInt('page') - 1), size: posInt('size') || DEFAULT_SIZE,
   };
@@ -153,6 +158,7 @@ export function viewQuery(media: string, vs: ListView): string {
   if (vs.incomplete) p.set('incomplete', '1');
   if (vs.queued) p.set('queued', '1');
   if (vs.cover) p.set('cover', vs.cover);
+  if (vs.favorite) p.set('favorite', '1');
   for (const [field] of listFields(media)) {
     const f = vs.lists[field];
     if (!f || !f.values.size) continue;
@@ -188,6 +194,7 @@ export function matches(item: Item, vs: ListView, searched: string[], inQueue: (
   if (vs.incomplete && !item.missing_items) return false;
   if (vs.queued && !inQueue(item.id)) return false;
   if (vs.cover && coverOf(item.id) !== vs.cover) return false;
+  if (vs.favorite && item.favorite !== 'true') return false;
   for (const [field, f] of Object.entries(vs.lists)) {
     if (!f.values.size) continue;
     // a missing item counts whatever its copy, and a game's format whatever its platform
@@ -245,6 +252,7 @@ export function activeFilters(media: string, vs: ListView): Chip[] {
     const where = vs.searchIn.size ? ` in ${[...vs.searchIn].map((f) => label(media, f)).join(', ')}` : '';
     chips.push({ text: `“${vs.q}”${where}`, clear: () => { vs.q = ''; vs.searchIn.clear(); } });
   }
+  if (vs.favorite) chips.push({ text: 'Favourites', clear: () => (vs.favorite = false) });
   if (vs.consumed) chips.push({ text: `${CONSUMED_LABEL[media]}: ${yesNo(vs.consumed)}`, clear: () => (vs.consumed = '') });
   if (vs.reviewed) chips.push({ text: `Reviewed: ${yesNo(vs.reviewed)}`, clear: () => (vs.reviewed = '') });
   for (const [field, title] of listFields(media)) {
@@ -263,6 +271,6 @@ export function activeFilters(media: string, vs: ListView): Chip[] {
 // page size stay.
 export function clearFilters(vs: ListView): void {
   vs.searchIn.clear();
-  Object.assign(vs, { q: '', consumed: '', reviewed: '', queued: false, incomplete: false, cover: '' });
+  Object.assign(vs, { q: '', consumed: '', reviewed: '', queued: false, incomplete: false, cover: '', favorite: false });
   for (const f of Object.values(vs.lists)) { f.values.clear(); f.all = false; }
 }

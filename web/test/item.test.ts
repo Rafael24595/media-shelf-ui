@@ -27,7 +27,7 @@ describe('changedItemFields', () => {
     assert.equal(fields.id, undefined);
     assert.equal(fields.original_title, 'Alien');
     assert.equal(fields.genre, '');
-    assert.equal(Object.keys(fields).length, 12); // the 13 columns of a movie, without the id
+    assert.equal(Object.keys(fields).length, 13); // the 14 columns of a movie, without the id
   });
   it('sends only what changed in an existing item', () => {
     const original = { id: 'MOV-0001', original_title: 'Alien', genre: 'Horror', consumed: 'true' };
@@ -72,6 +72,9 @@ describe('formSections', () => {
     assert.ok(section('video_game', 'Edition').includes('platform'));
     assert.ok(section('video_game', 'Copy').includes('formats'));
     assert.ok(section('movie', 'Edition').includes('formats'), 'a movie\'s formats name its copies');
+  });
+  it('puts the favourite by the rating, though it is last in the schema (media-shelf ADR-0028)', () => {
+    assert.deepEqual(section('movie', 'Personal'), ['consumed', 'favorite', 'tags', 'notes', 'reviewed']);
   });
   it('leaves the columns it does not name, extra ones included, in Content', () => {
     const content = section('movie', 'Content');

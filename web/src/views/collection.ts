@@ -7,14 +7,14 @@ import { multiSelect } from '../components/fields.js';
 import { loadReport } from '../components/status.js';
 import { coverPreview, hidePreview } from '../components/cover-preview.js';
 import { api, loadCovers, loadMedia, loadThumbs } from '../core/api.js';
-import type { Item, ReviewedResponse } from '../core/api-types.js';
+import type { Item, ItemResponse, ReviewedResponse } from '../core/api-types.js';
 import { $, checkedOf, countBy, list, sameSet, toast, valueOf, year } from '../core/dom.js';
 import { copyFree } from '../core/copies.js';
 import { countryOption } from '../core/countries.js';
 import { CONSUMED_LABEL, label, MEDIA_LABELS, plural, valueLabel } from '../core/labels.js';
 import {
-  activeFilters, clearFilters, coverSize, filtered, IN_PANEL, listFields, moreInUse, pageOf, pageSizes, paging,
-  parseView, searchedFields, searchFields, searchPlaceholder, selection, tableColumns, viewQuery, type CoverClass, type ListFilter,
+  activeFilters, clearFilters, coverSize, filtered, hasFavorites, IN_PANEL, listFields, moreInUse, pageOf, pageSizes, paging,
+  parseView, searchedFields, searchFields, searchPlaceholder, selection, tableColumns, viewQuery, viewState, type CoverClass, type ListFilter,
 } from '../core/listview.js';
 import { formatField, loaded, openEntriesFor } from '../core/model.js';
 import { state } from '../core/state.js';
@@ -50,6 +50,16 @@ export function renderCollection(media: string, focusId: string | null = null): 
     .prop('incomplete', 'checked', vs.incomplete).on('incomplete', 'change', (e) => { vs.incomplete = checkedOf(e); refresh(); })
     .prop('queued', 'checked', vs.queued).on('queued', 'change', (e) => { vs.queued = checkedOf(e); refresh(); })
     .on('add', 'click', () => openItem(media, null));
+  // only the favourites (ADR-0040); data without the column have none to show
+  const favorites = hasFavorites(media);
+  page.show('favs', favorites);
+  if (favorites) {
+    page.attr('favs', 'aria-pressed', String(vs.favorite)).toggle('favs', 'on', vs.favorite).on('favs', 'click', () => {
+      vs.favorite = !vs.favorite;
+      page.attr('favs', 'aria-pressed', String(vs.favorite)).toggle('favs', 'on', vs.favorite);
+      refresh();
+    });
+  }
   // the Cover filter needs every cover's size, read once (ADR-0039)
   page.prop('cover', 'value', vs.cover).toggle('cover', 'on', vs.cover).on('cover', 'change', (e) => {
     const value = valueOf(e) as CoverClass | '';
@@ -183,12 +193,19 @@ export function renderCollection(media: string, focusId: string | null = null): 
       .show('incomplete', Boolean(it.missing_items))
       .text('queue', `queue ${queued}`).show('queue', queued > 0);
     for (const f of list(it[format])) row.add('formats', 'format', (chip) => chip.text('value', f));
+    if (!favorites) row.slot('fav-cell').remove();
+    else {
+      const star = row.slot<HTMLButtonElement>('fav');
+      drawStar(star, it);
+      star.addEventListener('click', (e) => { e.stopPropagation(); void toggleFavorite(media, star, it); });
+    }
     // the cover preview (ADR-0017): over the title, or on reaching the row's link by keyboard
     coverPreview(row.slot('title-box'), it.id, it.edition_title ?? '');
     coverPreview(row.slot('id'), it.id, it.edition_title ?? '', { hover: false, focus: true });
   }
 
   function drawHead(table: Fragment, pageRows: Item[]): void {
+    if (!favorites) table.slot('fav-head').remove();
     table.prop('all', 'checked', pageRows.length > 0 && pageRows.every((r) => sel.has(r.id)))
       .on('all', 'change', (e) => {
         const on = checkedOf(e);
@@ -242,6 +259,40 @@ export function renderCollection(media: string, focusId: string | null = null): 
   if (state.covers === null) loadCovers().then(() => (vs.cover ? drawTable() : markCovers()));
   drawTable();
   if (focusId) page.slot('table-wrap').querySelector(`tr[data-id="${CSS.escape(focusId)}"]`)?.scrollIntoView({ block: 'center' });
+}
+
+// drawStar shows whether an item is a favourite: ★ when it is; ☆, seen on hovering over its
+// row, when it is not (ADR-0040).
+function drawStar(star: HTMLButtonElement, it: Item): void {
+  const on = it.favorite === 'true';
+  star.textContent = on ? '★' : '☆';
+  star.classList.toggle('on', on);
+  star.setAttribute('aria-pressed', String(on));
+  const what = on ? 'Remove from the favourites' : 'Add to the favourites';
+  star.title = what;
+  star.setAttribute('aria-label', `${what}: ${it.edition_title ?? it.id}`);
+}
+
+// toggleFavorite marks or unmarks an item as a favourite at once, as the owner's own change:
+// it keeps the row reviewed (media-shelf ADR-0023, ADR-0028). With the Favourites filter on,
+// an item no longer a favourite leaves the list.
+async function toggleFavorite(media: string, star: HTMLButtonElement, it: Item): Promise<void> {
+  if (star.disabled) return;
+  star.disabled = true;
+  try {
+    const file = loaded(media);
+    const value = it.favorite === 'true' ? '' : 'true';
+    const res = await api<ItemResponse>('PATCH', `/api/items/${media}/${encodeURIComponent(it.id)}`, { fields: { favorite: value } }, file.version);
+    file.version = res.version;
+    Object.assign(it, res.item);
+    drawStar(star, it);
+    loadReport();
+    if (viewState(media).favorite && value === '') { state.stale = true; route(); }
+  } catch (err) {
+    await handleWriteError(err, () => loadMedia(media));
+  } finally {
+    star.disabled = false;
+  }
 }
 
 export async function bulkReviewed(media: string, value: boolean): Promise<void> {

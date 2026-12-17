@@ -11,6 +11,7 @@
   <input type="search" data-slot="search">
   <span data-slot="search-in"></span>
   <select data-slot="consumed"><option value="" data-slot="consumed-label"></option><option value="true">Yes</option><option value="false">No</option></select>
+  <button type="button" class="fav-filter" aria-pressed="false" title="Only the favourites" data-slot="favs"><span class="star" aria-hidden="true">★</span>Favourites</button>
   <span data-slot="multis"></span>
   <!-- a panel under its button, not a dialog: the table stays in view and follows the filters -->
   <div class="more" data-slot="more">
@@ -54,6 +55,8 @@
       <thead>
         <tr data-slot="head">
           <th class="check nosort"><input type="checkbox" aria-label="Select page" data-slot="all"></th>
+          <!-- the favourites' stars (ADR-0040): a column of their own, with no visible title -->
+          <th class="favcol nosort" aria-label="Favourite" data-slot="fav-head"></th>
           <!-- one per tableColumns() (core/listview.js); a click sorts by it -->
           <template data-slot="column">
             <th data-slot="th"><span data-slot="title"></span><span class="arrow" data-slot="arrow"></span></th>
@@ -65,6 +68,7 @@
         <template data-slot="row">
           <tr data-slot="tr">
             <td class="check" data-slot="check-cell"><input type="checkbox" aria-label="Select" data-slot="check"></td>
+            <td class="favcol" data-slot="fav-cell"><button type="button" class="fav" aria-pressed="false" data-slot="fav"></button></td>
             <td class="id"><a data-drawer="1" data-slot="id"></a></td>
             <td><span class="ttl" data-slot="title-box"><span data-slot="title"></span><span class="cover-icon" role="img" aria-label="Has a cover" data-slot="cover-icon" hidden><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="5.5" cy="6.2" r="1.3" fill="currentColor"/><path d="M2.5 12.2l3.8-3.8 2.7 2.7 1.8-1.8 2.7 2.7" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg></span></span><span class="orig" data-slot="orig"></span></td>
             <td data-slot="creator"></td>

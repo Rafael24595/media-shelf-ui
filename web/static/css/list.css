@@ -41,6 +41,21 @@ th, td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: le
 .tablewrap tbody tr.selected { background: var(--accent-soft); }
 td.id { font-family: var(--font-mono); font-size: 12px; color: var(--muted); white-space: nowrap; }
 td .orig { display: block; font-size: 12px; color: var(--muted); }
+/* the favourites' stars (ADR-0040): a narrow column of their own, after the checkboxes;
+   ☆ shows only on hovering over the row or reaching it by keyboard, ★ always */
+th.favcol, td.favcol { width: 22px; padding-left: 0; padding-right: 0; text-align: center; vertical-align: middle; }
+/* by id, to win over the themes' button rules (bevels, gradients…): it is a glyph, not a button */
+#view td button.fav, #view td button.fav:hover, #view td button.fav:active {
+  width: 22px; min-width: 0; min-height: 0; margin: 0; padding: 0;
+  border: none; border-radius: 0; background: none; box-shadow: none; text-shadow: none; filter: none;
+  font-size: 15px; line-height: 1.2; color: var(--muted); cursor: pointer; visibility: hidden;
+}
+#view tr:hover td button.fav, #view td button.fav:focus-visible, #view td button.fav.on { visibility: visible; }
+#view td button.fav.on, #view td button.fav:hover { color: var(--fav); }
+.fav-filter { display: inline-flex; gap: 5px; align-items: center; }
+.fav-filter .star { color: var(--muted); }
+.fav-filter.on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.fav-filter.on .star { color: var(--fav); }
 td.check, th.check { width: 32px; text-align: center; cursor: default; }
 /* the pager sticks to the bottom of the window while the table is in view (see .tablewrap) */
 .pager {

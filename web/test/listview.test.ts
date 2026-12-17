@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert';
 import { beforeEach, describe, it } from 'node:test';
 
 import {
-  activeFilters, clearFilters, coverClass, coverSize, DEFAULT_SIZE, filtered, listFields, matches, moreInUse, pageOf, pageSizes, paging,
+  activeFilters, clearFilters, coverClass, hasFavorites, coverSize, DEFAULT_SIZE, filtered, listFields, matches, moreInUse, pageOf, pageSizes, paging,
   parseView, searchedFields, searchFields, searchPlaceholder, selection, sortItems, tableColumns, viewQuery, viewState,
 } from '../src/core/listview.js';
 import { state } from '../src/core/state.js';
@@ -344,5 +344,26 @@ describe('moreInUse', () => {
   it('counts the filters of the panel only', () => {
     assert.equal(moreInUse(view('movie', 'consumed=true&genre=Drama&q=x')), 0);
     assert.equal(moreInUse(view('movie', 'reviewed=false&cover=missing&tags=a&countries=ES&incomplete=1&queued=1')), 6);
+  });
+});
+
+describe('the Favourites filter (ADR-0040)', () => {
+  it('keeps the favourites, reads and writes the URL and clears with its chip', () => {
+    resetState({ data: { movie: items({ id: 'MOV-0001', favorite: 'true' }, { id: 'MOV-0002', favorite: '' }, { id: 'MOV-0003' }) } });
+    state.view.movie = view('movie', 'favorite=1');
+    assert.deepEqual(filtered('movie').map((r) => r.id), ['MOV-0001']);
+    const vs = view('movie', 'favorite=1&consumed=true');
+    assert.equal(viewQuery('movie', vs), '?consumed=true&favorite=1');
+    assert.equal(moreInUse(vs), 0, 'it is in the toolbar, not in the panel');
+    assert.deepEqual(activeFilters('movie', vs).map((c) => c.text), ['Favourites', 'Watched: yes']);
+    activeFilters('movie', vs)[0]!.clear();
+    assert.equal(viewQuery('movie', vs), '?consumed=true');
+    clearFilters(view('movie', 'favorite=1'));
+  });
+  it('is offered only when the schema has the column', () => {
+    assert.equal(hasFavorites('movie'), true);
+    const sch = state.schema!;
+    sch.core_columns = sch.core_columns.filter((c) => c.name !== 'favorite');
+    assert.equal(hasFavorites('movie'), false);
   });
 });

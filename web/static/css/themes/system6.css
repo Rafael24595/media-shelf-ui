@@ -14,6 +14,7 @@
   --ok: #000000;
   --ok-soft: #ffffff;
   --warn: #000000;
+  --fav: var(--warn);
   --warn-soft: #ffffff;
   --err: #000000;
   --err-soft: #ffffff;

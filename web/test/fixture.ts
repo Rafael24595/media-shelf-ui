@@ -23,6 +23,7 @@ export function testSchema(): Schema {
       { name: 'notes', type: 'text' },
       { name: 'reviewed', type: 'boolean' },
       { name: 'countries', type: 'list', values: 'countries' },
+      { name: 'favorite', type: 'boolean' }, // optional: true or empty (media-shelf ADR-0028)
     ],
     media_types: {
       movie: { label: 'Movies', id_prefix: 'MOV', file: 'movies.csv', extra_columns: [{ name: 'actors', type: 'list' }], formats: ['DVD', 'Blu-ray'] },
