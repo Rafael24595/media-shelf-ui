@@ -56,7 +56,7 @@ export async function itemImages(media: string, id: string): Promise<HTMLElement
         .attr('thumb', 'title', im.name)
         .on('thumb', 'click', () => openLightbox(images.map((x) => x.name), i, shownOf))
         .on('cover', 'click', () => change('POST', `${base}/${encodeURIComponent(im.name)}/cover`, 'Cover changed'))
-        .on('remove', 'click', () => change('DELETE', `${base}/${encodeURIComponent(im.name)}`, `${im.name} removed (kept in .deleted)`))
+        .on('remove', 'click', () => change('DELETE', `${base}/${encodeURIComponent(im.name)}`, `${im.name} removed: it is in the image trash, at the end of Photos`))
         .show('badge', im.cover).show('cover', !im.cover);
     }));
     sec.slot('list').hidden = images.length === 0;

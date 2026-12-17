@@ -126,7 +126,7 @@ export function renderPhotos(): void {
   // drawTrash shows the photos deleted, with where they were, to restore or delete for good
   function drawTrash(): void {
     const trash = state.trash;
-    page.text('trash-title', `Trash · ${trashText(trash)}`).prop('trash-bar', 'hidden', !trash.length);
+    page.text('trash-title', `Photo trash · ${trashText(trash)}`).prop('trash-bar', 'hidden', !trash.length);
     page.clear('trash-grid');
     if (!trash.length) page.add('trash-grid', 'none', () => {});
     trash.forEach((t) => page.add('trash-grid', 'trashed', (p) => {
@@ -158,7 +158,7 @@ export function renderPhotos(): void {
   function drawDeleted(): void {
     const list = state.deletedImages;
     deletedBox.hidden = !list.length;
-    page.text('deleted-title', `Removed item images · ${trashText(list, 'image', 'images')}`).prop('deleted-bar', 'hidden', !list.length);
+    page.text('deleted-title', `Image trash · ${trashText(list, 'image', 'images')}`).prop('deleted-bar', 'hidden', !list.length);
     page.clear('deleted-grid');
     if (!list.length) page.add('deleted-grid', 'none', () => {});
     list.forEach((d) => page.add('deleted-grid', 'removed', (p) => {
@@ -190,8 +190,8 @@ export function renderPhotos(): void {
 
   page.on('empty-deleted', 'click', () => {
     const n = state.deletedImages.length;
-    if (!confirm(`Delete the ${n === 1 ? 'image' : `${n} images`} removed from the items for good? It cannot be undone.`)) return;
-    void actDeleted(() => purgeImages(), 'The removed images are deleted', 'The removed images could not be deleted');
+    if (!confirm(`Delete the ${n === 1 ? 'image' : `${n} images`} in the image trash for good? It cannot be undone.`)) return;
+    void actDeleted(() => purgeImages(), 'The image trash is empty', 'The image trash could not be emptied');
   });
 
   page.on('empty', 'click', () => {

@@ -8,7 +8,7 @@ describe('deleting a photo (ADR-0037)', () => {
   const uses = (entries: { id: string; status: string }[], requests: { id: string; status: string; blocks?: boolean }[] = []) =>
     ({ entries, requests, blocked: requests.some((r) => r.blocks), queue_version: 'v1' });
   it('asks plainly when nothing uses it', () => {
-    assert.equal(deleteQuestion('IMG_1.jpg', uses([])), 'Move IMG_1.jpg to the trash?\n\nIt can be restored from the trash, at the end of Photos.');
+    assert.equal(deleteQuestion('IMG_1.jpg', uses([])), 'Move IMG_1.jpg to the trash?\n\nIt can be restored from the photo trash, at the end of Photos.');
   });
   it('names the entries it is taken out of and the decided requests that keep it', () => {
     const q = deleteQuestion('box.jpg', uses([{ id: 'REV-0003', status: 'open' }, { id: 'REV-0004', status: 'resolved' }], [{ id: 'REQ-1', status: 'applied' }]));
@@ -16,7 +16,7 @@ describe('deleting a photo (ADR-0037)', () => {
       'Move box.jpg to the trash?',
       'It will be taken out of 2 entries: REV-0003 (open), REV-0004 (resolved).',
       '1 decided request keeps its name: REQ-1.',
-      'It can be restored from the trash, at the end of Photos; the entries do not get it back.',
+      'It can be restored from the photo trash, at the end of Photos; the entries do not get it back.',
     ].join('\n\n'));
   });
   it('says which requests keep it from being deleted', () => {

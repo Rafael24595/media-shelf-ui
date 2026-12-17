@@ -25,8 +25,8 @@ export function deleteQuestion(name: string, uses: PhotoUses): string {
   const kept = uses.requests.filter((r) => !r.blocks);
   if (kept.length) lines.push(`${plural(kept.length, 'decided request keeps', 'decided requests keep')} its name: ${kept.map((r) => r.id).join(', ')}.`);
   lines.push(uses.entries.length
-    ? 'It can be restored from the trash, at the end of Photos; the entries do not get it back.'
-    : 'It can be restored from the trash, at the end of Photos.');
+    ? 'It can be restored from the photo trash, at the end of Photos; the entries do not get it back.'
+    : 'It can be restored from the photo trash, at the end of Photos.');
   return lines.join('\n\n');
 }
 
