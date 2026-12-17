@@ -150,3 +150,21 @@ func TestPhotoThumbnails(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, get(t, h, "/api/photos/missing.jpg/thumb").Code)
 	assert.Equal(t, http.StatusNotFound, get(t, h, "/api/photos/..%2Fx.jpg/thumb").Code)
 }
+
+// Every cover is listed with its size, with the threshold of low resolution (ADR-0039).
+func TestCoverList(t *testing.T) {
+	g := testGallery(t, t.TempDir())
+	h := galleryServer(t, g)
+	code, out := call(t, h, "GET", "/api/covers", nil, false)
+	require.Equal(t, http.StatusOK, code)
+	assert.Equal(t, float64(1000), out["low_below"].(float64), "the default threshold")
+	assert.Equal(t, 0, len(out["covers"].(map[string]any)))
+
+	code, _ = uploadImages(t, h, "/api/items/movie/MOV-0001/images?cover=true", map[string][]byte{"front.png": bigPNG(t, 300, 450)})
+	require.Equal(t, http.StatusCreated, code)
+	_, out = call(t, h, "GET", "/api/covers", nil, false)
+	cover := out["covers"].(map[string]any)["MOV-0001"].(map[string]any)
+	assert.Equal(t, "cover.png", cover["name"].(string))
+	assert.Equal(t, float64(300), cover["width"].(float64))
+	assert.Equal(t, float64(450), cover["height"].(float64))
+}

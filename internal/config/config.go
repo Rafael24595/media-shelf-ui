@@ -26,6 +26,10 @@ import (
 // EnvVar names the environment variable that may point to a configuration file.
 const EnvVar = "MEDIA_SHELF_UI_CONFIG"
 
+// DefaultLowCoverPixels is the default of low_cover_pixels: a scan of a DVD cover at 300 dpi
+// is over 2000 px on its longer side, the covers found in Wikipedia 300–450 (ADR-0039).
+const DefaultLowCoverPixels = 1000
+
 // DefaultAddr is the listen address used when none is configured.
 const DefaultAddr = "127.0.0.1:8737"
 
@@ -55,6 +59,10 @@ type Config struct {
 	// light or one of the files in web/static/css/themes/ (dark, win95, xp, aero…). Empty:
 	// system.
 	Theme string `json:"theme,omitempty"`
+
+	// LowCoverPixels is the length of a cover's longer side under which its resolution counts
+	// as low (ADR-0039). Zero or absent: DefaultLowCoverPixels.
+	LowCoverPixels int `json:"low_cover_pixels,omitempty"`
 
 	// PhoneAccess opens a limited, encrypted listener for a phone on the home network
 	// (ADR-0033). None, or no address: off.
@@ -144,6 +152,9 @@ func Read(path string) (*Config, error) {
 	}
 	if err := checkSync(c.Sync); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	if c.LowCoverPixels < 0 {
+		return nil, fmt.Errorf("%s: low_cover_pixels must be positive", path)
 	}
 	if c.Sync != nil {
 		c.Sync.Dir = resolve(base, c.Sync.Dir)
@@ -255,6 +266,14 @@ func (c *Config) PrepareImages() error {
 		return fmt.Errorf("images_dir: the folder that should contain it does not exist: %s", filepath.Dir(c.ImagesDir))
 	}
 	return os.Mkdir(c.ImagesDir, 0o755)
+}
+
+// LowCover is the longer side under which a cover's resolution is low (ADR-0039).
+func (c *Config) LowCover() int {
+	if c.LowCoverPixels > 0 {
+		return c.LowCoverPixels
+	}
+	return DefaultLowCoverPixels
 }
 
 // ShouldOpenBrowser reports whether the browser must be opened on start.

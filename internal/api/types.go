@@ -225,3 +225,9 @@ type fetchBody struct {
 type thumbListResponse struct {
 	Thumbs map[string]string `json:"thumbs" description:"row id -> version of its cover thumbnail; only items whose cover can have one"`
 }
+
+// coverListResponse answers GET /api/covers (ADR-0039).
+type coverListResponse struct {
+	LowBelow int                     `json:"low_below" description:"a cover whose longer side is shorter is low resolution (low_cover_pixels)"`
+	Covers   map[string]images.Cover `json:"covers" description:"row id -> its cover: file name, width and height as shown (0 when unreadable)"`
+}

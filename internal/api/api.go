@@ -65,6 +65,7 @@ type server struct {
 	sync      *remote.Remote // nil: no sync configured
 	img       *images.Gallery
 	covers    *covers.Finder // nil: no cover lookup
+	lowCover  int            // the longer side under which a cover is low resolution (ADR-0039)
 	phone     PhoneAccess    // nil: the phone's listener is off (ADR-0033)
 	info      Info
 }
@@ -77,6 +78,7 @@ type Options struct {
 	Covers    *covers.Finder    // cover lookup in the configured sources (nil: none, ADR-0015, ADR-0016)
 	Theme     string            // the default theme of the page ("": system, ADR-0024)
 	Phone     PhoneAccess       // the phone's listener, for the computer's panel (nil: off, ADR-0033)
+	LowCover  int               // the longer side under which a cover counts as low resolution (0: config's default, ADR-0039)
 }
 
 // New returns the router serving the API and the web UI. Requests live in the photo folder
@@ -87,6 +89,10 @@ func New(st *store.Store, ph *photos.Library, static fs.FS, info Info, opts Opti
 	s.covers = opts.Covers
 	s.phone = opts.Phone
 	s.img = opts.Images
+	s.lowCover = opts.LowCover
+	if s.lowCover <= 0 {
+		s.lowCover = config.DefaultLowCoverPixels
+	}
 	if s.img == nil {
 		s.img = images.New("")
 	}
@@ -135,6 +141,7 @@ func (s *server) routes() []route {
 		{http.MethodPost, "/api/items/{%s}/{%s}/images/fetch", requireHeader(s.imageFetch), docImageFetch, closed},
 		{http.MethodGet, "/api/items/{%s}/{%s}/covers", s.coverCandidates, docCoverCandidates, closed},
 		{http.MethodGet, "/api/covers/preview", s.coverPreview, docCoverPreview, closed},
+		{http.MethodGet, "/api/covers", s.coverList, docCoverList, closed},
 		{http.MethodGet, "/api/thumbs", s.thumbList, docThumbList, open},
 		{http.MethodGet, "/api/thumbs/{%s}", s.thumb, docThumb, open},
 		{http.MethodGet, "/api/queue", s.queue, docQueue, open},

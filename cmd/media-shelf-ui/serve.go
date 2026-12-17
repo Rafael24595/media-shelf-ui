@@ -96,7 +96,7 @@ func runServe(args []string) int {
 	if phoneOn != nil {
 		phoneOpt = phoneOn
 	}
-	route := api.New(st, library, ui, api.Info{Version: version, DataDir: c.DataDir, SchemaFile: c.SchemaFile, PhotosDir: c.PhotosDir, ImagesDir: c.ImagesDir, ConfigFile: c.Source}, api.Options{Notifiers: c.Notifiers, Sync: syncer, Images: gallery, Covers: finder, Theme: c.Theme, Phone: phoneOpt})
+	route := api.New(st, library, ui, api.Info{Version: version, DataDir: c.DataDir, SchemaFile: c.SchemaFile, PhotosDir: c.PhotosDir, ImagesDir: c.ImagesDir, ConfigFile: c.Source}, api.Options{Notifiers: c.Notifiers, Sync: syncer, Images: gallery, Covers: finder, Theme: c.Theme, Phone: phoneOpt, LowCover: c.LowCover()})
 
 	log.Messagef("media-shelf-ui %s", version)
 	log.Messagef("data:   %s", c.DataDir)

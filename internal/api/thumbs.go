@@ -28,6 +28,16 @@ func (s *server) thumbList(_ http.ResponseWriter, _ *http.Request, _ *router.Con
 	return result.JsonOk(thumbListResponse{Thumbs: thumbs})
 }
 
+// coverList answers every cover with its size, by id, and the threshold of low resolution
+// (ADR-0039); no covers without an images folder.
+func (s *server) coverList(_ http.ResponseWriter, _ *http.Request, _ *router.Context) result.Result {
+	covers, err := s.img.CoverSizes()
+	if err != nil {
+		return failure(err)
+	}
+	return result.JsonOk(coverListResponse{LowBelow: s.lowCover, Covers: covers})
+}
+
 // thumb serves the thumbnail of an item's cover, making it when missing or stale. Asked
 // with its current version (?v=), it may be cached for good: a new cover has a new version.
 func (s *server) thumb(w http.ResponseWriter, r *http.Request, _ *router.Context) result.Result {

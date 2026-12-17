@@ -136,3 +136,21 @@ func TestCovers(t *testing.T) {
 	require.Nil(t, err)
 	assert.True(t, c.Covers == nil, "none configured: the defaults")
 }
+
+func TestLowCoverPixels(t *testing.T) {
+	dir, _, _ := setup(t)
+	cfg := filepath.Join(dir, "config.json")
+	load := func(extra string) (*Config, error) {
+		body := `{"data_dir":"inventory/data","schema_file":"inventory/schema.json"` + extra + `}`
+		require.Nil(t, os.WriteFile(cfg, []byte(body), 0o644))
+		return Load(Overrides{ConfigFile: cfg})
+	}
+	c, err := load("")
+	require.Nil(t, err)
+	assert.Equal(t, DefaultLowCoverPixels, c.LowCover(), "absent: the default")
+	c, err = load(`,"low_cover_pixels":1500`)
+	require.Nil(t, err)
+	assert.Equal(t, 1500, c.LowCover())
+	_, err = load(`,"low_cover_pixels":-1`)
+	assert.NotNil(t, err)
+}

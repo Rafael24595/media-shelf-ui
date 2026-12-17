@@ -58,6 +58,7 @@ type Gallery struct {
 	root   string
 	mu     sync.Mutex    // serializes changes
 	thumbs *thumbs.Cache // nil when not configured
+	sizes  sizes         // the covers' sizes read (sizes.go)
 }
 
 // New returns the gallery rooted at dir ("" for none).

@@ -348,6 +348,11 @@ var (
 			docs.StatusBadGateway: docs.DocJsonPayload[errorResponse]("every source failed"),
 		}, docs.StatusNotFound),
 	}
+	docCoverList = docs.DocRoute{
+		Description: "Every cover with its size, by row id, and the longer side under which a cover is low resolution (ADR-0039); no covers without images_dir.",
+		Tags:        docs.DocTags(tagImages),
+		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[coverListResponse]()}),
+	}
 	docThumbList = docs.DocRoute{
 		Description: "The version of every cover thumbnail, by row id (ADR-0017); empty without images_dir.",
 		Tags:        docs.DocTags(tagImages),

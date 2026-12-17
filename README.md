@@ -58,6 +58,9 @@ media-shelf-ui version
 changes it at once and the browser remembers its choice; the configured theme is marked ★
 there, and choosing it goes back to following this setting.
 
+`low_cover_pixels` (optional, 1000 by default) is the length of a cover's longer side under
+which the Cover filter counts its resolution as low (ADR-0039).
+
 `phone_access` opens a second, limited and encrypted listener for a phone on the home
 network (ADR-0033): it can read the collection, the queue, the wishlist, the photos and the
 review requests with their proposals (ADR-0035), and send photos to `pending/` or for a
@@ -266,7 +269,7 @@ running version.
 Endpoints by area: `/api/info`, `/api/schema`, `/api/validate`; `/api/items/{media}` (rows);
 `/api/queue` (review queue); `/api/wishlist` (wishlist, and buying a wish, ADR-0022); `/api/photos` (list, serve by name, upload); `/api/requests`
 (review requests and proposals); `/api/sync` (publishing and downloading the data, ADR-0014); `/api/items/{media}/{id}/images` and
-`/api/items/{media}/{id}/covers` (item images and cover lookup, ADR-0015, ADR-0016); `/api/thumbs` (cover thumbnails, ADR-0017); `…/thumb` after a photo or an item image (its thumbnail, ADR-0019). Uploads and the request endpoints that change something need
+`/api/items/{media}/{id}/covers` (item images and cover lookup, ADR-0015, ADR-0016); `/api/covers` (every cover with its size, ADR-0039); `/api/thumbs` (cover thumbnails, ADR-0017); `…/thumb` after a photo or an item image (its thumbnail, ADR-0019). Uploads and the request endpoints that change something need
 the `X-Media-Shelf` header (cross-site protection, ADR-0007, ADR-0008).
 
 `media` is a key of `media_types` in the schema (`movie`, `video_game`, `book`,

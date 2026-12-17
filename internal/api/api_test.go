@@ -174,6 +174,7 @@ func TestOpenAPIDocumentation(t *testing.T) {
 		"/api/items/{media}/{id}/images/{name}/cover": {"post"},
 		"/api/items/{media}/{id}/images/fetch":        {"post"},
 		"/api/items/{media}/{id}/covers":              {"get"},
+		"/api/covers":                                 {"get"},
 		"/api/covers/preview":                         {"get"},
 		"/api/thumbs":                                 {"get"},
 		"/api/thumbs/{id}":                            {"get"},
