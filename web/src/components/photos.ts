@@ -7,7 +7,7 @@ import { loadPhotos } from '../core/api.js';
 import type { ErrorResponse, Photo, UploadResponse } from '../core/api-types.js';
 import { el, toast } from '../core/dom.js';
 import { noThumbnail, plural } from '../core/labels.js';
-import { PHOTO_FOLDERS, onPicture, photoExists, photoShown, photosIn, photoThumbURL, skipReason, wrapIndex, zoomPoint } from '../core/photos.js';
+import { PHOTO_FOLDERS, onPicture, zoomable, photoExists, photoShown, photosIn, photoThumbURL, skipReason, wrapIndex, zoomPoint } from '../core/photos.js';
 import type { Shown } from '../core/photos.js';
 import { state } from '../core/state.js';
 import { Fragment, render } from '../core/template.js';
@@ -64,8 +64,14 @@ export function openLightbox(names: string[], index = 0, shownOf: (name: string)
   const img = lb.slot<HTMLImageElement>('img');
   const stage = lb.slot('stage');
   const natural = () => ({ width: img.naturalWidth, height: img.naturalHeight });
-  const setHint = () => lb.text('hint', loading ? 'Loading full size…'
-    : box.classList.contains('zoom') ? 'Click to fit the screen' : 'Click the photo to zoom in, outside it to close');
+  // fitted at its own size or more, the picture has nothing more to show zoomed in
+  const canZoom = () => box.classList.contains('zoom') || zoomable(img.getBoundingClientRect(), natural());
+  const setHint = () => {
+    img.classList.toggle('nozoom', !canZoom());
+    lb.text('hint', loading ? 'Loading full size…'
+      : box.classList.contains('zoom') ? 'Click to fit the screen'
+        : canZoom() ? 'Click the photo to zoom in, outside it to close' : 'Click outside the photo to close');
+  };
   function show(n: number): void {
     i = wrapIndex(n, names.length);
     box.classList.remove('zoom');
@@ -126,6 +132,7 @@ export function openLightbox(names: string[], index = 0, shownOf: (name: string)
       const e = event as MouseEvent;
       const click = { x: e.clientX, y: e.clientY };
       if (!box.classList.contains('zoom') && !onPicture(img.getBoundingClientRect(), natural(), click)) { close(); return; }
+      if (!canZoom()) return;
       const at = zoomPoint(img.getBoundingClientRect(), natural(), click);
       const zoom = box.classList.toggle('zoom');
       setHint();
@@ -134,6 +141,8 @@ export function openLightbox(names: string[], index = 0, shownOf: (name: string)
         stage.scrollTop = at.y * img.naturalHeight - stage.clientHeight / 2;
       }
     })
+    // the size it shows at is known once it loads, the reduced version and then the picture
+    .on('img', 'load', setHint)
     .show('prev', many).show('next', many);
   function onKey(e: KeyboardEvent): void {
     // keys in a part of the tools that handles its own (a search box and its list) are theirs
@@ -155,6 +164,7 @@ export function openLightbox(names: string[], index = 0, shownOf: (name: string)
     loading = '';
     stopLoading();
     window.removeEventListener('keydown', onKey, true);
+    window.removeEventListener('resize', setHint);
     page.style.overflow = pageOverflow;
     box.remove();
   }
@@ -164,6 +174,7 @@ export function openLightbox(names: string[], index = 0, shownOf: (name: string)
     leaveViewer(history);
   }
   window.addEventListener('keydown', onKey, true);
+  window.addEventListener('resize', setHint); // the size the picture is fitted at changes
   page.style.overflow = 'hidden';
   document.body.append(box);
   enterViewer(hide, history);

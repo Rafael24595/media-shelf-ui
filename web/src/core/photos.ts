@@ -70,6 +70,14 @@ export function zoomPoint(box: Box, natural: Size, click: Point, padX = 56, padB
   return { x: clamp((click.x - a.left) / a.width), y: clamp((click.y - a.top) / a.height) };
 }
 
+// zoomable tells whether zooming in shows more of the picture: whether fitted it is drawn
+// smaller than its own size. A picture smaller than the window is fitted at more than its
+// size, and zooming would make it smaller.
+export function zoomable(box: Box, natural: Size, padX = 56, padBottom = 16): boolean {
+  if (!natural.width || !natural.height) return false; // not loaded yet
+  return pictureArea(box, natural, padX, padBottom).width < natural.width - 1;
+}
+
 // onPicture tells whether a click on the element falls on the picture itself, not on the
 // dark space around it (where a click closes the viewer).
 export function onPicture(box: Box, natural: Size, click: Point, padX = 56, padBottom = 16): boolean {

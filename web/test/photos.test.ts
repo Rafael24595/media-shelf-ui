@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert';
 import { beforeEach, describe, it } from 'node:test';
 
 import {
-  chosenPhotos, onPicture, openCatalogRequests, photoExists, photoShown, photosIn, photoThumbURL, photoURL, skipReason, wrapIndex, zoomPoint,
+  chosenPhotos, onPicture, openCatalogRequests, photoExists, photoShown, photosIn, photoThumbURL, photoURL, skipReason, wrapIndex, zoomable, zoomPoint,
 } from '../src/core/photos.js';
 import { photo, photos, request, requests, resetState } from './fixture.js';
 
@@ -104,5 +104,18 @@ describe('onPicture', () => {
   });
   it('takes the whole element while the picture has no size yet', () => {
     assert.ok(onPicture(box, { width: 0, height: 0 }, { x: 10, y: 10 }));
+  });
+});
+
+describe('zoomable', () => {
+  const box = { left: 0, top: 0, width: 1000, height: 500 };
+  it('zooms a picture fitted smaller than its size', () => {
+    assert.equal(zoomable(box, { width: 3000, height: 2000 }), true);
+  });
+  it('does not zoom a picture fitted at its size or larger', () => {
+    assert.equal(zoomable(box, { width: 164, height: 245 }), false);
+  });
+  it('does not zoom one not loaded yet', () => {
+    assert.equal(zoomable(box, { width: 0, height: 0 }), false);
   });
 });

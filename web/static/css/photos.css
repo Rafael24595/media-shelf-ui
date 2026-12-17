@@ -66,8 +66,11 @@
 #lightbox .nav { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 64px; padding: 0; font-size: 26px; border: none; border-radius: 8px; z-index: 1; }
 #lightbox .nav.prev { left: 6px; }
 #lightbox .nav.next { right: 6px; }
-#lightbox.zoom .stage { overflow: auto; }
-#lightbox.zoom .stage img { width: auto; height: auto; max-width: none; max-height: none; padding: 0; object-fit: initial; cursor: zoom-out; }
+#lightbox .stage img.nozoom { cursor: default; }
+/* zoomed, at its own size: centred while smaller than the window (auto margins in a flex box
+   centre it without cutting off its edges once it is larger) */
+#lightbox.zoom .stage { overflow: auto; display: flex; }
+#lightbox.zoom .stage img { flex: none; margin: auto; width: auto; height: auto; max-width: none; max-height: none; padding: 0; object-fit: initial; cursor: zoom-out; }
 #lightbox.zoom .nav { position: fixed; }
 /* photo picker, uploads and the photos view (ADR-0007) */
 .picker { display: grid; gap: 8px; border-radius: var(--control-radius); }
