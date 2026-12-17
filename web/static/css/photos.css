@@ -67,6 +67,9 @@
 #lightbox .nav.prev { left: 6px; }
 #lightbox .nav.next { right: 6px; }
 #lightbox .stage img.nozoom { cursor: default; }
+/* the picture itself, once loaded: at its own size at most, so a small one is not enlarged
+   and blurred, and its resolution can be told from its quality */
+#lightbox .stage img.full { object-fit: scale-down; }
 /* zoomed, at its own size: centred while smaller than the window (auto margins in a flex box
    centre it without cutting off its edges once it is larger) */
 #lightbox.zoom .stage { overflow: auto; display: flex; }

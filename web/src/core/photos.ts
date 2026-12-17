@@ -54,34 +54,45 @@ type Box = Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>;
 type Size = { width: number; height: number };
 type Point = { x: number; y: number };
 
-// pictureArea is where a picture shown with object-fit: contain inside box is drawn. box is
-// the element's rectangle; the picture leaves padX on each side and padBottom below it.
-function pictureArea(box: Box, natural: Size, padX: number, padBottom: number): Box {
-  const scale = Math.min((box.width - 2 * padX) / natural.width, (box.height - padBottom) / natural.height);
+// Fit is how the viewer fits a picture inside its element: padX on each side and padBottom
+// below it, and whether a picture smaller than the room is enlarged to fill it (the reduced
+// version shown while the picture loads) or kept at its own size (the picture itself, so its
+// resolution can be judged).
+export interface Fit {
+  enlarge?: boolean;
+  padX?: number;
+  padBottom?: number;
+}
+
+// pictureArea is where a picture fitted inside box is drawn (object-fit: contain, or
+// scale-down when it is not enlarged). box is the element's rectangle.
+function pictureArea(box: Box, natural: Size, { enlarge = true, padX = 56, padBottom = 16 }: Fit = {}): Box {
+  const fill = Math.min((box.width - 2 * padX) / natural.width, (box.height - padBottom) / natural.height);
+  const scale = enlarge ? fill : Math.min(fill, 1);
   const width = natural.width * scale, height = natural.height * scale;
   return { left: box.left + (box.width - width) / 2, top: box.top + (box.height - padBottom - height) / 2, width, height };
 }
 
-// zoomPoint is where a click falls on a picture shown with object-fit: contain inside box,
-// as fractions of its width and height (0 to 1); clicks beside it fall on its edge.
-export function zoomPoint(box: Box, natural: Size, click: Point, padX = 56, padBottom = 16): Point {
-  const a = pictureArea(box, natural, padX, padBottom);
+// zoomPoint is where a click falls on a fitted picture, as fractions of its width and height
+// (0 to 1); clicks beside it fall on its edge.
+export function zoomPoint(box: Box, natural: Size, click: Point, fit: Fit = {}): Point {
+  const a = pictureArea(box, natural, fit);
   const clamp = (x: number) => Math.min(1, Math.max(0, x));
   return { x: clamp((click.x - a.left) / a.width), y: clamp((click.y - a.top) / a.height) };
 }
 
 // zoomable tells whether zooming in shows more of the picture: whether fitted it is drawn
-// smaller than its own size. A picture smaller than the window is fitted at more than its
-// size, and zooming would make it smaller.
-export function zoomable(box: Box, natural: Size, padX = 56, padBottom = 16): boolean {
+// smaller than its own size. A picture that fits at its own size has nothing more to show,
+// and one enlarged to fit would be made smaller.
+export function zoomable(box: Box, natural: Size, fit: Fit = {}): boolean {
   if (!natural.width || !natural.height) return false; // not loaded yet
-  return pictureArea(box, natural, padX, padBottom).width < natural.width - 1;
+  return pictureArea(box, natural, fit).width < natural.width - 1;
 }
 
 // onPicture tells whether a click on the element falls on the picture itself, not on the
 // dark space around it (where a click closes the viewer).
-export function onPicture(box: Box, natural: Size, click: Point, padX = 56, padBottom = 16): boolean {
+export function onPicture(box: Box, natural: Size, click: Point, fit: Fit = {}): boolean {
   if (!natural.width || !natural.height) return true; // not loaded yet: the whole element
-  const a = pictureArea(box, natural, padX, padBottom);
+  const a = pictureArea(box, natural, fit);
   return click.x >= a.left && click.x <= a.left + a.width && click.y >= a.top && click.y <= a.top + a.height;
 }

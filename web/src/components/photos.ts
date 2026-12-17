@@ -64,8 +64,11 @@ export function openLightbox(names: string[], index = 0, shownOf: (name: string)
   const img = lb.slot<HTMLImageElement>('img');
   const stage = lb.slot('stage');
   const natural = () => ({ width: img.naturalWidth, height: img.naturalHeight });
+  // the picture itself shows at its own size at most; its reduced version, while it loads,
+  // fills the room (photos.css: img.full)
+  const fit = () => ({ enlarge: !img.classList.contains('full') });
   // fitted at its own size or more, the picture has nothing more to show zoomed in
-  const canZoom = () => box.classList.contains('zoom') || zoomable(img.getBoundingClientRect(), natural());
+  const canZoom = () => box.classList.contains('zoom') || zoomable(img.getBoundingClientRect(), natural(), fit());
   const setHint = () => {
     img.classList.toggle('nozoom', !canZoom());
     lb.text('hint', loading ? 'Loading full size…'
@@ -79,6 +82,7 @@ export function openLightbox(names: string[], index = 0, shownOf: (name: string)
     const { thumb, full } = shownOf(name);
     loading = full;
     setHint();
+    img.classList.remove('full');
     lb.attr('img', 'src', thumb).text('caption', name).text('counter', many ? `${i + 1} of ${names.length}` : '');
     drawTools();
     // loaded and decoded aside, so the swap does not stall on a large picture; the one of
@@ -105,6 +109,7 @@ export function openLightbox(names: string[], index = 0, shownOf: (name: string)
   function swap(full: string): void {
     pre = null;
     loading = '';
+    img.classList.add('full');
     setHint();
     if (!box.classList.contains('zoom') || !img.naturalWidth) { img.src = full; return; }
     const at = { x: (stage.scrollLeft + stage.clientWidth / 2) / img.naturalWidth, y: (stage.scrollTop + stage.clientHeight / 2) / img.naturalHeight };
@@ -126,14 +131,14 @@ export function openLightbox(names: string[], index = 0, shownOf: (name: string)
     })
     .on('img', 'mousemove', (event) => {
       const e = event as MouseEvent;
-      img.classList.toggle('beside', !box.classList.contains('zoom') && !onPicture(img.getBoundingClientRect(), natural(), { x: e.clientX, y: e.clientY }));
+      img.classList.toggle('beside', !box.classList.contains('zoom') && !onPicture(img.getBoundingClientRect(), natural(), { x: e.clientX, y: e.clientY }, fit()));
     })
     .on('img', 'click', (event) => {
       const e = event as MouseEvent;
       const click = { x: e.clientX, y: e.clientY };
-      if (!box.classList.contains('zoom') && !onPicture(img.getBoundingClientRect(), natural(), click)) { close(); return; }
+      if (!box.classList.contains('zoom') && !onPicture(img.getBoundingClientRect(), natural(), click, fit())) { close(); return; }
       if (!canZoom()) return;
-      const at = zoomPoint(img.getBoundingClientRect(), natural(), click);
+      const at = zoomPoint(img.getBoundingClientRect(), natural(), click, fit());
       const zoom = box.classList.toggle('zoom');
       setHint();
       if (zoom) {

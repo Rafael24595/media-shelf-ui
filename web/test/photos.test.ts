@@ -119,3 +119,20 @@ describe('zoomable', () => {
     assert.equal(zoomable(box, { width: 0, height: 0 }), false);
   });
 });
+
+describe('a picture kept at its own size', () => {
+  const box = { left: 0, top: 0, width: 1000, height: 500 };
+  const small = { width: 164, height: 245 };
+  it('is drawn at its size, in the middle, and only there is it clicked', () => {
+    // its area: 164×245 centred in 1000×(500-16)
+    assert.ok(onPicture(box, small, { x: 500, y: 242 }, { enlarge: false }));
+    assert.ok(!onPicture(box, small, { x: 400, y: 242 }, { enlarge: false }), 'beside it: it is not enlarged');
+    assert.ok(onPicture(box, small, { x: 400, y: 242 }), 'enlarged, the same point is on it');
+    const p = zoomPoint(box, small, { x: 418, y: 119.5 }, { enlarge: false });
+    assert.ok(Math.abs(p.x) < 0.01 && Math.abs(p.y) < 0.01, 'its top left corner');
+  });
+  it('is not zoomed, and a large one still is', () => {
+    assert.equal(zoomable(box, small, { enlarge: false }), false);
+    assert.equal(zoomable(box, { width: 3000, height: 2000 }, { enlarge: false }), true);
+  });
+});
