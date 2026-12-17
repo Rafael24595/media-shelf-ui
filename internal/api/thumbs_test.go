@@ -168,3 +168,33 @@ func TestCoverList(t *testing.T) {
 	assert.Equal(t, float64(300), cover["width"].(float64))
 	assert.Equal(t, float64(450), cover["height"].(float64))
 }
+
+// A removed image is listed, restored to its item or deleted for good (ADR-0041).
+func TestDeletedImages(t *testing.T) {
+	g := testGallery(t, t.TempDir())
+	h := galleryServer(t, g)
+	code, _ := uploadImages(t, h, "/api/items/movie/MOV-0001/images?cover=true", map[string][]byte{"front.png": bigPNG(t, 30, 40)})
+	require.Equal(t, http.StatusCreated, code)
+	code, _ = call(t, h, "DELETE", "/api/items/movie/MOV-0001/images/cover.png", nil, true)
+	require.Equal(t, http.StatusOK, code)
+
+	_, out := call(t, h, "GET", "/api/deleted-images", nil, false)
+	list := out["images"].([]any)
+	require.Equal(t, 1, len(list))
+	assert.Equal(t, "MOV-0001/cover.png", list[0].(map[string]any)["path"].(string))
+	code, _ = call(t, h, "GET", "/api/deleted-images/thumb?path=MOV-0001/cover.png", nil, false)
+	assert.Equal(t, http.StatusOK, code)
+	code, _ = call(t, h, "GET", "/api/deleted-images/image?path=../MOV-0001/cover.png", nil, false)
+	assert.Equal(t, http.StatusNotFound, code)
+
+	code, _ = call(t, h, "POST", "/api/deleted-images/restore", map[string]any{"path": "MOV-0001/cover.png"}, true)
+	require.Equal(t, http.StatusOK, code)
+	_, out = call(t, h, "GET", "/api/covers", nil, false)
+	assert.NotNil(t, out["covers"].(map[string]any)["MOV-0001"], "the cover is back")
+
+	code, _ = call(t, h, "DELETE", "/api/items/movie/MOV-0001/images/cover.png", nil, true)
+	require.Equal(t, http.StatusOK, code)
+	code, out = call(t, h, "DELETE", "/api/deleted-images", nil, true)
+	require.Equal(t, http.StatusOK, code)
+	assert.Equal(t, float64(1), out["deleted"].(float64))
+}

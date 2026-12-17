@@ -1,8 +1,11 @@
 // Deleting photos, without the DOM (ADR-0037): what the owner is asked before a photo goes to
 // the trash, or told when it cannot.
 
-import type { PhotoUses, Trashed } from './api-types.js';
+import type { DeletedImage, PhotoUses, Trashed } from './api-types.js';
 import { plural, REQ_STATUS, STATUS_LABELS } from './labels.js';
+import { schema } from './model.js';
+import { state } from './state.js';
+import { itemHref } from './urls.js';
 
 const use = (u: { id: string; status: string }, labels: Record<string, string>): string => `${u.id} (${(labels[u.status] || u.status).toLowerCase()})`;
 
@@ -28,7 +31,7 @@ export function deleteQuestion(name: string, uses: PhotoUses): string {
 }
 
 // trashSize is how many photos the trash holds and how much they take.
-export function trashSize(list: Trashed[]): { count: number; bytes: number } {
+export function trashSize(list: { size?: number }[]): { count: number; bytes: number } {
   return { count: list.length, bytes: list.reduce((n, t) => n + (t.size || 0), 0) };
 }
 
@@ -43,11 +46,16 @@ export function formatBytes(n: number): string {
   return `${decimal ? v.toFixed(1) : Math.round(v)} ${units[i]}`;
 }
 
-// trashText says what the trash holds: "empty", or "3 photos · 12.4 MB".
-export function trashText(list: Trashed[]): string {
+// trashText says what the trash holds: "empty", or "3 photos · 12.4 MB" (of what: one and
+// many).
+export function trashText(list: { size?: number }[], one = 'photo', many = 'photos'): string {
   const { count, bytes } = trashSize(list);
-  return count ? `${plural(count, 'photo', 'photos')} · ${formatBytes(bytes)}` : 'empty';
+  return count ? `${plural(count, one, many)} · ${formatBytes(bytes)}` : 'empty';
 }
+
+// deletedThumbURL and deletedURL are an image removed from an item, reduced and whole (ADR-0041).
+export const deletedThumbURL = (d: DeletedImage): string => `/api/deleted-images/thumb?path=${encodeURIComponent(d.path)}&v=${encodeURIComponent(d.modified)}`;
+export const deletedURL = (d: DeletedImage): string => `/api/deleted-images/image?path=${encodeURIComponent(d.path)}`;
 
 // trashThumbURL and trashURL are a photo of the trash, reduced and whole.
 export const trashThumbURL = (t: Trashed): string => `/api/trash/thumb?path=${encodeURIComponent(t.path)}&v=${encodeURIComponent(t.modified)}`;
@@ -58,3 +66,11 @@ export const FOLDER_NAMES: Record<string, string> = {
   pending: 'Waiting to be cataloged', review: 'Review', 'pending/processed': 'Cataloged', 'review/processed': 'Review closed',
   wishlist: 'Wishlist', 'wishlist/processed': 'Wishlist done', '': 'Photo folder',
 };
+
+// deletedFrom is the item a removed image was taken from, as the trash names it and links to
+// it: its id and title, and its page; just the id when the item is not loaded or is gone.
+export function deletedFrom(d: DeletedImage): { text: string; href: string | null } {
+  const media = Object.entries(schema().media_types).find(([, mt]) => d.id.startsWith(mt.id_prefix + '-'))?.[0];
+  const item = media ? state.data[media]?.items.find((it) => it.id === d.id) : undefined;
+  return { text: item ? `From ${d.id} · ${item.edition_title || item.original_title || ''}` : `From ${d.id}`, href: media && item ? itemHref(media, d.id) : null };
+}

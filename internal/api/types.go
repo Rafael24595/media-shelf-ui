@@ -126,7 +126,7 @@ type trashListResponse struct {
 	Photos []photos.Trashed `json:"photos"`
 }
 
-// trashPathBody names a photo of the trash.
+// trashPathBody names a photo of the trash, or a removed image (ADR-0041).
 type trashPathBody struct {
 	Path string `json:"path"`
 }
@@ -230,4 +230,9 @@ type thumbListResponse struct {
 type coverListResponse struct {
 	LowBelow int                     `json:"low_below" description:"a cover whose longer side is shorter is low resolution (low_cover_pixels)"`
 	Covers   map[string]images.Cover `json:"covers" description:"row id -> its cover: file name, width and height as shown (0 when unreadable)"`
+}
+
+// deletedListResponse answers GET /api/deleted-images (ADR-0041).
+type deletedListResponse struct {
+	Images []images.Deleted `json:"images"`
 }

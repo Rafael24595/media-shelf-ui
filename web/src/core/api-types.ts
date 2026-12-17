@@ -408,6 +408,16 @@ export interface Trashed {
   thumbnail: boolean;
 }
 
+// DeletedImage is an image removed from an item, in images_dir/.deleted/<id>/ (ADR-0041).
+export interface DeletedImage {
+  path: string; // "<id>/<name>": the key of the other calls
+  id: string;   // the item it was removed from, and goes back to
+  name: string;
+  size: number;
+  modified: string;
+  thumbnail: boolean;
+}
+
 // TrashResult answers moving a photo to the trash.
 export interface TrashResult {
   trashed: Trashed;

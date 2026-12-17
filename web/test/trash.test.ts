@@ -1,7 +1,8 @@
 import { strict as assert } from 'node:assert';
 import { describe, it } from 'node:test';
 
-import { blockedText, deleteQuestion, formatBytes, trashSize, trashText } from '../src/core/trash.js';
+import { blockedText, deletedFrom, deleteQuestion, formatBytes, trashSize, trashText } from '../src/core/trash.js';
+import { items, resetState } from './fixture.js';
 
 describe('deleting a photo (ADR-0037)', () => {
   const uses = (entries: { id: string; status: string }[], requests: { id: string; status: string; blocks?: boolean }[] = []) =>
@@ -40,5 +41,15 @@ describe('the size of the trash', () => {
     assert.equal(trashText([]), 'empty');
     assert.equal(trashText([t(3 * 1024 * 1024), t(1024 * 1024)]), '2 photos · 4.0 MB');
     assert.deepEqual(trashSize([t(10), t(20)]), { count: 2, bytes: 30 });
+  });
+});
+
+describe('removed item images (ADR-0041)', () => {
+  it('names the item an image was removed from, and links to it when it is loaded', () => {
+    resetState({ data: { movie: items({ id: 'MOV-0001', edition_title: 'Blade Runner' }) } });
+    const d = { path: 'MOV-0001/cover.jpg', id: 'MOV-0001', name: 'cover.jpg', size: 2048, modified: '', thumbnail: true };
+    assert.deepEqual(deletedFrom(d), { text: 'From MOV-0001 · Blade Runner', href: '/movies/MOV-0001' });
+    assert.deepEqual(deletedFrom({ ...d, id: 'MOV-0099', path: 'MOV-0099/x.jpg' }), { text: 'From MOV-0099', href: null });
+    assert.equal(trashText([d, d], 'image', 'images'), '2 images · 4.0 KB');
   });
 });

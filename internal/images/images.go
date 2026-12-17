@@ -178,6 +178,9 @@ func (g *Gallery) Save(id, base string, r io.Reader, cover bool) (Image, error) 
 	if err != nil {
 		return Image{}, err
 	}
+	if cover {
+		g.settle() // the cover in place is renamed
+	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if isCover(base) {
@@ -259,6 +262,7 @@ func (g *Gallery) SetCover(id, name string) (Image, error) {
 		return Image{}, err
 	}
 	dir, _ := g.dir(id)
+	g.settle()
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	name, err := g.setCover(dir, name)
@@ -305,6 +309,7 @@ func (g *Gallery) Remove(id, name string) error {
 	if err != nil {
 		return err
 	}
+	g.settle()
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	bin := filepath.Join(g.root, deletedFolder, id)
@@ -318,6 +323,14 @@ func (g *Gallery) Remove(id, name string) error {
 		dst = fmt.Sprintf("%s-%d%s", base, i, ext)
 	}
 	return os.Rename(src, filepath.Join(bin, dst))
+}
+
+// settle waits for the thumbnails being made in the background before an image is renamed,
+// moved or deleted: one may be reading it, and Windows refuses to move or delete a file that
+// is open. Not with mu held: the thumbnails do not take it, but waiting with it would hold up
+// every other change.
+func (g *Gallery) settle() {
+	g.WaitThumbs()
 }
 
 // taken tells whether a name is used in dir (case-insensitively, as on Windows).

@@ -52,7 +52,9 @@ export function renderLookUp(view: HTMLElement): void {
       page.add('results', 'result', (r) => {
         r.href('link', shown === 'wish' ? `/wish/${encodeURIComponent(item.id)}` : `/item/${encodeURIComponent(shown)}/${encodeURIComponent(item.id)}`)
           .text('title', title(item)).text('sub', subtitle(item));
+        // without a cover, the box shows what the item is (phone.css)
         if (version) r.attr('cover', 'src', thumbURL(item.id, version));
+        else r.attr('cover-box', 'data-media', shown === 'wish' ? item.media_type || '' : shown);
       });
     }
     const more = page.slot<HTMLButtonElement>('more');

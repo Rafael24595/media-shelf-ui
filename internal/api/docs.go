@@ -272,6 +272,35 @@ var (
 		Query:       docs.DocParameters{"path": "optional: its path in the trash"},
 		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[purgeResponse]()}, docs.StatusNotFound),
 	}
+	docDeletedList = docs.DocRoute{
+		Description: "The images removed from the items, in images_dir/.deleted/<id>/ (ADR-0041); none without images_dir.",
+		Tags:        docs.DocTags(tagImages),
+		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[deletedListResponse]()}),
+	}
+	docDeletedFile = docs.DocRoute{
+		Description: "A removed image.",
+		Tags:        docs.DocTags(tagImages),
+		Query:       docs.DocParameters{"path": "<id>/<name>, as the list gives it"},
+		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocText("the image")}, docs.StatusNotFound),
+	}
+	docDeletedThumb = docs.DocRoute{
+		Description: "The thumbnail of a removed image; the image itself when it cannot be reduced.",
+		Tags:        docs.DocTags(tagImages),
+		Query:       docs.DocParameters{"path": "<id>/<name>, as the list gives it"},
+		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocText("the thumbnail")}, docs.StatusNotFound),
+	}
+	docRestoreDeleted = docs.DocRoute{
+		Description: "Puts a removed image back among its item's images, with its name. 409 when the item has an image of that name again, or a cover when it is one." + headerNote,
+		Tags:        docs.DocTags(tagImages),
+		Request:     docs.DocJsonPayload[trashPathBody](),
+		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[images.Image]()}, docs.StatusBadRequest, docs.StatusNotFound, docs.StatusConflict),
+	}
+	docPurgeDeleted = docs.DocRoute{
+		Description: "Deletes a removed image for good; without path, every one." + headerNote,
+		Tags:        docs.DocTags(tagImages),
+		Query:       docs.DocParameters{"path": "optional: <id>/<name>"},
+		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[purgeResponse]()}, docs.StatusNotFound),
+	}
 	docUpload = docs.DocRoute{
 		Description: "Uploads photos to pending/ or review/. With entry, the names start with the entry id. A file with the same bytes as a photo already in the folder is not stored again: that photo is returned and listed in reused (ADR-0029). Needs the X-Media-Shelf header with the value upload. 201 when something was saved, 422 when nothing was.",
 		Tags:        docs.DocTags(tagPhotos),

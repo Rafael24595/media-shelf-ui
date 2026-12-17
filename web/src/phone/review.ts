@@ -65,7 +65,9 @@ function drawQueue(page: Fragment): void {
       page.add('entries', 'entry', (r) => {
         r.href('link', `/review/${encodeURIComponent(e.id)}`).text('title', entryTitle(e)).text('sub', entrySub(e, photos.length))
           .toggle('link', 'closed', e.status !== 'open');
+        // without a photo, the box shows what the entry is about (phone.css)
         if (photos[0]) r.attr('cover', 'src', photoThumbURL(photos[0]));
+        else r.attr('cover-box', 'data-media', e.media_type || '');
       });
     }
   };

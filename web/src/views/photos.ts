@@ -4,9 +4,11 @@
 
 import { dropTarget, openLightbox, uploadButton, uploadPhotos } from '../components/photos.js';
 import type { Request } from '../core/api-types.js';
-import { loadPhotos, loadQueue, loadTrash, photoUses, purgePhotos, restorePhoto, trashPhoto } from '../core/api.js';
+import {
+  loadDeletedImages, loadPhotos, loadQueue, loadTrash, photoUses, purgeImages, purgePhotos, restoreImage, restorePhoto, trashPhoto,
+} from '../core/api.js';
 import { $, checkedOf, el, toast } from '../core/dom.js';
-import { blockedText, deleteQuestion, FOLDER_NAMES, trashText, trashThumbURL, trashURL } from '../core/trash.js';
+import { blockedText, deletedFrom, deletedThumbURL, deletedURL, deleteQuestion, FOLDER_NAMES, trashText, trashThumbURL, trashURL } from '../core/trash.js';
 import { REQ_STATUS } from '../core/labels.js';
 import { canNotify } from '../core/model.js';
 import { chosenPhotos, openCatalogRequests, photosIn, photoThumbURL } from '../core/photos.js';
@@ -40,6 +42,10 @@ export function renderPhotos(): void {
   const page = render('views/photos').mount($('#view'));
   const configured = Boolean(state.photos?.configured);
   page.show('message', !configured).show('sections', configured).show('trash', configured);
+  // the images removed from the items (images_dir, not the photos' folder): shown only while
+  // there are some (ADR-0041)
+  const deletedBox = page.slot<HTMLDetailsElement>('deleted');
+  deletedBox.hidden = true;
   if (!configured) return;
   const upload = async (files: FileList) => { if ((await uploadPhotos(files, { folder: 'pending' })).length) draw(); };
   // pending photos left out of the catalog request (kept in the state, so drawing the view
@@ -147,6 +153,47 @@ export function renderPhotos(): void {
     draw();
   }
 
+  // drawDeleted shows the images removed from the items, to give back or delete for good;
+  // the section is there only while there are some
+  function drawDeleted(): void {
+    const list = state.deletedImages;
+    deletedBox.hidden = !list.length;
+    page.text('deleted-title', `Removed item images · ${trashText(list, 'image', 'images')}`).prop('deleted-bar', 'hidden', !list.length);
+    page.clear('deleted-grid');
+    if (!list.length) page.add('deleted-grid', 'none', () => {});
+    list.forEach((d) => page.add('deleted-grid', 'removed', (p) => {
+      const from = deletedFrom(d);
+      p.attr('img', 'src', deletedThumbURL(d)).attr('img', 'alt', d.name).text('name', d.name).attr('thumb', 'title', d.name).text('from', from.text)
+        .on('thumb', 'click', () => window.open(deletedURL(d), '_blank', 'noopener'))
+        .on('restore', 'click', () => { void actDeleted(() => restoreImage(d.path), `${d.name} is back in ${d.id}`, `${d.name} could not be restored`); })
+        .on('purge', 'click', () => {
+          if (!confirm(`Delete ${d.name} of ${d.id} for good? It cannot be undone.`)) return;
+          void actDeleted(() => purgeImages(d.path), `${d.name} deleted for good`, `${d.name} could not be deleted`);
+        });
+      if (from.href) p.href('from', from.href);
+    }));
+  }
+
+  // actDeleted runs a change of the removed images, then reads them again; a restored cover
+  // shows again in the lists
+  async function actDeleted(change: () => Promise<unknown>, done: string, failed: string): Promise<void> {
+    try {
+      await change();
+      toast(done, 'ok');
+      window.dispatchEvent(new Event('covers-changed'));
+    } catch (err) {
+      toast(`${failed}: ${err instanceof Error ? err.message : String(err)}`, 'err');
+    }
+    await loadDeletedImages().catch(() => {});
+    if (deletedBox.isConnected) drawDeleted();
+  }
+
+  page.on('empty-deleted', 'click', () => {
+    const n = state.deletedImages.length;
+    if (!confirm(`Delete the ${n === 1 ? 'image' : `${n} images`} removed from the items for good? It cannot be undone.`)) return;
+    void actDeleted(() => purgeImages(), 'The removed images are deleted', 'The removed images could not be deleted');
+  });
+
   page.on('empty', 'click', () => {
     const n = state.trash.length;
     if (!confirm(`Delete the ${n === 1 ? 'photo' : `${n} photos`} in the trash for good? It cannot be undone.`)) return;
@@ -184,4 +231,5 @@ export function renderPhotos(): void {
     requestAnimationFrame(() => trashBox.scrollIntoView({ block: 'start' }));
   }
   void loadTrash().then(() => { if (trashBox.isConnected) drawTrash(); }, () => {}); // the trash as it is now
+  void loadDeletedImages().then(() => { if (deletedBox.isConnected) drawDeleted(); }, () => {});
 }

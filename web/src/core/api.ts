@@ -1,6 +1,6 @@
 // HTTP access to the server (/api/...) and the loaders that fill state from it.
 
-import type { Collection, CoverList, ErrorResponse, PhoneStatus, Photo, PhotoList, PhotoUses, RequestList, Schema, ThumbList, Trashed, TrashResult, WishlistResponse } from './api-types.js';
+import type { Collection, CoverList, DeletedImage, ErrorResponse, PhoneStatus, Photo, PhotoList, PhotoUses, RequestList, Schema, ThumbList, Trashed, TrashResult, WishlistResponse } from './api-types.js';
 import { mediaKeys } from './model.js';
 import { state, type Loaded, type Photos, type Requests, type Wishlist } from './state.js';
 
@@ -162,6 +162,18 @@ export const restorePhoto = (path: string): Promise<Photo> => sendJSON<Photo>('P
 // purgePhotos deletes a photo of the trash for good; without a path, every one.
 export const purgePhotos = (path?: string): Promise<{ deleted: number }> =>
   sendJSON<{ deleted: number }>('DELETE', path ? `/api/trash?path=${encodeURIComponent(path)}` : '/api/trash');
+
+// loadDeletedImages reads the images removed from the items (ADR-0041).
+export async function loadDeletedImages(): Promise<DeletedImage[]> {
+  return (state.deletedImages = (await api<{ images: DeletedImage[] }>('GET', '/api/deleted-images')).images);
+}
+
+// restoreImage puts a removed image back among its item's images.
+export const restoreImage = (path: string): Promise<unknown> => sendJSON('POST', '/api/deleted-images/restore', { path });
+
+// purgeImages deletes a removed image for good; without a path, every one.
+export const purgeImages = (path?: string): Promise<{ deleted: number }> =>
+  sendJSON<{ deleted: number }>('DELETE', path ? `/api/deleted-images?path=${encodeURIComponent(path)}` : '/api/deleted-images');
 
 // loadPhone fills state.phone with the phone's access (ADR-0033, ADR-0034); off when it
 // cannot be read.

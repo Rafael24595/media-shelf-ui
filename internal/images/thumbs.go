@@ -110,6 +110,7 @@ func (g *Gallery) WarmThumbs() int {
 			all = append(all, g.sources(e.Name())...)
 		}
 	}
+	all = append(all, g.deletedSources()...) // the removed images' too (ADR-0041)
 	return g.thumbs.Refresh("", all)
 }
 
