@@ -32,8 +32,9 @@ const (
 )
 
 const (
-	ifMatchNote = " Send the version read last in the If-Match header; a stale one is 409 (conflict)."
-	headerNote  = " Needs the X-Media-Shelf header (any value), which a page from another site cannot send."
+	ifMatchNote   = " Send the version read last in the If-Match header; a stale one is 409 (conflict)."
+	headerNote    = " Needs the X-Media-Shelf header (any value), which a page from another site cannot send."
+	unchangedNote = " A request whose If-None-Match holds the ETag of the answer still current gets 304 and no body."
 )
 
 var (
@@ -139,7 +140,7 @@ var (
 	}
 
 	docList = docs.DocRoute{
-		Description: "Rows of a data file and the file version (also in the ETag header).",
+		Description: "Rows of a data file and the file version (also in the ETag header)." + unchangedNote,
 		Tags:        docs.DocTags(tagItems),
 		Parameters:  docs.DocOrderParameters{mediaParam},
 		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[store.Collection]()}, docs.StatusNotFound),
@@ -167,7 +168,7 @@ var (
 	}
 
 	docQueue = docs.DocRoute{
-		Description: "Review-queue entries and the file version (also in the ETag header).",
+		Description: "Review-queue entries and the file version (also in the ETag header)." + unchangedNote,
 		Tags:        docs.DocTags(tagQueue),
 		Responses:   docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[store.Collection]()},
 	}
@@ -186,7 +187,7 @@ var (
 	}
 
 	docWishlist = docs.DocRoute{
-		Description: "Every wish, the file version (also in the ETag header) and the wanted wishes already owned.",
+		Description: "Every wish, the file version (also in the ETag header) and the wanted wishes already owned." + unchangedNote,
 		Tags:        docs.DocTags(tagWishlist),
 		Responses:   docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[wishlistResponse]()},
 	}
@@ -213,7 +214,7 @@ var (
 	}
 
 	docPhotoList = docs.DocRoute{
-		Description: "Photos under the photo folder.",
+		Description: "Photos under the photo folder." + unchangedNote,
 		Tags:        docs.DocTags(tagPhotos),
 		Responses:   docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[photoListResponse]()},
 	}
@@ -414,7 +415,7 @@ var (
 	}
 
 	docRequestList = docs.DocRoute{
-		Description: "Review requests and the names of the configured notifiers.",
+		Description: "Review requests and the names of the configured notifiers." + unchangedNote,
 		Tags:        docs.DocTags(tagRequests),
 		Responses:   docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[requestListResponse]()},
 	}

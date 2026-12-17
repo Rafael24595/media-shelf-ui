@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"testing"
 	"testing/fstest"
 
@@ -244,4 +245,43 @@ func TestOpenAPIDocumentation(t *testing.T) {
 	foreign := httptest.NewRecorder()
 	h.ServeHTTP(foreign, req)
 	assert.Equal(t, http.StatusForbidden, foreign.Code, "the Host check covers the documentation")
+}
+
+// The lists reloaded behind every page answer 304 to an If-None-Match that still holds:
+// the data files with their version as ETag (TestRouterPreservesTheContract), the photos and
+// requests with a hash of the answer, which changes with it.
+func TestUnchangedListsAreNotSentAgain(t *testing.T) {
+	dataDir, schemaFile := copyTestProject(t)
+	st, err := store.New(dataDir, schemaFile)
+	require.Nil(t, err)
+	photoDir := t.TempDir()
+	h := New(st, testPhotos(t, photoDir), fstest.MapFS{"index.html": {Data: []byte("x")}}, Info{}, Options{}).Handler()
+	get := func(path, tag string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req.Host = "127.0.0.1:8737"
+		if tag != "" {
+			req.Header.Set("If-None-Match", tag)
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+	for _, path := range []string{"/api/items/movie", "/api/queue", "/api/wishlist", "/api/photos", "/api/requests"} {
+		first := get(path, "")
+		require.Equal(t, http.StatusOK, first.Code, path)
+		tag := first.Header().Get("ETag")
+		require.True(t, tag != "", "%s: an ETag", path)
+		again := get(path, tag)
+		assert.Equal(t, http.StatusNotModified, again.Code, "%s: unchanged", path)
+		assert.Equal(t, "", again.Body.String(), "%s: no body", path)
+		assert.Equal(t, http.StatusOK, get(path, `"other"`).Code, "%s: another tag", path)
+	}
+
+	before := get("/api/photos", "").Header().Get("ETag")
+	require.Nil(t, os.MkdirAll(filepath.Join(photoDir, "pending"), 0o755))
+	require.Nil(t, os.WriteFile(filepath.Join(photoDir, "pending", "new.jpg"), []byte("\xff\xd8\xff"), 0o644))
+	after := get("/api/photos", before)
+	assert.Equal(t, http.StatusOK, after.Code, "a new photo changes the answer")
+	assert.True(t, after.Header().Get("ETag") != before, "and its tag")
+	assert.Equal(t, http.StatusOK, get("/api/info", "x").Code, "other reads are not revalidated")
 }

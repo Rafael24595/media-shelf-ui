@@ -21,6 +21,9 @@
 package api
 
 import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io/fs"
@@ -94,7 +97,7 @@ func New(st *store.Store, ph *photos.Library, static fs.FS, info Info, opts Opti
 		}
 	}
 	r := router.NewRouterWithMux(nil).
-		Use(localOnly, noCache).
+		Use(localOnly, noCache, revalidate).
 		DocViewer(documentation(info.Version))
 	for _, rt := range s.routes() {
 		r.RouteDocument(rt.method, rt.handler, rt.pattern, rt.doc)
@@ -213,6 +216,57 @@ func noCache(next http.Handler) http.Handler {
 		next.ServeHTTP(w, r)
 	})
 }
+
+// revalidated are the lists the interface reloads behind every page (web/src/main.ts): the
+// items of a media type, the queue, the wishlist, the photos and the requests.
+var revalidated = regexp.MustCompile(`^/api/(items/[^/]+|queue|wishlist|photos|requests)$`)
+
+// revalidate answers a reload of a list that has not changed with 304 and no body: such a
+// GET has an ETag (the data file's version, or else the hash of its answer), and a request
+// whose If-None-Match holds it gets nothing back, so the interface keeps what it has without receiving and reading it again.
+// The answer is still built (reading the files is what tells whether they changed); what is
+// saved is sending and parsing it.
+func revalidate(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || !revalidated.MatchString(r.URL.Path) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		rec := &recorder{header: http.Header{}, status: http.StatusOK}
+		next.ServeHTTP(rec, r)
+		for k, v := range rec.header {
+			w.Header()[k] = v
+		}
+		if rec.status == http.StatusOK {
+			// the data files already answer with their version, which writes send back
+			// in If-Match; the others get the hash of their answer
+			tag := w.Header().Get("ETag")
+			if tag == "" {
+				sum := sha256.Sum256(rec.body.Bytes())
+				tag = `"` + hex.EncodeToString(sum[:12]) + `"`
+				w.Header().Set("ETag", tag)
+			}
+			if r.Header.Get("If-None-Match") == tag {
+				w.Header().Del("Content-Length")
+				w.WriteHeader(http.StatusNotModified)
+				return
+			}
+		}
+		w.WriteHeader(rec.status)
+		_, _ = w.Write(rec.body.Bytes())
+	})
+}
+
+// recorder keeps a response to send it, or not, once it is whole.
+type recorder struct {
+	header http.Header
+	status int
+	body   bytes.Buffer
+}
+
+func (rec *recorder) Header() http.Header         { return rec.header }
+func (rec *recorder) WriteHeader(status int)      { rec.status = status }
+func (rec *recorder) Write(b []byte) (int, error) { return rec.body.Write(b) }
 
 // failure turns an error into its JSON response. Unexpected errors are logged.
 func failure(err error) result.Result {
