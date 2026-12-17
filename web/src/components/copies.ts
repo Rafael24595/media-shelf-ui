@@ -4,9 +4,12 @@
 // can be owned again (another PS3 copy, numbered PS3 #2). The rules are in core/copies.ts.
 
 import type { Column, Fields } from '../core/api-types.js';
-import { type Copy, addCopy, copyLabel, joinCopies, joinWarning, moveUnit, moveWarning, normalize, readCopies, recorded, removalWarning, removeCopy, splitCopy, spreadsWhole, writeCopies } from '../core/copies.js';
+import {
+  type Copy, addCopy, copyLabel, dropPhysical, heldOnlyDigitally, joinCopies, joinWarning, moveUnit, moveWarning, normalize, readCopies,
+  recorded, removalWarning, removeCopy, splitCopy, spreadsWhole, writeCopies,
+} from '../core/copies.js';
 import { checkedOf, el, list, toast } from '../core/dom.js';
-import { copiesBy, copiesByFormats } from '../core/model.js';
+import { copiesBy, copiesByFormats, schema } from '../core/model.js';
 import { label, valueLabel } from '../core/labels.js';
 import { fieldControl } from './fields.js';
 
@@ -33,21 +36,33 @@ export function copiesEditor(media: string, draft: Fields, columns: Column[], fo
   const spread = spreadsWhole(draft, byFormats);
 
   const save = () => Object.assign(draft, writeCopies(units(), copies, byFormats, formatVocabulary));
-  const change = (next: Copy[]) => { copies = next; save(); draw(); };
+  // a copy held only digitally has no condition or missing pieces (media-shelf ADR-0029): the
+  // fields are not offered, and what it had goes when it becomes one
+  const digitalFormats = (schema().vocabularies.digital_formats ?? []) as string[];
+  const digital = (c: Copy) => heldOnlyDigitally(c, byFormats, digitalFormats, defaultFormats());
+  const dropOnDigital = () => {
+    if (dropPhysical(copies, digital)) toast('Condition and missing items removed: a digital copy has none');
+  };
+  const change = (next: Copy[]) => { copies = next; dropOnDigital(); save(); draw(); };
   const row = (name: string, control: HTMLElement) => [el('label', { class: 'k' }, name), el('div', {}, control)];
   const checks = (values: string[], on: (v: string) => boolean, toggle: (v: string, e: Event) => void) =>
     el('div', { class: 'checks' }, values.map((v) => el('label', {},
       el('input', { type: 'checkbox', checked: on(v), onchange: (e: Event) => toggle(v, e) }), v)));
   // heldIn: what a game's copy is held in (Physical, Code in box, Digital)
   const heldIn = (c: Copy) => row(label(media, 'formats'), checks(formatVocabulary, (f) => c.formats.includes(f), (f, e) => {
+    const was = digital(c);
     c.formats = checkedOf(e) ? [...c.formats, f] : c.formats.filter((x) => x !== f);
+    dropOnDigital();
     save();
+    if (digital(c) !== was) draw(); // its condition and missing items come or go
   }));
   const fields = (c: Copy) => [
     ...(byFormats ? [] : heldIn(c)),
     ...row(label(media, 'edition_types'), fieldControl(media, col('edition_types'), c.kinds.join('|'), (v) => { c.kinds = list(v); save(); })),
-    ...row('Condition', fieldControl(media, col('condition'), c.condition, (v) => { c.condition = v; save(); })),
-    ...row('Missing', fieldControl(media, col('missing_items'), c.missing.join('|'), (v) => { c.missing = list(v); save(); })),
+    ...(digital(c) ? [] : [
+      ...row('Condition', fieldControl(media, col('condition'), c.condition, (v) => { c.condition = v; save(); })),
+      ...row('Missing', fieldControl(media, col('missing_items'), c.missing.join('|'), (v) => { c.missing = list(v); save(); })),
+    ]),
   ];
   const heading = (title: string, action: HTMLElement | null) =>
     el('div', { class: 'form-section' }, el('h3', {}, title), el('span', { class: 'spacer' }), action);
@@ -117,6 +132,7 @@ export function copiesEditor(media: string, draft: Fields, columns: Column[], fo
   function refresh(): void {
     const us = units();
     copies = copies.length === 1 ? [{ ...copies[0]!, units: us }] : normalize(us, copies, defaultFormats());
+    dropOnDigital();
     save();
     draw();
   }

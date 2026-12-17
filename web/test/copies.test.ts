@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert';
 import { describe, it } from 'node:test';
 
 import {
-  type Copy, addCopy, copyFree, copyLabel, copyName, heldIn, joinCopies, joinWarning, moveUnit, moveWarning, normalize, perCopy, readCopies,
+  type Copy, addCopy, copyFree, copyLabel, copyName, dropPhysical, heldIn, heldOnlyDigitally, joinCopies, joinWarning, moveUnit, moveWarning, normalize, perCopy, readCopies,
   removalWarning, removeCopy, splitCopy, spreadsWhole, withoutCopy, writeCopies,
 } from '../src/core/copies.js';
 
@@ -191,5 +191,24 @@ describe('numbered copies', () => {
   it('counts a second copy in filters as the same platform or format', () => {
     assert.deepEqual(copyFree('edition_types', fallout.edition_types), ['collectors', 'goty']);
     assert.deepEqual(heldIn('PS3:Physical|PS3#2:Physical|Xbox 360:Physical'), ['Physical']);
+  });
+});
+
+describe('digital copies (media-shelf ADR-0029)', () => {
+  const copy = (units: string[], formats: string[] = [], condition = '4', missing = ['booklet']): Copy => ({ units, condition, missing, kinds: [], formats });
+  const digital = ['Digital', 'eBook', 'Audiobook'];
+  it('tells a copy held only digitally, by its formats or else the row\'s', () => {
+    assert.equal(heldOnlyDigitally(copy(['Digital']), true, digital, []), true);
+    assert.equal(heldOnlyDigitally(copy(['DVD', 'Digital']), true, digital, []), false, 'one copy holding a disc too');
+    assert.equal(heldOnlyDigitally(copy(['PS4'], ['Digital']), false, digital, ['Physical']), true, 'a game copy by its own formats');
+    assert.equal(heldOnlyDigitally(copy(['PS4'], ['Code in box']), false, digital, []), false, 'a code in a box is physical');
+    assert.equal(heldOnlyDigitally(copy(['PS4']), false, digital, ['Digital']), true, 'else by the row\'s');
+    assert.equal(heldOnlyDigitally(copy(['PS4']), false, digital, []), false, 'held in nothing yet: not judged');
+  });
+  it('drops the condition and missing pieces of those copies only', () => {
+    const copies = [copy(['DVD']), copy(['Digital'])];
+    assert.equal(dropPhysical(copies, (c) => heldOnlyDigitally(c, true, digital, [])), 1);
+    assert.deepEqual(copies.map((c) => [c.condition, c.missing]), [['4', ['booklet']], ['', []]]);
+    assert.equal(dropPhysical(copies, (c) => heldOnlyDigitally(c, true, digital, [])), 0, 'nothing left to drop');
   });
 });

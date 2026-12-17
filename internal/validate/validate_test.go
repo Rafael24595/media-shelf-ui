@@ -177,7 +177,13 @@ func TestCopies(t *testing.T) {
 		{"a condition off the scale", "DVD|Blu-ray", "DVD:7", "",
 			"error condition of 'DVD': '7' must be an integer 1-5"},
 		{"a condition on a digital copy", "DVD|Digital", "DVD:4|Digital:5", "",
-			"warning condition: set on 'Digital', a digital-only copy"},
+			"error condition: set on 'Digital', a digital-only copy"},
+		{"a missing item on a digital copy (media-shelf ADR-0029)", "DVD|Digital", "", "DVD:slipcover|Digital:booklet",
+			"error missing_items: set on 'Digital', a digital-only copy"},
+		{"a condition on a digital-only item", "Digital", "4", "",
+			"error condition: set on a digital-only item"},
+		{"a missing item on a digital-only item", "Digital", "", "booklet",
+			"error missing_items: set on a digital-only item"},
 		{"a missing item off the vocabulary", "DVD|Blu-ray", "", "Blu-ray:poster",
 			"error missing_items: 'poster' not in vocabulary"},
 		{"other without notes", "DVD|Blu-ray", "", "DVD:other",
@@ -195,7 +201,7 @@ func TestCopies(t *testing.T) {
 		{"two conditions for a numbered copy", "DVD", "DVD:3|DVD#2:4|DVD#2:5", "",
 			"error condition: copy 'DVD#2' has more than one condition"},
 		{"a condition on a second digital copy", "DVD|Digital", "DVD:4|Digital#2:5", "",
-			"warning condition: set on 'Digital#2', a digital-only copy"},
+			"error condition: set on 'Digital#2', a digital-only copy"},
 	}
 	for _, c := range broken {
 		got := issues(c.formats, c.condition, c.missing)
@@ -248,7 +254,7 @@ func TestGameCopiesByPlatform(t *testing.T) {
 		{"copies grouped differently", "PS4|PS5", "PS4+PS5:Physical", "PS4:3", "", "",
 			"error condition: 'PS4' is in copies 'PS4+PS5' and 'PS4'"},
 		{"a condition on a digital copy", "PS3|PS4", "PS3:Physical|PS4:Digital", "PS3:4|PS4:5", "", "",
-			"warning condition: set on 'PS4', a digital-only copy"},
+			"error condition: set on 'PS4', a digital-only copy"},
 		{"kinds partly prefixed", "PS3|Xbox 360", "Physical", "", "", "PS3:collectors|goty",
 			"error edition_types: either every value names its copy (PS3:collectors) or none does"},
 		{"a kind of a platform not in the row", "PS3", "Physical", "", "", "PS4:collectors",

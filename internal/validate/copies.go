@@ -220,6 +220,19 @@ func checkCopies(s *schema.Schema, mt *schema.MediaType, r map[string]string, ad
 		return formats
 	}
 
+	// digital tells an error when a value of field is on a copy held only digitally: nothing
+	// physical wears or goes missing there (media-shelf ADR-0029)
+	digital := func(field string, c copyValue) {
+		if !allDigital(copyFormats(c)) {
+			return
+		}
+		if !c.named {
+			add(Error, field, fmt.Sprintf("%s: set on a digital-only item", field))
+		} else {
+			add(Error, field, fmt.Sprintf("%s: set on '%s', a digital-only copy", field, c.copy))
+		}
+	}
+
 	// condition: one per copy, on the scale, not on digital-only copies
 	condOf := map[string]bool{}
 	for _, c := range conds {
@@ -242,21 +255,16 @@ func checkCopies(s *schema.Schema, mt *schema.MediaType, r map[string]string, ad
 			add(Error, "condition", fmt.Sprintf("%s: '%s' must be an integer 1-5", where, c.value))
 			continue
 		}
-		if allDigital(copyFormats(c)) {
-			if !c.named {
-				add(Warning, "condition", "condition: set on a digital-only item")
-			} else {
-				add(Warning, "condition", fmt.Sprintf("condition: set on '%s', a digital-only copy", c.copy))
-			}
-		}
+		digital("condition", c)
 	}
 
-	// missing_items: from the vocabulary; 'other' explained in notes
+	// missing_items: from the vocabulary, not on digital-only copies; 'other' explained in notes
 	other := false
 	for _, m := range missing {
 		if m.named && !checkCopy("missing_items", m.copy) {
 			continue
 		}
+		digital("missing_items", m)
 		applies, ok := s.Vocabularies.MissingItems[m.value]
 		if !ok {
 			add(Error, "missing_items", fmt.Sprintf("missing_items: '%s' not in vocabulary %s", m.value, pyList(keys(s.Vocabularies.MissingItems))))

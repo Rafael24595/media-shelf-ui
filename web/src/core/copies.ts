@@ -272,3 +272,25 @@ export function removalWarning(copies: Copy[], next: string[]): string | null {
   return [`Remove ${removed.join(', ')}? ${gone.length === 1 ? 'Its copy is lost' : 'Their copies are lost'}, with what ${gone.length === 1 ? 'it records' : 'they record'}:`,
     ...gone.map(describe)].join('\n');
 }
+
+// heldOnlyDigitally tells whether a copy is held only in digital formats, so it has no
+// condition and no missing pieces (media-shelf ADR-0029): where formats name the copies, by
+// its own; in video games, by the formats of the copy, or else the row's (rowFormats, every
+// copy's when unprefixed). A copy held in nothing yet is not judged.
+export function heldOnlyDigitally(c: Copy, byFormats: boolean, digital: string[], rowFormats: string[]): boolean {
+  const held = byFormats ? c.units : c.formats.length ? c.formats : rowFormats;
+  return held.length > 0 && held.every((f) => digital.includes(f));
+}
+
+// dropPhysical empties the condition and missing pieces of the copies isDigital tells, and
+// answers how many it changed.
+export function dropPhysical(copies: Copy[], isDigital: (c: Copy) => boolean): number {
+  let changed = 0;
+  for (const c of copies) {
+    if (!isDigital(c) || (!c.condition && !c.missing.length)) continue;
+    c.condition = '';
+    c.missing = [];
+    changed++;
+  }
+  return changed;
+}
