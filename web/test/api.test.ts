@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { afterEach, describe, it } from 'node:test';
 
-import { kept, loadQueue } from '../src/core/api.js';
+import { kept, loadPhotos, loadQueue } from '../src/core/api.js';
 import { state } from '../src/core/state.js';
 
 const realFetch = globalThis.fetch;
@@ -9,7 +9,20 @@ afterEach(() => { globalThis.fetch = realFetch; });
 
 // answer makes fetch answer every call with body
 const answer = (body: unknown) => {
-  globalThis.fetch = (async () => ({ ok: true, json: async () => structuredClone(body) })) as unknown as typeof fetch;
+  globalThis.fetch = (async () => ({ ok: true, status: 200, headers: new Headers(), json: async () => structuredClone(body) })) as unknown as typeof fetch;
+};
+
+// server answers like the server's revalidation: 304 when If-None-Match holds the ETag of
+// body, otherwise body with it; it records the If-None-Match of every call.
+const server = (body: unknown, tag: string) => {
+  const sent: (string | null)[] = [];
+  globalThis.fetch = (async (_url: string, init?: RequestInit) => {
+    const asked = new Headers(init?.headers).get('If-None-Match');
+    sent.push(asked);
+    if (asked === tag) return { ok: false, status: 304, headers: new Headers({ ETag: tag }), json: async () => { throw new Error('no body'); } };
+    return { ok: true, status: 200, headers: new Headers({ ETag: tag }), json: async () => structuredClone(body) };
+  }) as unknown as typeof fetch;
+  return sent;
 };
 
 describe('kept', () => {
@@ -39,5 +52,31 @@ describe('loadQueue', () => {
     await loadQueue({ keep: true });
     assert.equal(state.queue!.version, 'v2');
     assert.equal(state.queue!.items[0]!.status, 'resolved');
+  });
+});
+
+describe('reloading an unchanged list', () => {
+  it('asks a data file only if its version changed, and keeps what is loaded on 304', async () => {
+    const sent = server({ version: 'v1', items: [{ id: 'REV-0001', status: 'open' }] }, '"v1"');
+    await loadQueue();
+    const loaded = state.queue;
+    await loadQueue({ keep: true });
+    assert.deepEqual(sent, [null, '"v1"']);
+    assert.equal(state.queue, loaded);
+  });
+  it('does not revalidate a load that wants a new copy', async () => {
+    const sent = server({ version: 'v1', items: [] }, '"v1"');
+    await loadQueue();
+    await loadQueue();
+    assert.deepEqual(sent, [null, null]);
+  });
+  it('uses the last photos again on 304, as a copy', async () => {
+    const photo = { name: 'a.jpg', folder: 'pending' };
+    const sent = server({ configured: true, photos: [photo] }, '"p1"');
+    await loadPhotos();
+    state.photos!.list[0]!.folder = 'processed';
+    await loadPhotos();
+    assert.deepEqual(sent, [null, '"p1"']);
+    assert.equal(state.photos!.byName.get('a.jpg')!.folder, 'pending');
   });
 });

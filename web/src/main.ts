@@ -49,6 +49,7 @@ async function start(): Promise<void> {
       'views/phone',
     )]);
     await Promise.all([loadAll(), loadPhone()]);
+    refreshed = Date.now(); // the first page needs no reload behind it
     drawSettings();
   } catch (err) {
     $('#view').replaceChildren(el('div', { class: 'notice err' }, 'The data could not be loaded: ' + (err instanceof Error ? err.message : String(err))));
@@ -90,17 +91,9 @@ async function start(): Promise<void> {
   window.addEventListener('beforeunload', (e) => {
     if (state.drawerGuard && state.drawerGuard()) { e.preventDefault(); e.returnValue = ''; }
   });
-  // reload data when coming back to the tab (another tool may have changed the files); the
-  // view is drawn again only if something changed, so the files that did not change keep
-  // the objects the view is drawn from
-  document.addEventListener('visibilitychange', async () => {
-    if (document.visibilityState !== 'visible' || !$('#drawer').hidden) return;
-    try {
-      const before = dataSignature();
-      await loadAll({ keep: true });
-      if (dataSignature() !== before) { state.stale = true; route(); }
-      loadReport();
-    } catch { /* ignore */ }
+  // reload data when coming back to the tab (another tool may have changed the files)
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void refresh();
   });
   route();
   loadReport();
@@ -108,5 +101,33 @@ async function start(): Promise<void> {
   startRequestsWatch();
 }
 
-setRenderer(renderRoute);
+// refresh reloads the data (the phone, a reviewer or another tool may have changed the files)
+// and draws the view again only if something changed, so the files that did not change keep
+// the objects the view is drawn from. Not while the drawer is open (it would lose what is
+// being edited), nor twice within REFRESH_GAP of the last one.
+const REFRESH_GAP = 2000;
+let refreshing = false;
+let refreshed = 0;
+async function refresh(): Promise<void> {
+  if (refreshing || !$('#drawer').hidden || Date.now() - refreshed < REFRESH_GAP) return;
+  refreshing = true;
+  try {
+    const before = dataSignature();
+    await loadAll({ keep: true });
+    if (dataSignature() !== before && $('#drawer').hidden) { state.stale = true; route(); }
+    loadReport();
+  } catch { /* ignore */ } finally {
+    refreshing = false;
+    refreshed = Date.now();
+  }
+}
+
+// Every page is drawn at once from what is loaded, then the data is reloaded behind it:
+// going to Review queue shows what the phone added since. A redraw for new data does not
+// reload again.
+setRenderer(() => {
+  const redraw = state.stale;
+  renderRoute();
+  if (!redraw) void refresh();
+});
 start();

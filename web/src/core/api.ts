@@ -54,24 +54,53 @@ export function kept<T extends { version: string }>(current: T | null | undefine
   return opts.keep && current?.version === loaded.version ? current : loaded;
 }
 
+// getIfChanged reads a list the interface reloads behind every page, unless the server still
+// has the answer whose ETag is tag: then it answers 304 and this returns null, with nothing
+// sent or parsed again. The data files' ETag is their version; the others' is in the answer.
+export async function getIfChanged<T>(url: string, tag?: string): Promise<{ body: T; tag: string } | null> {
+  const res = await fetch(url, tag ? { headers: { 'If-None-Match': tag } } : {});
+  if (res.status === 304 && tag) return null;
+  const json: unknown = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(res.status, json as Partial<ErrorResponse>);
+  return { body: json as T, tag: res.headers.get('ETag') || '' };
+}
+
+// loadFile reads a data file. With keep, it asks for it only if it changed since the version
+// loaded (kept), and keeps what is loaded when it did not.
+async function loadFile<T extends { version: string }>(url: string, current: T | null | undefined, opts: LoadOptions, read: (c: Collection & Partial<WishlistResponse>) => T): Promise<T> {
+  const got = await getIfChanged<Collection & Partial<WishlistResponse>>(url, opts.keep && current ? `"${current.version}"` : undefined);
+  return got ? kept(current, read(got.body), opts) : current!;
+}
+
 export async function loadMedia(media: string, opts: LoadOptions = {}): Promise<Loaded> {
-  const c = await api<Collection>('GET', `/api/items/${media}`);
-  return (state.data[media] = kept(state.data[media], { version: c.version, items: c.items }, opts));
+  return (state.data[media] = await loadFile(`/api/items/${media}`, state.data[media], opts, (c) => ({ version: c.version, items: c.items })));
 }
 
 export async function loadQueue(opts: LoadOptions = {}): Promise<Loaded> {
-  const c = await api<Collection>('GET', '/api/queue');
-  return (state.queue = kept(state.queue, { version: c.version, items: c.items }, opts));
+  return (state.queue = await loadFile('/api/queue', state.queue, opts, (c) => ({ version: c.version, items: c.items })));
 }
 
 export async function loadWishlist(opts: LoadOptions = {}): Promise<Wishlist> {
-  const c = await api<WishlistResponse>('GET', '/api/wishlist');
-  return (state.wishlist = kept(state.wishlist, { version: c.version, items: c.items, owned: c.owned || {} }, opts));
+  return (state.wishlist = await loadFile('/api/wishlist', state.wishlist, opts, (c) => ({ version: c.version, items: c.items, owned: c.owned || {} })));
+}
+
+// the last answer of the lists without a version (photos, requests), by URL, to use again
+// when the server says it has not changed; a copy, so changes made to what was built from it
+// do not reach it
+const lastAnswers = new Map<string, { tag: string; body: unknown }>();
+
+// getList reads such a list, or its last answer when it has not changed.
+export async function getList<T>(url: string): Promise<T> {
+  const last = lastAnswers.get(url);
+  const got = await getIfChanged<T>(url, last?.tag);
+  if (!got) return structuredClone(last!.body) as T;
+  if (got.tag) lastAnswers.set(url, { tag: got.tag, body: structuredClone(got.body) });
+  return got.body;
 }
 
 export async function loadPhotos(): Promise<Photos> {
   try {
-    const c = await api<PhotoList>('GET', '/api/photos');
+    const c = await getList<PhotoList>('/api/photos');
     state.photos = { configured: c.configured, list: c.photos, byName: new Map(c.photos.map((p) => [p.name, p])) };
   } catch {
     state.photos = { configured: false, list: [], byName: new Map() };
@@ -87,7 +116,7 @@ export async function loadRequests(): Promise<Requests> {
   let read: RequestList;
   let checked: Date | undefined;
   try {
-    read = await api<RequestList>('GET', '/api/requests');
+    read = await getList<RequestList>('/api/requests');
     checked = new Date();
   } catch {
     read = { configured: false, notifiers: [], heartbeat_grace_seconds: 0, requests: [] };
