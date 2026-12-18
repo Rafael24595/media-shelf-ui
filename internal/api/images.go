@@ -202,12 +202,16 @@ func (s *server) coverPreview(w http.ResponseWriter, r *http.Request, _ *router.
 		return failure(&store.BadRequestError{Msg: err.Error()})
 	}
 	if err != nil {
+		// the page only leaves the candidate out: the log is where a source that refuses
+		// previews shows
+		log.Warningf("covers: preview failed: %v", err)
 		return result.JsonErr(http.StatusBadGateway, errorResponse{Error: "cover preview failed", Message: err.Error()})
 	}
 	defer func() { _ = body.Close() }() // a response body: nothing to lose
 	head := make([]byte, 512)
 	n, _ := io.ReadFull(body, head)
 	if imagefile.Ext(head[:n]) == "" {
+		log.Warningf("covers: preview failed: the source did not answer an image")
 		return result.JsonErr(http.StatusBadGateway, errorResponse{Error: "the source did not answer an image"})
 	}
 	w.Header().Set("Content-Type", http.DetectContentType(head[:n]))
