@@ -455,3 +455,39 @@ func TestUpdateRowWithOnlyPhotos(t *testing.T) {
 	assert.Equal(t, before.Version, after.Version, "the data is not written")
 	assert.Equal(t, fmt.Sprint(findItem(before.Items, "MOV-0003")), fmt.Sprint(findItem(after.Items, "MOV-0003")), "the row, reviewed mark included, is as it was")
 }
+
+// A file that cannot be read says on which line it stops, and can be read as it is; evidence
+// written as one string is read as a list of one (ADR-0042).
+func TestUnreadableFileAndEvidence(t *testing.T) {
+	b := New(t.TempDir())
+	require.Nil(t, os.MkdirAll(b.dir, 0o755))
+	broken := "{\n  \"contract\": \"media-shelf-request/1\",\n  \"id\": \"REQ-20200101-000000\",,\n  \"status\": \"pending\"\n}\n"
+	require.Nil(t, os.WriteFile(b.Path("REQ-20200101-000000"), []byte(broken), 0o644))
+	typed := "{\n  \"contract\": \"media-shelf-request/1\",\n  \"id\": \"REQ-20200101-000001\",\n  \"photos\": \"one.jpg\"\n}\n"
+	require.Nil(t, os.WriteFile(b.Path("REQ-20200101-000001"), []byte(typed), 0o644))
+
+	list, err := b.List()
+	require.Nil(t, err)
+	lines := map[string]int{}
+	for _, r := range list {
+		assert.True(t, r.Problem != "", r.ID)
+		lines[r.ID] = r.ProblemLine
+	}
+	assert.Equal(t, 3, lines["REQ-20200101-000000"], "the stray comma")
+	assert.Equal(t, 4, lines["REQ-20200101-000001"], "photos must be a list")
+
+	raw, err := b.Raw("REQ-20200101-000000")
+	require.Nil(t, err)
+	assert.Equal(t, broken, string(raw))
+	_, err = b.Raw("REQ-20200101-000009")
+	assert.Equal(t, ErrNotFound, err)
+	_, err = b.Raw("../x")
+	assert.Equal(t, ErrNotFound, err)
+
+	var op Operation
+	require.Nil(t, json.Unmarshal([]byte(`{"op":"add_row","evidence":"IMG_1.jpg, top left"}`), &op))
+	assert.Equal(t, "IMG_1.jpg, top left", strings.Join(op.Evidence, ";"))
+	require.Nil(t, json.Unmarshal([]byte(`{"op":"add_row","evidence":["a","b"]}`), &op))
+	assert.Equal(t, "a;b", strings.Join(op.Evidence, ";"))
+	assert.NotNil(t, json.Unmarshal([]byte(`{"op":"add_row","evidence":3}`), &op))
+}

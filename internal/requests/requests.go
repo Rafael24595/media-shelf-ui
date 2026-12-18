@@ -8,6 +8,7 @@
 package requests
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -48,6 +49,27 @@ type Change struct {
 	To   string `json:"to"`
 }
 
+// Evidence is what an operation rests on: photos and their positions, source URLs. The
+// contract makes it a list; a single string, as a reviewer may write it, is read as a list of
+// one, so a slip of form in what is only shown does not make the whole request unreadable.
+// Only here: the fields that decide what is written stay strict.
+type Evidence []string
+
+// UnmarshalJSON reads a list of strings, or a string as a list of one.
+func (e *Evidence) UnmarshalJSON(b []byte) error {
+	var one string
+	if err := json.Unmarshal(b, &one); err == nil {
+		*e = Evidence{one}
+		return nil
+	}
+	var many []string
+	if err := json.Unmarshal(b, &many); err != nil {
+		return err
+	}
+	*e = many
+	return nil
+}
+
 // Operation is one step of a proposal.
 type Operation struct {
 	Op       string            `json:"op"`
@@ -57,7 +79,7 @@ type Operation struct {
 	Fields   map[string]string `json:"fields,omitempty"`
 	Changes  map[string]Change `json:"changes,omitempty"`
 	Why      string            `json:"why,omitempty"`
-	Evidence []string          `json:"evidence,omitempty"`
+	Evidence Evidence          `json:"evidence,omitempty"`
 	// Photos are the photos (names under photos_dir) that show the row of an add_row or
 	// update_row; once applied, they are added to the row's images (ADR-0015).
 	Photos []string `json:"photos,omitempty"`
@@ -114,8 +136,10 @@ type Request struct {
 	Notifications []Notification `json:"notifications,omitempty"`
 	Review        *Review        `json:"review,omitempty"`
 	SupersededBy  string         `json:"superseded_by,omitempty"` // a failed request retried as a new one
-	// Problem is set when the file could not be read or does not follow the contract.
-	Problem string `json:"problem,omitempty"`
+	// Problem is set when the file could not be read or does not follow the contract;
+	// ProblemLine, when known, is the line of the file where reading it failed.
+	Problem     string `json:"problem,omitempty"`
+	ProblemLine int    `json:"problem_line,omitempty"`
 }
 
 // Check is the state of one operation against the current data, before applying.
@@ -176,6 +200,10 @@ func (b *Box) List() ([]*Request, error) {
 		r, err := b.Get(id)
 		if err != nil {
 			r = &Request{ID: id, Problem: err.Error()}
+			var fe *FileError
+			if errors.As(err, &fe) {
+				r.ProblemLine = fe.Line
+			}
 		}
 		out = append(out, r)
 	}
@@ -201,7 +229,7 @@ func (b *Box) Get(id string) (*Request, error) {
 	}
 	var r Request
 	if err := json.Unmarshal(raw, &r); err != nil {
-		return nil, fmt.Errorf("%s: invalid JSON: %w", id, err)
+		return nil, &FileError{ID: id, Line: lineAt(raw, errorOffset(err)), Err: err}
 	}
 	switch {
 	case r.Contract != Contract:
@@ -502,4 +530,52 @@ func writeAtomic(path string, data []byte) error {
 		return err
 	}
 	return os.Rename(tmp.Name(), path)
+}
+
+// FileError is a request file that is not valid JSON, or whose values are not of their type:
+// with the line where reading it failed, when the decoder says where (0 when not).
+type FileError struct {
+	ID   string
+	Line int
+	Err  error
+}
+
+func (e *FileError) Error() string { return fmt.Sprintf("%s: invalid JSON: %v", e.ID, e.Err) }
+func (e *FileError) Unwrap() error { return e.Err }
+
+// errorOffset is how far into the file the decoder had read when it failed; -1 when it does
+// not say.
+func errorOffset(err error) int64 {
+	var syntax *json.SyntaxError
+	var typ *json.UnmarshalTypeError
+	switch {
+	case errors.As(err, &syntax):
+		return syntax.Offset
+	case errors.As(err, &typ):
+		return typ.Offset
+	}
+	return -1
+}
+
+// lineAt is the line (from 1) holding the byte before offset; 0 when offset is unknown. The
+// decoder's offset is just past the value or character it stopped at.
+func lineAt(raw []byte, offset int64) int {
+	if offset <= 0 || offset > int64(len(raw)) {
+		return 0
+	}
+	return bytes.Count(raw[:offset-1], []byte("\n")) + 1
+}
+
+// Raw returns a request's file as it is, to show when it cannot be read (ADR-0042).
+func (b *Box) Raw(id string) ([]byte, error) {
+	if !b.Configured() || !idPattern.MatchString(id) {
+		return nil, ErrNotFound
+	}
+	b.mu.Lock()
+	raw, err := os.ReadFile(b.Path(id))
+	b.mu.Unlock()
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, ErrNotFound
+	}
+	return raw, err
 }
