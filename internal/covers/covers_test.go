@@ -49,9 +49,10 @@ func fakeSources(t *testing.T) (Endpoints, *http.Client, *[]request) {
 			}
 			_, _ = w.Write([]byte(`{"query":{"pages":[
 			  {"title":"Blade Runner 2049","index":2,"fullurl":"https://en.wikipedia.org/wiki/Blade_Runner_2049",
-			   "original":{"source":"` + base + `/img/2049.jpg","width":260,"height":385}},
+			   "original":{"source":"` + base + `/img/2049.jpg","width":2000,"height":2963},
+			   "thumbnail":{"source":"` + base + `/img/thumb/a/ab/2049.jpg/648px-2049.jpg","width":648,"height":960}},
 			  {"title":"Blade Runner","index":1,"fullurl":"https://en.wikipedia.org/wiki/Blade_Runner",
-			   "original":{"source":"` + base + `/img/br.png","width":300,"height":450},
+			   "original":{"source":"` + base + `/img/br.png","width":330,"height":495},
 			   "thumbnail":{"source":"` + base + `/img/br-400.png","width":266,"height":400}},
 			  {"title":"Logo","index":3,"original":{"source":"` + base + `/img/logo.svg","width":500,"height":500}},
 			  {"title":"Tiny","index":4,"original":{"source":"` + base + `/img/tiny.jpg","width":50,"height":50}},
@@ -159,12 +160,32 @@ func TestMoviesComeFromWikipediaInSearchOrder(t *testing.T) {
 	found := groups[0].Candidates
 	require.Size(t, 2, found, "SVG, tiny, foreign and missing images are left out")
 	assert.Equal(t, "Blade Runner", found[0].Title, "rank 1 first")
-	assert.True(t, strings.HasSuffix(found[0].Thumb, "/img/br-400.png"))
+	assert.Equal(t, "", found[0].Thumb, "an image no wider than a preview is previewed itself")
 	assert.Equal(t, "Wikipedia", found[0].Source)
 	assert.Equal(t, "Blade Runner 2049", found[1].Title)
+	assert.True(t, strings.HasSuffix(found[1].Thumb, "/img/thumb/a/ab/2049.jpg/330px-2049.jpg"), "a wider one by the thumbnail of a width Wikimedia keeps ready: "+found[1].Thumb)
 	q := (*got)[0].query
 	assert.Equal(t, "Blade Runner 1982 film", q.Get("gsrsearch"))
 	assert.Equal(t, "any", q.Get("pilicense"), "posters are not free images")
+	assert.Equal(t, "330", q.Get("pithumbsize"))
+}
+
+func TestPreviewOf(t *testing.T) {
+	const thumb = "https://upload.wikimedia.org/wikipedia/en/thumb/a/ab/Poster.jpg/400px-Poster.jpg"
+	for _, c := range []struct {
+		thumb string
+		width int
+		want  string
+	}{
+		{thumb, 300, ""},
+		{thumb, 330, ""},
+		{thumb, 331, "https://upload.wikimedia.org/wikipedia/en/thumb/a/ab/Poster.jpg/330px-Poster.jpg"},
+		{"https://upload.wikimedia.org/wikipedia/commons/thumb/1/12/A_1px-b.png/267px-A_1px-b.png", 3000,
+			"https://upload.wikimedia.org/wikipedia/commons/thumb/1/12/A_1px-b.png/330px-A_1px-b.png"},
+		{"https://upload.wikimedia.org/wikipedia/en/a/ab/Poster.jpg", 3000, ""},
+	} {
+		assert.Equal(t, c.want, previewOf(c.thumb, c.width), c.thumb)
+	}
 }
 
 func TestTheEditionTitleIsTriedWhenTheOriginalFindsNothing(t *testing.T) {
