@@ -45,7 +45,9 @@ td .orig { display: block; font-size: 12px; color: var(--muted); }
    ☆ shows only on hovering over the row or reaching it by keyboard, ★ always */
 th.favcol, td.favcol { width: 22px; padding-left: 0; padding-right: 0; text-align: center; vertical-align: middle; }
 /* the column's heading: a faint star, so the column says what it is */
-th.favcol { color: var(--muted); opacity: .6; font-weight: normal; cursor: default; }
+th.favcol { color: var(--muted); font-weight: normal; cursor: default; }
+/* the star fades, not the cell: a faded cell lets the rows show through the sticky heading */
+th.favcol > span[aria-hidden] { opacity: .6; }
 /* the same star everywhere: the monospaced fonts of some themes draw it small or not at all */
 th.favcol, #view td button.fav { font-family: "Segoe UI Symbol", "Segoe UI", "DejaVu Sans", "Noto Sans Symbols 2", sans-serif; font-size: 15px; }
 th.favcol .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
