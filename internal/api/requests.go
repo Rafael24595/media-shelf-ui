@@ -59,6 +59,16 @@ func (s *server) requestGet(_ http.ResponseWriter, r *http.Request, _ *router.Co
 	return result.JsonOk(requestCheckResponse{Request: req, Checks: checks})
 }
 
+// requestFile answers a request's file as it is, to read one that cannot be read as a
+// request (ADR-0042). Read only: nothing changes it from here.
+func (s *server) requestFile(_ http.ResponseWriter, r *http.Request, _ *router.Context) result.Result {
+	raw, err := s.rq.Raw(r.PathValue("id"))
+	if err != nil {
+		return failure(err)
+	}
+	return result.JsonOk(requestFileResponse{Text: string(raw)})
+}
+
 // requestCreate creates a request and notifies the chosen reviewer. Requests are only created
 // to notify someone: without notifiers there is nothing to create (ADR-0008).
 func (s *server) requestCreate(_ http.ResponseWriter, r *http.Request, _ *router.Context) result.Result {

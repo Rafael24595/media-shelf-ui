@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert';
 import { beforeEach, describe, it } from 'node:test';
 
 import {
-  busyText, busyWith, canSendRequest, cardSignature, closedStatus, dependencies, describeOperation, refNames, requestSummary, resolveSelection, resultText, resultTone, withRefs,
+  busyText, busyWith, fileLines, canSendRequest, cardSignature, closedStatus, dependencies, describeOperation, refNames, requestSummary, resolveSelection, resultText, resultTone, withRefs,
   activityNote, pollText, reviewerActivity, reviewerSince, reviewerWatch, splitRequests, statusTone, toggled, waitingForReviewer,
 } from '../src/core/proposals.js';
 import type { Operation } from '../src/core/api-types.js';
@@ -370,5 +370,14 @@ describe('busyWith', () => {
   });
   it('says what to do', () => {
     assert.equal(busyText('b.jpg', list[1]!), 'b.jpg is already in REQ-2 (proposal ready): apply or reject that request, or wait for its reviewer, before asking again');
+  });
+});
+
+describe('fileLines', () => {
+  it('numbers the lines of a file and marks where it failed', () => {
+    assert.deepEqual(fileLines('{\r\n  "a": 1,,\n}\n', 2), [
+      { n: 1, text: '{', bad: false }, { n: 2, text: '  "a": 1,,', bad: true }, { n: 3, text: '}', bad: false },
+    ]);
+    assert.ok(fileLines('x', 0).every((l) => !l.bad), 'no line known: none marked');
   });
 });

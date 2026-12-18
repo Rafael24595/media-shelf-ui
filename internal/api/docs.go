@@ -453,6 +453,12 @@ var (
 		Tags:        docs.DocTags(tagRequests),
 		Responses:   docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[requestListResponse]()},
 	}
+	docRequestFile = docs.DocRoute{
+		Description: "A request's file as it is on disk, to read one that cannot be read as a request (ADR-0042). Read only.",
+		Tags:        docs.DocTags(tagRequests),
+		Parameters:  docs.DocOrderParameters{requestParam},
+		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[requestFileResponse]()}, docs.StatusNotFound),
+	}
 	docRequestGet = docs.DocRoute{
 		Description: "One request, with a check of each operation of its proposal against the current data.",
 		Tags:        docs.DocTags(tagRequests),

@@ -51,3 +51,11 @@
 /* the line under the title while the page checks for proposals (pollText) */
 .poll-line { margin: -8px 0 14px; font-size: 12px; color: var(--muted); }
 .poll-line:empty { display: none; }
+
+/* a request's file as it is (ADR-0042): numbered lines, the one where reading it failed marked */
+.rawfile { margin-top: 8px; max-height: 360px; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.rawfile pre { margin: 0; padding: 6px 0; font: 12px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rawfile .line { display: block; padding: 0 10px 0 0; }
+.rawfile .n { display: inline-block; width: 3.5em; padding-right: 10px; margin-right: 8px; text-align: right; color: var(--muted); border-right: 1px solid var(--line); user-select: none; }
+.rawfile .line.bad { background: var(--err-soft); color: var(--err); }
+.rawfile .line.bad .n { color: var(--err); font-weight: 600; }

@@ -15,7 +15,9 @@
     <button class="link danger" title="Deletes the request and its history (the changes applied stay in the data)" data-slot="delete">Delete</button>
   </div>
   <div class="activity-note" data-slot="activity-note"></div>
-  <div class="notice err" data-slot="problem-row">Invalid file: <span data-slot="problem"></span></div>
+  <div class="notice err" data-slot="problem-row">Invalid file: <span data-slot="problem"></span> <button type="button" class="link" data-slot="view-file">View file</button></div>
+  <!-- the file as it is, read only, with the line where reading it failed (ADR-0042) -->
+  <div class="rawfile" data-slot="raw" hidden></div>
   <div class="meta" data-slot="note-row">Note: <span data-slot="note"></span></div>
   <div class="meta" data-slot="entries-row">Entries: <span data-slot="entries"><template data-slot="entry"><a class="chip" data-slot="entry"></a></template></span></div>
   <div data-slot="photos"></div>

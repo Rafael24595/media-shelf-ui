@@ -342,6 +342,7 @@ export interface Request {
   review?: Review;
   superseded_by?: string;
   problem?: string; // the file could not be read or does not follow the contract
+  problem_line?: number; // where reading it failed, when known (ADR-0042)
 }
 
 // Check is whether one operation of a proposal can still be applied (requests.Check).

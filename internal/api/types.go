@@ -236,3 +236,8 @@ type coverListResponse struct {
 type deletedListResponse struct {
 	Images []images.Deleted `json:"images"`
 }
+
+// requestFileResponse answers GET /api/requests/{id}/file (ADR-0042).
+type requestFileResponse struct {
+	Text string `json:"text" description:"the file as it is on disk"`
+}

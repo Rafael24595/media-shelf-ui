@@ -14,7 +14,7 @@ import { OP_STATUS, plural, REQ_KIND, REQ_STATUS } from '../core/labels.js';
 import { canNotify, dataSignature } from '../core/model.js';
 import { photoThumbURL } from '../core/photos.js';
 import {
-  activityNote, busyText, busyWith, canSendRequest, cardSignature, LOCALE, closedStatus, dependencies, describeOperation, pollText, refNames, requestSummary, resolveSelection,
+  activityNote, busyText, fileLines, busyWith, canSendRequest, cardSignature, LOCALE, closedStatus, dependencies, describeOperation, pollText, refNames, requestSummary, resolveSelection,
   resultText, resultTone, reviewerActivity, splitRequests, statusTone, toggled, waitingForReviewer, type Limits,
 } from '../core/proposals.js';
 import { state } from '../core/state.js';
@@ -365,7 +365,16 @@ export function requestCard(r: Request, active: boolean): Node {
   }
   if (r.problem) {
     // a file that cannot be read: only its head and the problem
-    card.text('problem', r.problem);
+    card.text('problem', r.problem + (r.problem_line ? ` (line ${r.problem_line})` : ''));
+    // the elements themselves: once the card is on the page its fragment is empty
+    const raw = card.slot('raw');
+    const view = card.slot('view-file');
+    card.on('view-file', 'click', () => {
+      const open = raw.hidden;
+      view.textContent = open ? 'Hide file' : 'View file';
+      raw.hidden = !open;
+      if (open) void showFile(r, raw);
+    });
     for (const part of ['spacer', 'delete', 'note-row', 'entries-row', 'photos', 'failure', 'superseded-row', 'retry-row', 'summary-row', 'live', 'done', 'comment-row', 'cancel-row']) card.show(part, false);
     return card.root;
   }
@@ -396,7 +405,7 @@ export function requestCard(r: Request, active: boolean): Node {
     }));
   }
   const canRetry = r.status === 'failed' && !r.superseded_by && active;
-  card.show('problem-row', false).show('note-row', Boolean(r.note)).show('entries-row', Boolean(r.entries?.length))
+  card.show('problem-row', false).show('raw', false).show('note-row', Boolean(r.note)).show('entries-row', Boolean(r.entries?.length))
     .show('failure', Boolean(r.failure)).show('superseded-row', Boolean(r.superseded_by))
     .show('retry', canNotify()).show('no-notifier', !canNotify()).show('retry-row', canRetry)
     .show('by', Boolean(r.proposal?.by)).show('summary-row', Boolean(r.proposal?.summary))
@@ -554,5 +563,19 @@ export async function reject(r: Request, note: string): Promise<void> {
     route();
   } catch (err) {
     toast('Rejecting failed: ' + message(err), 'err');
+  }
+}
+
+// showFile shows a request's file as it is, numbered, with the line where reading it failed
+// marked and in view (ADR-0042).
+async function showFile(r: Request, box: HTMLElement): Promise<void> {
+  box.replaceChildren(el('div', { class: 'sub' }, 'Loading…'));
+  try {
+    const { text } = await api<{ text: string }>('GET', `/api/requests/${encodeURIComponent(r.id)}/file`);
+    const lines = fileLines(text, r.problem_line);
+    box.replaceChildren(el('pre', {}, ...lines.map((l) => el('span', { class: l.bad ? 'line bad' : 'line' }, el('span', { class: 'n' }, String(l.n)), l.text + '\n'))));
+    box.querySelector('.bad')?.scrollIntoView({ block: 'center' });
+  } catch (err) {
+    box.replaceChildren(el('div', { class: 'notice err' }, `The file could not be read: ${err instanceof Error ? err.message : String(err)}`));
   }
 }

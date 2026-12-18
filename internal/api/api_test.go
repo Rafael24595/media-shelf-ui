@@ -191,6 +191,7 @@ func TestOpenAPIDocumentation(t *testing.T) {
 		"/api/photos/{name}":                          {"get"},
 		"/api/photos/{name}/thumb":                    {"get"},
 		"/api/requests":                               {"get", "post"},
+		"/api/requests/{id}/file":                     {"get"},
 		"/api/requests/{id}":                          {"get", "delete"},
 		"/api/requests/{id}/apply":                    {"post"},
 		"/api/requests/{id}/reject":                   {"post"},

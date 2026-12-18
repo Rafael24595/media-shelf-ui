@@ -169,6 +169,7 @@ func (s *server) routes() []route {
 		{http.MethodDelete, "/api/deleted-images", requireHeader(s.purgeDeleted), docPurgeDeleted, closed},
 		{http.MethodGet, "/api/requests", s.requestList, docRequestList, open},
 		{http.MethodGet, "/api/requests/{%s}", s.requestGet, docRequestGet, closed},
+		{http.MethodGet, "/api/requests/{%s}/file", s.requestFile, docRequestFile, closed},
 		{http.MethodPost, "/api/requests", requireHeader(s.requestCreate), docRequestCreate, closed},
 		{http.MethodPost, "/api/requests/{%s}/apply", requireHeader(s.requestApply), docRequestApply, closed},
 		{http.MethodPost, "/api/requests/{%s}/reject", requireHeader(s.requestReject), docRequestReject, closed},

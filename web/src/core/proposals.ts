@@ -360,3 +360,18 @@ export function resolveSelection(usable: boolean[], deps: number[][], checked: b
   }
   return blockedBy;
 }
+
+// FileLine is a line of a request's file as the card shows it (ADR-0042): its number, its
+// text and whether reading the file failed there.
+export interface FileLine {
+  n: number;
+  text: string;
+  bad: boolean;
+}
+
+// fileLines splits a request's file into its lines, marking the line where reading it failed
+// (0: not known).
+export function fileLines(text: string, badLine = 0): FileLine[] {
+  const lines = text.replace(/\r\n?/g, '\n').replace(/\n$/, '').split('\n');
+  return lines.map((t, i) => ({ n: i + 1, text: t, bad: i + 1 === badLine }));
+}
