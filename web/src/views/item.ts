@@ -46,9 +46,13 @@ export function openItem(media: string, id: string | null, opts: ItemOptions = {
   const initial = { ...draft };
   const saveBtn = el('button', { class: 'primary', onclick: () => save(false) }, original ? 'Save' : 'Create');
   const againBtn = !original && opts.again ? el('button', { onclick: () => save(true) }, 'Create and add another') : null;
+  // saving and marking the row reviewed at once, as one write, for the owner checking it
+  // against the copy in hand; only while it is not reviewed (media-shelf ADR-0023)
+  const reviewedBtn = original?.reviewed === 'true' ? null
+    : el('button', { title: 'Save the changes and mark the row reviewed: checked against your copy', onclick: () => save(false, true) }, original ? 'Save as reviewed' : 'Create as reviewed');
   openDrawer(original ? `${original.id} · ${original.edition_title}` : `New · ${MEDIA_LABELS[media]}${opts.title ? ' ' + opts.title : ''}`,
     [],
-    [saveBtn, againBtn, el('button', { onclick: () => closeDrawer() }, 'Cancel'), el('span', { class: 'spacer' }),
+    [saveBtn, reviewedBtn, againBtn, el('button', { onclick: () => closeDrawer() }, 'Cancel'), el('span', { class: 'spacer' }),
       original ? el('span', { class: 'sub' }, original.reviewed === 'true' ? '✓ reviewed' : 'not reviewed') : null]);
   const form = render('views/item').mount($('#drawer .body'));
   const general = form.slot('general');
@@ -111,13 +115,15 @@ export function openItem(media: string, id: string | null, opts: ItemOptions = {
   }
   state.drawerGuard = () => hasChanges(media, draft, initial);
 
-  async function save(again: boolean): Promise<void> {
+  async function save(again: boolean, reviewed = false): Promise<void> {
     Object.values(errBoxes).forEach((b) => (b.textContent = ''));
     general.replaceChildren();
+    const wasReviewed = draft.reviewed;
+    if (reviewed) draft.reviewed = 'true';
     const fields = changedItemFields(media, draft, original);
     if (original && Object.keys(fields).length === 0) { closeDrawer(); return; }
-    saveBtn.disabled = true;
-    if (againBtn) againBtn.disabled = true;
+    const buttons = [saveBtn, reviewedBtn, againBtn].filter((b): b is HTMLButtonElement => b !== null);
+    buttons.forEach((b) => (b.disabled = true));
     try {
       const res = original
         ? await api<ItemResponse>('PATCH', `/api/items/${media}/${original.id}`, { fields }, data.version)
@@ -127,15 +133,15 @@ export function openItem(media: string, id: string | null, opts: ItemOptions = {
       data.version = res.version;
       if (original) Object.assign(original, res.item);
       else data.items.push(res.item);
-      toast(original ? `${res.item.id} saved` : `${res.item.id} created`);
+      toast(`${res.item.id} ${original ? 'saved' : 'created'}${reviewed ? ' and marked reviewed' : ''}`);
       state.stale = true;
       if (!original && opts.onCreated) await opts.onCreated(res.item);
       loadReport();
       if (again) { state.drawerGuard = null; openItem(media, null, opts); return; }
       closeDrawer({ force: true });
     } catch (err) {
-      saveBtn.disabled = false;
-      if (againBtn) againBtn.disabled = false;
+      if (reviewed) draft.reviewed = wasReviewed ?? ''; // not saved: the form still says what it did
+      buttons.forEach((b) => (b.disabled = false));
       const issues = await handleWriteError(err, () => loadMedia(media));
       if (issues) {
         for (const is of issues) {
