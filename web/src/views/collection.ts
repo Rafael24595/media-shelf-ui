@@ -258,7 +258,11 @@ export function renderCollection(media: string, focusId: string | null = null): 
   // the cover icons need the covers' list and the previews the thumbnails' one, each loaded
   // once and kept up to date
   if (state.thumbs === null) loadThumbs().then(markCovers);
-  if (state.covers === null) loadCovers().then(() => (vs.cover ? drawTable() : markCovers()));
+  // with a cover filter the rows themselves depend on the covers: the table is drawn again
+  const followCovers = () => (vs.cover ? drawTable() : markCovers());
+  const wrap = page.slot('table-wrap');
+  coversChanged = () => { if (wrap.isConnected) followCovers(); };
+  if (state.covers === null) loadCovers().then(followCovers);
   drawTable();
   if (focusId) page.slot('table-wrap').querySelector(`tr[data-id="${CSS.escape(focusId)}"]`)?.scrollIntoView({ block: 'center' });
 }
@@ -336,8 +340,12 @@ function markCovers(): void {
   }
 }
 
-// a cover changed in an item's drawer: the lists of covers and thumbnails and the icons follow
-window.addEventListener('covers-changed', () => { void Promise.all([loadThumbs(), loadCovers()]).then(markCovers); });
+// coversChanged follows a change of covers on the list drawn last: its icons, or its rows
+// when it is filtered by cover; nothing once another page is drawn.
+let coversChanged = (): void => {};
+
+// a cover changed in an item's drawer: the lists of covers and thumbnails follow, then the list
+window.addEventListener('covers-changed', () => { void Promise.all([loadThumbs(), loadCovers()]).then(() => coversChanged()); });
 
 // the More filters panel open, if any: one at a time, closed by a click outside it or Escape
 let openMore: { btn: HTMLElement; panel: HTMLElement } | null = null;
