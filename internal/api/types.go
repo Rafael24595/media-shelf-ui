@@ -4,11 +4,14 @@
 package api
 
 import (
+	"time"
+
 	"media-shelf-ui/internal/covers"
 	"media-shelf-ui/internal/images"
 	"media-shelf-ui/internal/photos"
 	"media-shelf-ui/internal/remote"
 	"media-shelf-ui/internal/requests"
+	"media-shelf-ui/internal/stats"
 	"media-shelf-ui/internal/store"
 	"media-shelf-ui/internal/validate"
 )
@@ -224,6 +227,29 @@ type fetchBody struct {
 // thumbListResponse is the version of every cover thumbnail, by row id (ADR-0017).
 type thumbListResponse struct {
 	Thumbs map[string]string `json:"thumbs" description:"row id -> version of its cover thumbnail; only items whose cover can have one"`
+}
+
+// statsResponse answers GET /api/stats (ADR-0045).
+type statsResponse struct {
+	Computed  time.Time        `json:"computed" description:"when the figures were worked out"`
+	ElapsedMS int64            `json:"elapsed_ms" description:"how long working them out took"`
+	Data      []stats.DataFile `json:"data" description:"the files of the data folder, rows for CSV files"`
+	Images    *imageStats      `json:"images,omitempty" description:"the item images; absent without images_dir"`
+	Photos    *photoStats      `json:"photos,omitempty" description:"the photo folder; absent without photos_dir"`
+}
+
+// imageStats is the item images' part of statsResponse.
+type imageStats struct {
+	Gallery stats.Gallery `json:"gallery" description:"the images by id prefix, those shared with a photo, and the largest"`
+	Thumbs  stats.Usage   `json:"thumbs" description:"the thumbnail cache (.thumbs): made again when needed"`
+	Trash   stats.Usage   `json:"trash" description:"the removed images (.deleted, ADR-0041)"`
+}
+
+// photoStats is the photos' part of statsResponse.
+type photoStats struct {
+	Folders []stats.Folder `json:"folders" description:"each folder with files, hidden ones left out"`
+	Thumbs  stats.Usage    `json:"thumbs" description:"the thumbnail cache (.thumbs)"`
+	Trash   stats.Usage    `json:"trash" description:"the photo trash (.trash, ADR-0037)"`
 }
 
 // coverListResponse answers GET /api/covers (ADR-0039).

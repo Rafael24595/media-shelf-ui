@@ -39,7 +39,7 @@ func (g *Gallery) DeletedList() ([]Deleted, error) {
 	if !g.Configured() {
 		return out, nil
 	}
-	root := filepath.Join(g.root, deletedFolder)
+	root := filepath.Join(g.root, DeletedFolder)
 	items, err := os.ReadDir(root)
 	if errors.Is(err, os.ErrNotExist) {
 		return out, nil
@@ -92,7 +92,7 @@ func (g *Gallery) DeletedFile(rel string) (string, error) {
 	if !ok {
 		return "", ErrNotFound
 	}
-	p := filepath.Join(g.root, deletedFolder, id, name)
+	p := filepath.Join(g.root, DeletedFolder, id, name)
 	if info, err := os.Stat(p); err != nil || !info.Mode().IsRegular() || !imagefile.IsImage(p) {
 		return "", ErrNotFound
 	}
@@ -188,7 +188,7 @@ func (g *Gallery) deletedSources() []thumbs.Source {
 	list, _ := g.DeletedList()
 	out := make([]thumbs.Source, 0, len(list))
 	for _, d := range list {
-		out = append(out, thumbs.Source{Key: deletedThumbPrefix + d.Path, Path: filepath.Join(g.root, deletedFolder, filepath.FromSlash(d.Path)), Size: d.Size, Modified: d.Modified})
+		out = append(out, thumbs.Source{Key: deletedThumbPrefix + d.Path, Path: filepath.Join(g.root, DeletedFolder, filepath.FromSlash(d.Path)), Size: d.Size, Modified: d.Modified})
 	}
 	return out
 }

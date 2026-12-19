@@ -49,7 +49,7 @@ func TestDeletedImages(t *testing.T) {
 	assert.Equal(t, 1, n)
 	list, _ = g.DeletedList()
 	assert.Equal(t, 0, len(list))
-	_, err = os.Stat(filepath.Join(root, deletedFolder, "MOV-0001"))
+	_, err = os.Stat(filepath.Join(root, DeletedFolder, "MOV-0001"))
 	assert.True(t, os.IsNotExist(err), "the item's folder of removed images goes once empty")
 
 	for _, bad := range []string{"../MOV-0001/cover.png", "MOV-0001/../x.png", "x/cover.png", "MOV-0001", "MOV-0001/a/b.png"} {

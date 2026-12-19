@@ -27,8 +27,8 @@ import (
 // CoverBase is the name, without extension, of an item's cover.
 const CoverBase = "cover"
 
-// deletedFolder holds the removed images, by item.
-const deletedFolder = ".deleted"
+// DeletedFolder holds the removed images, by item.
+const DeletedFolder = ".deleted"
 
 var (
 	// ErrNotFound is returned for an image that does not exist (or is not an image).
@@ -72,6 +72,9 @@ func New(dir string) *Gallery {
 
 // Configured tells whether there is an images folder.
 func (g *Gallery) Configured() bool { return g.root != "" }
+
+// Root is the images folder ("" when not configured).
+func (g *Gallery) Root() string { return g.root }
 
 func (g *Gallery) dir(id string) (string, error) {
 	if !g.Configured() {
@@ -312,7 +315,7 @@ func (g *Gallery) Remove(id, name string) error {
 	g.settle()
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	bin := filepath.Join(g.root, deletedFolder, id)
+	bin := filepath.Join(g.root, DeletedFolder, id)
 	if err := os.MkdirAll(bin, 0o755); err != nil {
 		return err
 	}

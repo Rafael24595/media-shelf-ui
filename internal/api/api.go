@@ -142,6 +142,7 @@ func (s *server) routes() []route {
 		{http.MethodGet, "/api/items/{%s}/{%s}/covers", s.coverCandidates, docCoverCandidates, closed},
 		{http.MethodGet, "/api/covers/preview", s.coverPreview, docCoverPreview, closed},
 		{http.MethodGet, "/api/covers", s.coverList, docCoverList, closed},
+		{http.MethodGet, "/api/stats", s.stats, docStats, closed},
 		{http.MethodGet, "/api/thumbs", s.thumbList, docThumbList, open},
 		{http.MethodGet, "/api/thumbs/{%s}", s.thumb, docThumb, open},
 		{http.MethodGet, "/api/queue", s.queue, docQueue, open},

@@ -198,3 +198,33 @@ func TestDeletedImages(t *testing.T) {
 	require.Equal(t, http.StatusOK, code)
 	assert.Equal(t, float64(1), out["deleted"].(float64))
 }
+
+// The figures of what the data takes on disk (ADR-0045).
+func TestStats(t *testing.T) {
+	g := testGallery(t, t.TempDir())
+	h := galleryServer(t, g)
+	code, _ := uploadImages(t, h, "/api/items/movie/MOV-0001/images?cover=true", map[string][]byte{"front.png": bigPNG(t, 30, 40)})
+	require.Equal(t, http.StatusCreated, code)
+	code, _ = uploadImages(t, h, "/api/items/movie/MOV-0001/images", map[string][]byte{"back.png": bigPNG(t, 30, 40)})
+	require.Equal(t, http.StatusCreated, code)
+	code, _ = call(t, h, "DELETE", "/api/items/movie/MOV-0001/images/back.png", nil, true)
+	require.Equal(t, http.StatusOK, code)
+
+	code, out := call(t, h, "GET", "/api/stats", nil, false)
+	require.Equal(t, http.StatusOK, code)
+	data := out["data"].([]any)
+	require.True(t, len(data) > 0, "the data files are listed")
+	var movies map[string]any
+	for _, f := range data {
+		if f.(map[string]any)["name"] == "movies.csv" {
+			movies = f.(map[string]any)
+		}
+	}
+	require.NotNil(t, movies)
+	assert.True(t, movies["rows"].(float64) > 0)
+	gallery := out["images"].(map[string]any)["gallery"].(map[string]any)
+	assert.Equal(t, float64(1), gallery["by_prefix"].(map[string]any)["MOV"].(map[string]any)["files"].(float64))
+	assert.Equal(t, float64(1), gallery["items"].(map[string]any)["MOV"].(float64))
+	assert.Equal(t, "cover.png", gallery["largest"].([]any)[0].(map[string]any)["name"].(string))
+	assert.Equal(t, float64(1), out["images"].(map[string]any)["trash"].(map[string]any)["files"].(float64), "the removed image is in the trash")
+}

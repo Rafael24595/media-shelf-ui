@@ -377,6 +377,11 @@ var (
 			docs.StatusBadGateway: docs.DocJsonPayload[errorResponse]("every source failed"),
 		}, docs.StatusNotFound),
 	}
+	docStats = docs.DocRoute{
+		Description: "What the data takes on disk, worked out when asked (ADR-0045): the data files with their rows, the item images by id prefix with the largest, the photos by folder, the thumbnail caches and the trash.",
+		Tags:        docs.DocTags(tagInstance),
+		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[statsResponse]()}),
+	}
 	docCoverList = docs.DocRoute{
 		Description: "Every cover with its size, by row id, and the longer side under which a cover is low resolution (ADR-0039); no covers without images_dir.",
 		Tags:        docs.DocTags(tagImages),
