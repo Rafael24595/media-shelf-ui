@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { afterEach, describe, it } from 'node:test';
 
-import { kept, loadPhotos, loadQueue } from '../src/core/api.js';
+import { counted, kept, loadPhotos, loadQueue } from '../src/core/api.js';
 import { state } from '../src/core/state.js';
 
 const realFetch = globalThis.fetch;
@@ -78,5 +78,24 @@ describe('reloading an unchanged list', () => {
     await loadPhotos();
     assert.deepEqual(sent, [null, '"p1"']);
     assert.equal(state.photos!.byName.get('a.jpg')!.folder, 'pending');
+  });
+});
+
+describe('counted', () => {
+  it('tells the start and each load as it ends, in the order they end', async () => {
+    const heard: string[] = [];
+    let endFirst!: () => void;
+    const first = new Promise<void>((done) => { endFirst = done; });
+    const run = counted([first, Promise.resolve()], (done, total) => heard.push(`${done}/${total}`));
+    await new Promise((done) => setTimeout(done));
+    assert.deepEqual(heard, ['0/2', '1/2']);
+    endFirst();
+    await run;
+    assert.deepEqual(heard, ['0/2', '1/2', '2/2']);
+  });
+
+  it('fails as Promise.all does, and needs no progress', async () => {
+    await assert.rejects(counted([Promise.resolve(), Promise.reject(new Error('no'))]), /no/);
+    await counted([]);
   });
 });

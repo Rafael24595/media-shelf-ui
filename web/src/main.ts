@@ -21,11 +21,23 @@ import { startRequestsWatch } from './views/proposals.js';
 
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawer(); });
 
+// loadingStep tells what the first load is doing, in the notice index.html shows until the
+// first page is drawn (a large collection can take a while).
+function loadingStep(text: string): void {
+  const step = document.getElementById('loading-step');
+  if (step) step.textContent = text;
+}
+
+// painted resolves once the browser has shown what is on the page, so a step's text is seen
+// before the work that follows keeps the browser busy.
+const painted = (): Promise<void> => new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
+
 async function start(): Promise<void> {
   startThemes($<HTMLSelectElement>('#theme'));
   startNav();
   startSettings();
   try {
+    loadingStep('Loading the app…');
     await Promise.all([loadSchema(), loadTemplates(
       'views/home',
       'views/collection',
@@ -48,9 +60,11 @@ async function start(): Promise<void> {
       'components/item-images',
       'views/phone',
     )]);
-    await Promise.all([loadAll(), loadPhone()]);
+    await Promise.all([loadAll({}, (done, total) => loadingStep(`Loading the data… ${done} of ${total}`)), loadPhone()]);
     refreshed = Date.now(); // the first page needs no reload behind it
     drawSettings();
+    loadingStep('Drawing the page…');
+    await painted();
   } catch (err) {
     $('#view').replaceChildren(el('div', { class: 'notice err' }, 'The data could not be loaded: ' + (err instanceof Error ? err.message : String(err))));
     return;

@@ -41,7 +41,10 @@
       </div>
     </div>
   </header>
-  <main id="view" tabindex="-1"></main>
+  <main id="view" tabindex="-1">
+    <!-- until the first page is drawn; main.ts tells the step -->
+    <p class="loading" role="status"><span class="spinner" aria-hidden="true"></span> <span id="loading-step">Loading…</span></p>
+  </main>
   <aside id="drawer" class="drawer" hidden aria-label="Item"></aside>
   <div id="drawer-backdrop" class="backdrop" hidden></div>
   <div id="toasts" class="toasts" aria-live="polite"></div>

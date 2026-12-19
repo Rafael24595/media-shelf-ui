@@ -108,8 +108,19 @@ export async function loadPhotos(): Promise<Photos> {
   return state.photos;
 }
 
-export async function loadAll(opts: LoadOptions = {}): Promise<void> {
-  await Promise.all([...mediaKeys().map((m) => loadMedia(m, opts)), loadQueue(opts), loadWishlist(opts), loadPhotos(), loadRequests()]);
+export async function loadAll(opts: LoadOptions = {}, progress?: Progress): Promise<void> {
+  await counted([...mediaKeys().map((m) => loadMedia(m, opts)), loadQueue(opts), loadWishlist(opts), loadPhotos(), loadRequests()], progress);
+}
+
+// Progress hears how many of a set of loads have ended, as each one does.
+export type Progress = (done: number, total: number) => void;
+
+// counted waits for every promise, as Promise.all, telling progress (when given) at the start
+// and as each one ends, in whatever order they end.
+export async function counted(loads: Promise<unknown>[], progress?: Progress): Promise<void> {
+  let done = 0;
+  progress?.(done, loads.length);
+  await Promise.all(loads.map((p) => p.then(() => progress?.(++done, loads.length))));
 }
 
 export async function loadRequests(): Promise<Requests> {

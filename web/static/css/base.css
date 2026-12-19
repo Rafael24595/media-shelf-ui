@@ -68,6 +68,15 @@ button:disabled { opacity: .5; cursor: default; }
 .yes { color: var(--ok); font-weight: 700; }
 .no { color: var(--muted); }
 .toggle { display: inline-flex; gap: 6px; align-items: center; padding-top: 5px; }
+/* a ring turning in the accent; its track is the accent faded, not --accent-soft, which is the
+   background of the chips that hold it and left only the turning arc visible */
+.spinner { display: inline-block; width: 11px; height: 11px; border: 2px solid color-mix(in srgb, var(--accent) 30%, transparent); border-top-color: var(--accent); border-radius: 50%; animation: spin .9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.7s; } }
+/* the first load (index.html): shown only after a moment, so a quick start does not flash it */
+.loading { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 64px 16px; color: var(--muted); font-size: 14px; animation: appear 0s .3s both; }
+.loading .spinner { width: 16px; height: 16px; }
+@keyframes appear { from { visibility: hidden; } }
 .notice { padding: 10px 12px; border-radius: var(--control-radius); margin-bottom: 12px; font-size: 13px; }
 .notice.warn { background: var(--warn-soft); color: var(--warn); }
 .notice.err { background: var(--err-soft); color: var(--err); }
