@@ -61,12 +61,16 @@ main { padding: 20px; max-width: 1500px; margin: 0 auto; outline: none; }
 .bar.ok > span { background: var(--ok); }
 .rows { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; font-size: 13px; }
 .rows .n { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+/* the Storage section of the Summary (ADR-0045) */
+.stat-rows { margin-top: 12px; }
+.storage-note { display: flex; align-items: center; gap: 8px; margin: -4px 0 12px; }
 /* summary links (each figure opens its view with that filter) */
 .card h3 a, a.big, a.kpi, a.rowlink { color: inherit; }
 a.big { display: inline-block; }
-.card h3 a:hover, a.big:hover, a.kpi:hover, a.rowlink:hover { color: var(--accent); text-decoration: none; }
+/* only what leads somewhere lights up: a row or title without an address is plain text */
+.card h3 a[href]:hover, a.big[href]:hover, a.kpi[href]:hover, a.rowlink[href]:hover { color: var(--accent); text-decoration: none; }
 a.kpi { display: block; border-radius: var(--control-radius); margin: -2px -6px; padding: 2px 6px; }
-a.kpi:hover { background: var(--accent-soft); }
+a.kpi[href]:hover { background: var(--accent-soft); }
 .permedia { display: inline-flex; gap: 8px; margin-left: 8px; font-size: 12px; }
 .permedia a { color: var(--muted); }
 .permedia a:hover { color: var(--accent); }

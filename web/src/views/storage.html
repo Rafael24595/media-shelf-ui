@@ -1,0 +1,16 @@
+<!-- Storage: what the data takes on disk (ADR-0045), drawn when the figures arrive.
+     Filled by storage.js. -->
+<h1>Storage</h1>
+<p class="sub storage-note"><span class="spinner" aria-hidden="true" data-slot="spinner"></span> <span data-slot="note">Measuring the folders…</span></p>
+<div class="grid" data-slot="cards">
+  <template data-slot="card">
+    <div class="card">
+      <h3><a data-slot="title"></a></h3>
+      <div class="big" data-slot="big"></div>
+      <div class="sub" data-slot="sub"></div>
+      <div class="rows stat-rows" data-slot="rows">
+        <template data-slot="row"><a class="rowlink" data-slot="label"></a><span class="n" data-slot="value"></span></template>
+      </div>
+    </div>
+  </template>
+</div>

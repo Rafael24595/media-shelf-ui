@@ -226,10 +226,14 @@ export function renderPhotos(): void {
 
   draw();
   const trashBox = page.slot<HTMLDetailsElement>('trash');
-  if (location.hash === '#trash' && configured) { // /photos#trash: the trash, open
-    trashBox.open = true;
-    requestAnimationFrame(() => trashBox.scrollIntoView({ block: 'start' }));
-  }
-  void loadTrash().then(() => { if (trashBox.isConnected) drawTrash(); }, () => {}); // the trash as it is now
-  void loadDeletedImages().then(() => { if (deletedBox.isConnected) drawDeleted(); }, () => {});
+  // /photos#trash and /photos#image-trash (from Storage) open their trash and bring it into
+  // view, once it is drawn with what it holds
+  const focus = (box: HTMLDetailsElement, hash: string) => {
+    if (location.hash !== hash || box.hidden) return;
+    box.open = true;
+    box.scrollIntoView({ block: 'start' });
+  };
+  if (location.hash === '#trash') trashBox.open = true;
+  void loadTrash().then(() => { if (trashBox.isConnected) { drawTrash(); focus(trashBox, '#trash'); } }, () => {}); // the trash as it is now
+  void loadDeletedImages().then(() => { if (deletedBox.isConnected) { drawDeleted(); focus(deletedBox, '#image-trash'); } }, () => {});
 }

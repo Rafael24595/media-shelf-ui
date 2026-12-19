@@ -13,6 +13,7 @@ import { renderPhone } from './views/phone.js';
 import { renderPhotos } from './views/photos.js';
 import { renderProposals } from './views/proposals.js';
 import { renderQueue } from './views/queue.js';
+import { renderStorage } from './views/storage.js';
 import { renderValidate } from './views/validate.js';
 import { openWish, renderWishlist } from './views/wishlist.js';
 
@@ -49,6 +50,9 @@ export function renderRoute(): void {
     } else if (r.kind === 'phone') {
       renderNav('phone');
       renderPhone();
+    } else if (r.kind === 'storage') {
+      renderNav('');
+      renderStorage();
     } else if (r.kind === 'home') {
       renderNav('home');
       renderHome();

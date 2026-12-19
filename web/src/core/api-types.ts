@@ -434,3 +434,19 @@ export interface PhoneDevice {
   last_seen: string;
   address: string;
 }
+
+// Usage is a number of files and the bytes they take (stats.Usage).
+export interface Usage { files: number; bytes: number }
+
+// StatsResponse answers GET /api/stats: what the data takes on disk (ADR-0045).
+export interface StatsResponse {
+  computed: string;
+  elapsed_ms: number;
+  data: { name: string; bytes: number; rows: number; modified: string }[];
+  images?: {
+    gallery: { by_prefix: Record<string, Usage>; items: Record<string, number>; shared: Usage; largest: { id: string; name: string; bytes: number }[] };
+    thumbs: Usage;
+    trash: Usage;
+  };
+  photos?: { folders: ({ name: string } & Usage)[]; thumbs: Usage; trash: Usage };
+}
