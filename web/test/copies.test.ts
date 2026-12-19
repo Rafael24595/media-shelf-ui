@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert';
 import { describe, it } from 'node:test';
 
 import {
-  type Copy, addCopy, copyFree, copyLabel, copyName, dropPhysical, heldIn, heldOnlyDigitally, joinCopies, joinWarning, moveUnit, moveWarning, normalize, perCopy, readCopies,
+  type Copy, addCopy, copyFree, copyLabel, copyName, dropPhysical, heldIn, heldOnlyDigitally, joinCopies, lacksCondition, joinWarning, moveUnit, moveWarning, normalize, perCopy, readCopies,
   removalWarning, removeCopy, splitCopy, spreadsWhole, withoutCopy, writeCopies,
 } from '../src/core/copies.js';
 
@@ -210,5 +210,31 @@ describe('digital copies (media-shelf ADR-0029)', () => {
     assert.equal(dropPhysical(copies, (c) => heldOnlyDigitally(c, true, digital, [])), 1);
     assert.deepEqual(copies.map((c) => [c.condition, c.missing]), [['4', ['booklet']], ['', []]]);
     assert.equal(dropPhysical(copies, (c) => heldOnlyDigitally(c, true, digital, [])), 0, 'nothing left to drop');
+  });
+});
+
+describe('lacksCondition', () => {
+  const DIGITAL = ['Digital', 'Digital code'];
+  it('finds a copy held physically with no condition', () => {
+    assert.ok(lacksCondition(['DVD'], { condition: '' }, true, DIGITAL));
+    assert.ok(!lacksCondition(['DVD'], { condition: '4' }, true, DIGITAL));
+  });
+  it('looks at every copy: one without a condition is enough', () => {
+    assert.ok(lacksCondition(['DVD', 'Blu-ray'], { condition: 'DVD:3' }, true, DIGITAL));
+    assert.ok(!lacksCondition(['DVD', 'Blu-ray'], { condition: 'DVD:3|Blu-ray:5' }, true, DIGITAL));
+    assert.ok(!lacksCondition(['DVD', 'Blu-ray'], { condition: '4' }, true, DIGITAL), 'a condition for the whole edition covers every copy');
+  });
+  it('does not ask a digital copy for one (media-shelf ADR-0029)', () => {
+    assert.ok(!lacksCondition(['Digital'], { condition: '' }, true, DIGITAL));
+    assert.ok(!lacksCondition(['DVD', 'Digital'], { condition: 'DVD:4' }, true, DIGITAL));
+    assert.ok(lacksCondition(['DVD', 'Digital'], { condition: '' }, true, DIGITAL), 'the DVD still needs one');
+  });
+  it('in video games, judges a copy by what it is held in', () => {
+    assert.ok(!lacksCondition(['PS4'], { condition: '', formats: 'Digital' }, false, DIGITAL));
+    assert.ok(lacksCondition(['PS4'], { condition: '', formats: 'Physical' }, false, DIGITAL));
+    assert.ok(!lacksCondition(['PS4', 'Switch'], { condition: 'Switch:5', formats: 'PS4:Digital|Switch:Physical' }, false, DIGITAL));
+  });
+  it('counts a row held in nothing yet: nothing says it is digital', () => {
+    assert.ok(lacksCondition([], { condition: '' }, true, DIGITAL));
   });
 });

@@ -294,3 +294,12 @@ export function dropPhysical(copies: Copy[], isDigital: (c: Copy) => boolean): n
   }
   return changed;
 }
+
+// lacksCondition tells whether a row has a copy that should have a condition and has none:
+// every copy not held only digitally (media-shelf ADR-0029), a row held in nothing yet among
+// them. units are the row's formats or platforms, as byFormats says; digital the digital
+// formats.
+export function lacksCondition(units: string[], f: CopyFields, byFormats: boolean, digital: string[]): boolean {
+  const rowFormats = byFormats || f.formats?.includes(':') ? [] : list(f.formats);
+  return readCopies(units, f, byFormats).some((c) => !c.condition && !heldOnlyDigitally(c, byFormats, digital, rowFormats));
+}

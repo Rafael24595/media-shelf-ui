@@ -48,6 +48,7 @@ export function renderCollection(media: string, focusId: string | null = null): 
     .prop('search', 'value', vs.q).on('search', 'input', (e) => { vs.q = valueOf(e); refresh(); })
     .attr('consumed', 'aria-label', consumedLabel).text('consumed-label', consumedLabel)
     .prop('incomplete', 'checked', vs.incomplete).on('incomplete', 'change', (e) => { vs.incomplete = checkedOf(e); refresh(); })
+    .prop('no-condition', 'checked', vs.noCondition).on('no-condition', 'change', (e) => { vs.noCondition = checkedOf(e); refresh(); })
     .prop('queued', 'checked', vs.queued).on('queued', 'change', (e) => { vs.queued = checkedOf(e); refresh(); })
     .on('add', 'click', () => openItem(media, null));
   // only the favourites (ADR-0040); data without the column have none to show

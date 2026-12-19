@@ -167,6 +167,16 @@ describe('matches', () => {
     const vs = view('movie', 'incomplete=1');
     assert.ok(!matches({ ...item, missing_items: '' }, vs, searchedFields('movie', vs), never));
   });
+  it('filters items without a condition, and writes the filter in the URL', () => {
+    const vs = view('movie', 'nocondition=1');
+    assert.ok(vs.noCondition);
+    assert.ok(matches(item, vs, searchedFields('movie', vs), never, undefined, () => true));
+    assert.ok(!matches(item, vs, searchedFields('movie', vs), never, undefined, () => false));
+    assert.ok(matches(item, view('movie', ''), searchedFields('movie', vs), never, undefined, () => false), 'off, it lets everything through');
+    assert.equal(viewQuery('movie', vs), '?nocondition=1');
+    assert.equal(moreInUse(vs), 1);
+    assert.deepEqual(activeFilters('movie', vs).map((c) => c.text), ['No condition']);
+  });
   it('finds a missing item whatever its copy (media-shelf ADR-0022)', () => {
     const vs = view('movie', 'missing_items=slipcover');
     const split = { ...item, formats: 'DVD|Blu-ray', missing_items: 'Blu-ray:slipcover|DVD:box' };

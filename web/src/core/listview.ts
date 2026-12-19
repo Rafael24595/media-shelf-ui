@@ -3,11 +3,11 @@
 // views/collection.ts draws it.
 
 import type { Cover, Item } from './api-types.js';
-import { copyFree } from './copies.js';
+import { copyFree, lacksCondition } from './copies.js';
 import { fold, list } from './dom.js';
 import { countriesText } from './countries.js';
 import { CONSUMED_LABEL, label, valueLabel } from './labels.js';
-import { columns, formatField, openEntriesFor } from './model.js';
+import { columns, copiesBy, copiesByFormats, formatField, openEntriesFor, schema } from './model.js';
 import { state } from './state.js';
 
 // ListFilter is one list filter of the URL: the values asked for and whether an item must
@@ -24,6 +24,7 @@ export interface ListView {
   consumed: '' | 'true' | 'false';
   reviewed: '' | 'true' | 'false';
   incomplete: boolean;      // only items missing something
+  noCondition: boolean;     // only items with a copy that should have a condition and has none
   queued: boolean;          // only items with open review entries
   cover: '' | CoverClass;   // only items with no cover, or a cover of low or good resolution (ADR-0039)
   favorite: boolean;        // only the owner's favourites (ADR-0040)
@@ -113,7 +114,7 @@ export const IN_PANEL = new Set(['genre', 'tags', 'missing_items', 'countries'])
 // moreInUse counts the filters of the More filters panel that are in use, for its button.
 export function moreInUse(vs: ListView): number {
   const lists = Object.entries(vs.lists).filter(([f, l]) => IN_PANEL.has(f) && l.values.size).length;
-  return lists + [vs.cover, vs.incomplete, vs.queued].filter(Boolean).length;
+  return lists + [vs.cover, vs.incomplete, vs.noCondition, vs.queued].filter(Boolean).length;
 }
 
 // listFields are the list filters that apply to a media type (it has the column).
@@ -126,7 +127,7 @@ export function listFields(media: string): [field: string, title: string][] {
 // default. List filter values are kept even if no row has them, so the chip shows why the
 // list is empty instead of the filter silently disappearing.
 //   q, in=<column> (repeatable: where q looks), consumed=true|false, reviewed=true|false,
-//   incomplete=1, queued=1, cover=missing|low|good, favorite=1,
+//   incomplete=1, nocondition=1, queued=1, cover=missing|low|good, favorite=1,
 //   <field>=value (repeatable) and <field>_match=all for formats, platform, genre, tags,
 //   missing_items, countries (codes); sort=<column>, order=desc, page=N (1-based), size=N
 export function parseView(media: string, params: URLSearchParams): ListView {
@@ -135,7 +136,7 @@ export function parseView(media: string, params: URLSearchParams): ListView {
   const vs: ListView = {
     q: params.get('q') || '', searchIn: new Set(params.getAll('in').filter((f) => searchFields(media).includes(f))),
     consumed: bool('consumed'), reviewed: bool('reviewed'),
-    incomplete: params.get('incomplete') === '1', queued: params.get('queued') === '1',
+    incomplete: params.get('incomplete') === '1', noCondition: params.get('nocondition') === '1', queued: params.get('queued') === '1',
     cover: COVER_CLASSES.find((c) => c === params.get('cover')) ?? '', favorite: params.get('favorite') === '1',
     lists: {}, sort: 'id', dir: params.get('order') === 'desc' ? -1 : 1,
     page: Math.max(0, posInt('page') - 1), size: posInt('size') || DEFAULT_SIZE,
@@ -156,6 +157,7 @@ export function viewQuery(media: string, vs: ListView): string {
   if (vs.consumed) p.set('consumed', vs.consumed);
   if (vs.reviewed) p.set('reviewed', vs.reviewed);
   if (vs.incomplete) p.set('incomplete', '1');
+  if (vs.noCondition) p.set('nocondition', '1');
   if (vs.queued) p.set('queued', '1');
   if (vs.cover) p.set('cover', vs.cover);
   if (vs.favorite) p.set('favorite', '1');
@@ -185,13 +187,14 @@ export function selection(media: string): Set<string> {
 
 // matches tells whether an item passes the filters and search of vs; searched are the fields
 // the search looks in (searchedFields), inQueue(id) tells whether it has open review entries
-// and coverOf(id) what its cover is.
-export function matches(item: Item, vs: ListView, searched: string[], inQueue: (id: string) => boolean, coverOf: (id: string) => CoverClass = () => 'missing'): boolean {
+// coverOf(id) what its cover is and noCondition(item) whether it lacks a condition.
+export function matches(item: Item, vs: ListView, searched: string[], inQueue: (id: string) => boolean, coverOf: (id: string) => CoverClass = () => 'missing', noCondition: (item: Item) => boolean = () => false): boolean {
   const q = fold(vs.q.trim());
   if (q && !fold(searched.map((f) => searchText(item, f)).join(' ')).includes(q)) return false;
   if (vs.consumed && item.consumed !== vs.consumed) return false;
   if (vs.reviewed && item.reviewed !== vs.reviewed) return false;
   if (vs.incomplete && !item.missing_items) return false;
+  if (vs.noCondition && !noCondition(item)) return false;
   if (vs.queued && !inQueue(item.id)) return false;
   if (vs.cover && coverOf(item.id) !== vs.cover) return false;
   if (vs.favorite && item.favorite !== 'true') return false;
@@ -216,6 +219,15 @@ export function sortItems(items: Item[], key: string, dir: 1 | -1): Item[] {
   });
 }
 
+// conditionCheck tells, for a media type, whether an item has a copy that should have a
+// condition and has none (copies held only digitally have none, media-shelf ADR-0029).
+export function conditionCheck(media: string): (item: Item) => boolean {
+  const byFormats = copiesByFormats(media);
+  const digital = (schema().vocabularies.digital_formats ?? []) as string[];
+  const unit = copiesBy(media);
+  return (item) => lacksCondition(list(item[unit]), { condition: item.condition, missing_items: item.missing_items, edition_types: item.edition_types, formats: item.formats }, byFormats, digital);
+}
+
 // filtered gives the items of a media type that the list shows, in its order.
 export function filtered(media: string): Item[] {
   const vs = viewState(media);
@@ -223,7 +235,8 @@ export function filtered(media: string): Item[] {
   const searched = searchedFields(media, vs);
   const covers = state.covers?.covers ?? {};
   const coverOf = (id: string) => coverClass(covers[id], state.covers?.low_below ?? 0);
-  return sortItems((state.data[media]?.items ?? []).filter((it) => matches(it, vs, searched, inQueue, coverOf)), vs.sort, vs.dir);
+  const noCondition = conditionCheck(media);
+  return sortItems((state.data[media]?.items ?? []).filter((it) => matches(it, vs, searched, inQueue, coverOf, noCondition)), vs.sort, vs.dir);
 }
 
 // paging works out the pages for total rows: their number (at least one), the current page
@@ -262,6 +275,7 @@ export function activeFilters(media: string, vs: ListView): Chip[] {
     chips.push({ text: `${title}: ${values}`, clear: () => { f.values.clear(); f.all = false; } });
   }
   if (vs.incomplete) chips.push({ text: 'Incomplete', clear: () => (vs.incomplete = false) });
+  if (vs.noCondition) chips.push({ text: 'No condition', clear: () => (vs.noCondition = false) });
   if (vs.queued) chips.push({ text: 'In the queue', clear: () => (vs.queued = false) });
   if (vs.cover) chips.push({ text: `Cover: ${COVER_LABELS[vs.cover]}`, clear: () => (vs.cover = '') });
   return chips;
@@ -271,7 +285,7 @@ export function activeFilters(media: string, vs: ListView): Chip[] {
 // page size stay.
 export function clearFilters(vs: ListView): void {
   vs.searchIn.clear();
-  Object.assign(vs, { q: '', consumed: '', reviewed: '', queued: false, incomplete: false, cover: '', favorite: false });
+  Object.assign(vs, { q: '', consumed: '', reviewed: '', queued: false, incomplete: false, noCondition: false, cover: '', favorite: false });
   for (const f of Object.values(vs.lists)) { f.values.clear(); f.all = false; }
 }
 
