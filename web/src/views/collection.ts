@@ -13,9 +13,10 @@ import { copyFree } from '../core/copies.js';
 import { countryOption } from '../core/countries.js';
 import { CONSUMED_LABEL, label, MEDIA_LABELS, plural, valueLabel } from '../core/labels.js';
 import {
-  activeFilters, clearFilters, coverSize, filtered, hasFavorites, IN_PANEL, titleHead, titleLast, listFields, moreInUse, pageOf, pageSizes, paging,
-  parseView, searchedFields, searchFields, searchPlaceholder, selection, tableColumns, viewQuery, viewState, type CoverClass, type ListFilter,
+  activeFilters, clearFilters, coverClass, coverSize, filtered, hasFavorites, IN_PANEL, titleHead, titleLast, listFields, moreInUse, pageOf, pageSizes, paging,
+  parseView, searchedFields, searchFields, searchPlaceholder, selection, tableColumns, viewQuery, viewState, type CoverClass, type Layout, type ListFilter,
 } from '../core/listview.js';
+import { thumbURL } from '../core/images.js';
 import { formatField, loaded, openEntriesFor } from '../core/model.js';
 import { state } from '../core/state.js';
 import { render, type Fragment } from '../core/template.js';
@@ -27,7 +28,10 @@ import { openItem } from './item.js';
 // scrolls to its row, which stays highlighted.
 export function renderCollection(media: string, focusId: string | null = null): void {
   hidePreview();
-  const vs = parseView(media, new URLSearchParams(location.search));
+  const params = new URLSearchParams(location.search);
+  const vs = parseView(media, params);
+  // without view= in the address, the collection is shown as it was last time (ADR-0048)
+  if (!params.has('view')) vs.layout = rememberedLayout(media);
   state.view[media] = vs;
   const sel = selection(media);
   const items = loaded(media).items;
@@ -50,7 +54,18 @@ export function renderCollection(media: string, focusId: string | null = null): 
     .prop('incomplete', 'checked', vs.incomplete).on('incomplete', 'change', (e) => { vs.incomplete = checkedOf(e); refresh(); })
     .prop('no-condition', 'checked', vs.noCondition).on('no-condition', 'change', (e) => { vs.noCondition = checkedOf(e); refresh(); })
     .prop('queued', 'checked', vs.queued).on('queued', 'change', (e) => { vs.queued = checkedOf(e); refresh(); })
-    .on('add', 'click', () => openItem(media, null));
+    .on('add', 'click', () => openItem(media, null))
+    .on('as-list', 'click', () => setLayout('list'))
+    .on('as-covers', 'click', () => setLayout('covers'));
+
+  // setLayout draws the list another way, remembered for the collection (ADR-0048); the page
+  // and the filters stay
+  function setLayout(layout: Layout): void {
+    if (vs.layout === layout) return;
+    vs.layout = layout;
+    rememberLayout(media, layout);
+    drawTable(true);
+  }
   // only the favourites (ADR-0040); data without the column have none to show
   const favorites = hasFavorites(media);
   page.show('favs', favorites);
@@ -206,6 +221,33 @@ export function renderCollection(media: string, focusId: string | null = null): 
     coverPreview(row.slot('id'), it.id, it.edition_title ?? '', { hover: false, focus: true });
   }
 
+  // drawCard draws an item of the grid of covers (ADR-0048): its cover's thumbnail (or what it
+  // is, without one), its title and year, a star for a favourite and, for the covers' review, a
+  // mark on a low-resolution cover. A click opens its drawer, as a row's does.
+  function drawCard(card: Fragment, it: Item, query: string): void {
+    const href = itemHref(media, it.id) + query;
+    const version = state.thumbs?.[it.id];
+    card.href('card-link', href).attr('card-link', 'data-id', it.id)
+      .toggle('card-link', 'current', state.current[media] === it.id)
+      .attr('card-link', 'title', [it.edition_title, it.original_title !== it.edition_title ? it.original_title : '', hasCover(it.id) ? coverTitle(it.id) : 'No cover'].filter(Boolean).join('\n'))
+      .text('title', it.edition_title ?? it.id).text('year', year(it.release_date))
+      .prop('star', 'hidden', it.favorite !== 'true')
+      .prop('low', 'hidden', !state.covers || coverClass(state.covers.covers[it.id], state.covers.low_below) !== 'low')
+      .on('card-link', 'click', (e) => {
+        const m = e as MouseEvent;
+        if (m.ctrlKey || m.metaKey || m.shiftKey || m.button !== 0) return; // a new tab, as any link
+        e.preventDefault();
+        navigate(href, { histState: { drawer: true } });
+      });
+    if (version) card.attr('img', 'src', thumbURL(it.id, version)).prop('img', 'hidden', false);
+    else card.attr('box', 'data-media', media);
+  }
+
+  // drawLayout marks which way the list is drawn, List or Covers.
+  function drawLayout(): void {
+    page.attr('as-list', 'aria-pressed', String(vs.layout === 'list')).attr('as-covers', 'aria-pressed', String(vs.layout === 'covers'));
+  }
+
   function drawHead(table: Fragment, pageRows: Item[]): void {
     if (!favorites) table.slot('fav-head').remove();
     table.prop('all', 'checked', pageRows.length > 0 && pageRows.every((r) => sel.has(r.id)))
@@ -242,7 +284,12 @@ export function renderCollection(media: string, focusId: string | null = null): 
     setURL(location.pathname + query, push);
     const pageRows = rows.slice(p.from - 1, p.from - 1 + vs.size);
     page.clear('table-wrap');
-    if (rows.length) {
+    drawLayout();
+    if (rows.length && vs.layout === 'covers') {
+      page.add('table-wrap', 'grid', (grid) => {
+        for (const it of pageRows) grid.add('cards', 'card', (card) => drawCard(card, it, query));
+      });
+    } else if (rows.length) {
       page.add('table-wrap', 'table', (table) => {
         drawHead(table, pageRows);
         for (const it of pageRows) table.add('rows', 'row', (row) => drawRow(row, it, query));
@@ -266,9 +313,10 @@ export function renderCollection(media: string, focusId: string | null = null): 
   }
   // the cover icons need the covers' list and the previews the thumbnails' one, each loaded
   // once and kept up to date
-  if (state.thumbs === null) loadThumbs().then(markCovers);
-  // with a cover filter the rows themselves depend on the covers: the table is drawn again
-  const followCovers = () => (vs.cover ? drawTable() : markCovers());
+  if (state.thumbs === null) loadThumbs().then(() => (vs.layout === 'covers' ? drawTable() : markCovers()));
+  // with a cover filter the rows themselves depend on the covers, and the grid shows them:
+  // drawn again
+  const followCovers = () => (vs.cover || vs.layout === 'covers' ? drawTable() : markCovers());
   const wrap = page.slot('table-wrap');
   coversChanged = () => { if (wrap.isConnected) followCovers(); };
   if (state.covers === null) loadCovers().then(followCovers);
@@ -384,3 +432,13 @@ document.addEventListener('keydown', (e) => {
   setMore(btn, panel, false);
   if (inside) btn.focus();
 });
+
+// the layout each collection was last shown in (ADR-0048), kept in the browser; it is a
+// convenience, so a browser that keeps nothing shows the table
+const LAYOUT_KEY = 'media-shelf.layout.';
+function rememberedLayout(media: string): Layout {
+  try { return localStorage.getItem(LAYOUT_KEY + media) === 'covers' ? 'covers' : 'list'; } catch { return 'list'; }
+}
+function rememberLayout(media: string, layout: Layout): void {
+  try { localStorage.setItem(LAYOUT_KEY + media, layout); } catch { /* not kept: fine */ }
+}

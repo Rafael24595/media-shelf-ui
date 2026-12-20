@@ -27,6 +27,10 @@
     </div>
   </div>
   <span class="spacer"></span>
+  <!-- how the list is drawn: rows, or a grid of covers (ADR-0048) -->
+  <span class="seg" role="group" aria-label="Show as">
+    <button type="button" class="icon" aria-pressed="true" aria-label="List" title="List" data-slot="as-list"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3.5h12M2 8h12M2 12.5h12"/></svg></button><button type="button" class="icon" aria-pressed="false" aria-label="Covers" title="Covers" data-slot="as-covers"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="5" height="5" rx=".8"/><rect x="9" y="2" width="5" height="5" rx=".8"/><rect x="2" y="9" width="5" height="5" rx=".8"/><rect x="9" y="9" width="5" height="5" rx=".8"/></svg></button>
+  </span>
   <button class="primary" data-slot="add">+ Add</button>
 </div>
 
@@ -49,6 +53,18 @@
 
 <!-- the table, or a message when no row is shown -->
 <div class="tablewrap" data-slot="table-wrap">
+  <!-- the grid of covers (ADR-0048): the same rows, filters and pages as the table -->
+  <template data-slot="grid">
+    <ul class="cover-grid" data-slot="cards">
+      <template data-slot="card">
+        <li><a class="cover-card" data-slot="card-link">
+          <span class="cover-box media-outline" data-slot="box"><img alt="" loading="lazy" decoding="async" data-slot="img" hidden><span class="cover-star" aria-label="Favourite" data-slot="star" hidden>★</span><span class="cover-low" title="Low-resolution cover" data-slot="low" hidden>Low res</span></span>
+          <span class="cover-title" data-slot="title"></span>
+          <span class="cover-year" data-slot="year"></span>
+        </a></li>
+      </template>
+    </ul>
+  </template>
   <template data-slot="table">
     <table>
       <thead>

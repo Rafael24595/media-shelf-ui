@@ -167,6 +167,15 @@ describe('matches', () => {
     const vs = view('movie', 'incomplete=1');
     assert.ok(!matches({ ...item, missing_items: '' }, vs, searchedFields('movie', vs), never));
   });
+  it('reads and writes the layout, and keeps it when the filters are cleared (ADR-0048)', () => {
+    assert.equal(view('movie', '').layout, 'list');
+    const vs = view('movie', 'view=covers&reviewed=true');
+    assert.equal(vs.layout, 'covers');
+    assert.equal(viewQuery('movie', vs), '?reviewed=true&view=covers');
+    clearFilters(vs);
+    assert.equal(viewQuery('movie', vs), '?view=covers', 'not a filter');
+    assert.equal(view('movie', 'view=grid').layout, 'list', 'anything else is the table');
+  });
   it('filters items without a condition, and writes the filter in the URL', () => {
     const vs = view('movie', 'nocondition=1');
     assert.ok(vs.noCondition);

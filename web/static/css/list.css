@@ -121,3 +121,25 @@ td.check, th.check { width: 32px; text-align: center; cursor: default; }
 }
 .more-panel .k { color: var(--muted); font-size: 13px; white-space: nowrap; }
 .more-multis, .more-checks { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+
+/* List / Covers (ADR-0048): two buttons that read as one control */
+.seg { display: inline-flex; }
+.seg button { border-radius: 0; }
+.seg button:first-child { border-radius: var(--control-radius) 0 0 var(--control-radius); }
+.seg button:last-child { border-radius: 0 var(--control-radius) var(--control-radius) 0; margin-left: -1px; }
+.seg button.icon { display: inline-flex; align-items: center; justify-content: center; padding-left: 9px; padding-right: 9px; }
+.seg button.icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.seg button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); position: relative; }
+
+/* the grid of covers (ADR-0048): as many 150 px columns as fit, covers at 2:3 */
+.cover-grid { list-style: none; margin: 0; padding: 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 18px 16px; }
+.cover-card { display: flex; flex-direction: column; gap: 4px; color: inherit; text-decoration: none; min-width: 0; }
+.cover-box { position: relative; aspect-ratio: 2 / 3; border-radius: 4px; overflow: hidden; background: var(--line); display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgb(0 0 0 / .18); }
+.cover-box.media-outline::before { width: 40%; height: 40%; }
+.cover-box img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cover-card:hover .cover-box, .cover-card:focus-visible .cover-box { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cover-card.current .cover-box { outline: 2px solid var(--accent); }
+.cover-title { font-size: 13px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cover-year { font-size: 12px; color: var(--muted); min-height: 1em; }
+.cover-star { position: absolute; top: 4px; right: 6px; color: var(--fav); font-size: 18px; text-shadow: 0 0 3px rgb(0 0 0 / .6); }
+.cover-low { position: absolute; left: 4px; bottom: 4px; font-size: 11px; padding: 1px 5px; border-radius: 3px; background: var(--warn); color: var(--on-accent); }

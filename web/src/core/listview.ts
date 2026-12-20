@@ -33,6 +33,7 @@ export interface ListView {
   dir: 1 | -1;
   page: number;             // 0-based
   size: number;             // rows per page
+  layout: Layout;           // a table of rows, or a grid of covers (ADR-0048)
 }
 
 // CoverClass is what an item's cover is, for the Cover filter (ADR-0039).
@@ -123,13 +124,17 @@ export function listFields(media: string): [field: string, title: string][] {
   return LIST_FILTERS.filter(([f]) => names.has(f));
 }
 
+// Layout is how a list is drawn: a table of rows, or a grid of covers (ADR-0048).
+export type Layout = 'list' | 'covers';
+
 // parseView reads the list state from the URL query; anything missing or invalid takes its
 // default. List filter values are kept even if no row has them, so the chip shows why the
 // list is empty instead of the filter silently disappearing.
 //   q, in=<column> (repeatable: where q looks), consumed=true|false, reviewed=true|false,
 //   incomplete=1, nocondition=1, queued=1, cover=missing|low|good, favorite=1,
 //   <field>=value (repeatable) and <field>_match=all for formats, platform, genre, tags,
-//   missing_items, countries (codes); sort=<column>, order=desc, page=N (1-based), size=N
+//   missing_items, countries (codes); sort=<column>, order=desc, page=N (1-based), size=N,
+//   view=covers
 export function parseView(media: string, params: URLSearchParams): ListView {
   const bool = (k: string): ListView['consumed'] => { const v = params.get(k); return v === 'true' || v === 'false' ? v : ''; };
   const posInt = (k: string): number => { const n = Number(params.get(k)); return Number.isInteger(n) && n > 0 ? n : 0; };
@@ -140,6 +145,7 @@ export function parseView(media: string, params: URLSearchParams): ListView {
     cover: COVER_CLASSES.find((c) => c === params.get('cover')) ?? '', favorite: params.get('favorite') === '1',
     lists: {}, sort: 'id', dir: params.get('order') === 'desc' ? -1 : 1,
     page: Math.max(0, posInt('page') - 1), size: posInt('size') || DEFAULT_SIZE,
+    layout: params.get('view') === 'covers' ? 'covers' : 'list',
   };
   for (const [field] of listFields(media)) {
     vs.lists[field] = { values: new Set(params.getAll(field).filter(Boolean)), all: params.get(field + '_match') === 'all' };
@@ -171,6 +177,7 @@ export function viewQuery(media: string, vs: ListView): string {
   if (vs.dir < 0) p.set('order', 'desc');
   if (vs.page > 0) p.set('page', String(vs.page + 1));
   if (vs.size !== DEFAULT_SIZE) p.set('size', String(vs.size));
+  if (vs.layout === 'covers') p.set('view', 'covers');
   const s = p.toString();
   return s ? '?' + s : '';
 }
@@ -281,8 +288,8 @@ export function activeFilters(media: string, vs: ListView): Chip[] {
   return chips;
 }
 
-// clearFilters removes every filter and the search (with the fields it looks in); order and
-// page size stay.
+// clearFilters removes every filter and the search (with the fields it looks in); order, page
+// size and layout stay.
 export function clearFilters(vs: ListView): void {
   vs.searchIn.clear();
   Object.assign(vs, { q: '', consumed: '', reviewed: '', queued: false, incomplete: false, noCondition: false, cover: '', favorite: false });

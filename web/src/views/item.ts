@@ -110,8 +110,9 @@ export function openItem(media: string, id: string | null, opts: ItemOptions = {
   state.drawerItem = original ? `${media}/${original.id}` : null;
   if (original) {
     state.current[media] = original.id;
-    document.querySelectorAll('.tablewrap tr.current').forEach((r) => r.classList.remove('current'));
-    document.querySelector(`.tablewrap tr[data-id="${CSS.escape(original.id)}"]`)?.classList.add('current');
+    // its row, or its card in the grid of covers (ADR-0048), shows it is the one open
+    document.querySelectorAll('.tablewrap .current').forEach((r) => r.classList.remove('current'));
+    document.querySelector(`.tablewrap [data-id="${CSS.escape(original.id)}"]`)?.classList.add('current');
   }
   state.drawerGuard = () => hasChanges(media, draft, initial);
 
