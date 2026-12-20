@@ -454,7 +454,7 @@ export interface StatsResponse {
   elapsed_ms: number;
   data: { name: string; bytes: number; rows: number; modified: string }[];
   images?: {
-    gallery: { by_prefix: Record<string, Usage>; items: Record<string, number>; shared: Usage; largest: { id: string; name: string; bytes: number }[] };
+    gallery: { by_prefix: Record<string, Usage>; items: Record<string, number>; shared: Usage; shared_by_prefix?: Record<string, Usage>; largest: { id: string; name: string; bytes: number }[] };
     thumbs: Usage;
     trash: Usage;
   };

@@ -88,6 +88,7 @@ func TestImages(t *testing.T) {
 	assert.Equal(t, 2, g.Items["MOV"])
 	assert.Equal(t, 1, g.Items["GAM"], "a folder without images is not counted")
 	assert.Equal(t, Usage{1, 40}, g.Shared)
+	assert.DeepEqual(t, map[string]Usage{"GAM": {1, 40}}, g.SharedByPrefix, "the shared image is one of GAM's")
 	assert.DeepEqual(t, []Image{{"MOV-0001", "cover.jpg", 300}, {"MOV-0001", "back.jpg", 100}}, g.Largest)
 
 	empty, err := Images(filepath.Join(root, "missing"), "", 5)

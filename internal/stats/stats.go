@@ -127,16 +127,17 @@ type Image struct {
 
 // Gallery is the usage of the item images (one folder per id under root, ADR-0015).
 type Gallery struct {
-	ByPrefix map[string]Usage `json:"by_prefix"` // the id's prefix (MOV, GAM…) -> its images
-	Items    map[string]int   `json:"items"`     // the id's prefix -> how many items have images
-	Shared   Usage            `json:"shared"`    // images that are the same file as a photo (a hard link): they take no space of their own
-	Largest  []Image          `json:"largest"`   // the largest images, largest first
+	ByPrefix       map[string]Usage `json:"by_prefix"`        // the id's prefix (MOV, GAM…) -> its images
+	Items          map[string]int   `json:"items"`            // the id's prefix -> how many items have images
+	Shared         Usage            `json:"shared"`           // images that are the same file as a photo (a hard link): they take no space of their own
+	SharedByPrefix map[string]Usage `json:"shared_by_prefix"` // the id's prefix -> its images shared with a photo, part of by_prefix
+	Largest        []Image          `json:"largest"`          // the largest images, largest first
 }
 
 // Images measures the gallery at root; photos is the photo folder, to tell the images linked
 // to a photo (empty: none are). At most top images are listed as the largest.
 func Images(root, photos string, top int) (Gallery, error) {
-	g := Gallery{ByPrefix: map[string]Usage{}, Items: map[string]int{}, Largest: []Image{}}
+	g := Gallery{ByPrefix: map[string]Usage{}, Items: map[string]int{}, SharedByPrefix: map[string]Usage{}, Largest: []Image{}}
 	linked := photoFiles(photos)
 	entries, err := os.ReadDir(root)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -168,6 +169,9 @@ func Images(root, photos string, top int) (Gallery, error) {
 			g.ByPrefix[prefix] = u
 			if linked.same(f.Name(), info) {
 				g.Shared.add(info.Size())
+				s := g.SharedByPrefix[prefix]
+				s.add(info.Size())
+				g.SharedByPrefix[prefix] = s
 			}
 			all = append(all, Image{ID: id, Name: f.Name(), Bytes: info.Size()})
 		}

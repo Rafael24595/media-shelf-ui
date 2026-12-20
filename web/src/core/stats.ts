@@ -34,15 +34,23 @@ export function storageCards(s: StatsResponse, media: MediaRef[]): StatCard[] {
     const total = sum(Object.values(g.by_prefix));
     const items = Object.values(g.items).reduce((a, n) => a + n, 0);
     const known = new Set(media.map((m) => m.prefix));
-    const rows: StatRow[] = media.filter((m) => g.by_prefix[m.prefix]).map((m) => ({
-      label: m.label, href: m.list, value: `${formatBytes(g.by_prefix[m.prefix]!.bytes)} · ${plural(g.items[m.prefix] ?? 0, 'item')}`,
-    }));
-    for (const [prefix, u] of Object.entries(g.by_prefix)) {
-      if (!known.has(prefix)) rows.push({ label: `Other (${prefix})`, value: `${formatBytes(u.bytes)} · ${plural(g.items[prefix] ?? 0, 'item')}` });
+    // the lines add up to the total: each media type's own space (an image that is the same
+    // file as a photo takes none: it is told apart, and counted under Photos) and the thumbnails
+    const own = (prefix: string): number => (g.by_prefix[prefix]?.bytes ?? 0) - (g.shared_by_prefix?.[prefix]?.bytes ?? 0);
+    const line = (label: string, prefix: string, href?: string): StatRow => {
+      const shared = g.shared_by_prefix?.[prefix];
+      return {
+        label, href, value: `${formatBytes(own(prefix))} · ${plural(g.items[prefix] ?? 0, 'item')}`,
+        note: shared?.files ? `Besides, ${plural(shared.files, 'image')} (${formatBytes(shared.bytes)}) that are the same files as photos: counted under Photos` : undefined,
+      };
+    };
+    const rows: StatRow[] = media.filter((m) => g.by_prefix[m.prefix]).map((m) => line(m.label, m.prefix, m.list));
+    for (const prefix of Object.keys(g.by_prefix)) {
+      if (!known.has(prefix)) rows.push(line(`Other (${prefix})`, prefix));
     }
-    if (g.shared.files) rows.push({ label: 'Shared with photos', value: usage(g.shared, 'image'), note: 'The same file as a photo: no space of its own' });
     rows.push({ label: 'Thumbnails', value: usage(s.images.thumbs, 'file'), note: 'Made again by themselves when missing' });
-    cards.push({ title: 'Item images', big: formatBytes(total.bytes - g.shared.bytes), sub: `${plural(total.files, 'image')} of ${plural(items, 'item')}`, rows });
+    if (g.shared.files) rows.push({ label: 'Shared with photos, not counted', value: usage(g.shared, 'image'), note: 'The same files as photos (linked, not copied): they take no space of their own, and are counted under Photos' });
+    cards.push({ title: 'Item images', big: formatBytes(total.bytes - g.shared.bytes + s.images.thumbs.bytes), sub: `${plural(total.files, 'image')} of ${plural(items, 'item')}, with their thumbnails`, rows });
     if (g.largest.length) {
       const byPrefix = new Map(media.map((m) => [m.prefix, m]));
       cards.push({

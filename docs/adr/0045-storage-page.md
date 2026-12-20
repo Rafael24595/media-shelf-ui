@@ -16,10 +16,12 @@ photos, the thumbnail caches, the trash).
   and these figures are mostly for whoever looks after the installation, not for everyday
   use of the collection. Its cards:
   - **Data files:** every file of the data folder, with its size and, for CSV files, its rows.
-  - **Item images:** their size by media type (the id's prefix), with the items that have
-    images. An image that is the same file as a photo (a hard link, `images.Gallery.Link`)
-    takes no space of its own: it is counted apart and left out of the total. Their
-    thumbnails are a line of their own.
+  - **Item images:** what they take of their own, with their thumbnails, as the total; each
+    media type's line is its own space and the items that have images, and the lines add up
+    to the total. An image that is the same file as a photo (a hard link, `images.Gallery.Link`)
+    takes no space of its own: it is left out of its type's line (whose tooltip tells how many
+    and how much) and of the total, and shown on a line of its own, "Shared with photos, not
+    counted", as it is counted under Photos.
   - **Largest images:** the five largest, each a link to its item.
   - **Photos:** each folder with files, hidden ones left out, and their thumbnails.
   - **Can be freed:** the photo trash and the image trash, emptied on Photos.
