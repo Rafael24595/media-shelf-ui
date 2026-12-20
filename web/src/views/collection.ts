@@ -224,6 +224,15 @@ export function renderCollection(media: string, focusId: string | null = null): 
   // drawTable draws the rows and writes the (normalized) state to the URL; push adds a
   // history entry.
   function drawTable(push = false): void {
+    if (vs.cover && state.covers === null) {
+      // the rows depend on the covers, still loading (followCovers draws them when they come):
+      // without them every row would count as having none
+      page.clear('table-wrap').add('table-wrap', 'empty', (e) => e.text('message', 'Loading the covers…'));
+      drawPager(0, paging(0, 1, vs.size));
+      drawSelection();
+      drawActive();
+      return;
+    }
     const rows = filtered(media);
     const p = paging(rows.length, vs.page, vs.size);
     pages = p.pages;
