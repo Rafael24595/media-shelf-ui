@@ -146,3 +146,6 @@
    stay together; always at hand to look for a better cover */
 .iimages-actions { display: inline-flex; gap: 6px; align-items: center; }
 .iimages-head .ext-search { font-size: 12px; margin-right: 10px; white-space: nowrap; }
+
+/* an image action under way (ADR-0047): the others wait, and look it */
+.iimages[aria-busy=true] figcaption button { opacity: .5; pointer-events: none; }

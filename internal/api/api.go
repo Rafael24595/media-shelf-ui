@@ -301,6 +301,8 @@ func failure(err error) result.Result {
 		return result.JsonErr(http.StatusNotFound, errorResponse{Error: err.Error()})
 	case errors.Is(err, store.ErrSyncing):
 		return result.JsonErr(http.StatusConflict, errorResponse{Error: "syncing", Message: err.Error()})
+	case errors.Is(err, images.ErrChanged):
+		return result.JsonErr(http.StatusConflict, errorResponse{Error: "changed", Message: "The images changed meanwhile: they are shown again as they are now"})
 	case errors.Is(err, store.ErrConflict):
 		return result.JsonErr(http.StatusConflict, errorResponse{Error: "conflict", Message: err.Error()})
 	case errors.Is(err, store.ErrNotFound), errors.Is(err, requests.ErrNotFound), errors.Is(err, photos.ErrNotFound), errors.Is(err, images.ErrNotFound), errors.Is(err, images.ErrNoThumb):

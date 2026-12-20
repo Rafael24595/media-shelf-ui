@@ -345,17 +345,21 @@ var (
 			docs.StatusUnprocessableEntity: docs.DocJsonPayload[imageUploadResponse]("no file was saved"),
 		}, docs.StatusBadRequest, docs.StatusNotFound),
 	}
+	// versionNote explains ?v= on the image actions (ADR-0047).
+	versionNote   = "optional: the image's modification time in milliseconds, as listed; the action is refused when the image of that name is another"
 	docImageCover = docs.DocRoute{
-		Description: "Makes an image the cover; the previous cover stays as a related image." + headerNote,
+		Description: "Makes an image the cover; the previous cover stays as a related image. 409 when the image of that name is not the one at v (ADR-0047)." + headerNote,
 		Tags:        docs.DocTags(tagImages),
 		Parameters:  docs.DocOrderParameters{mediaParam, rowParam, imageParam},
-		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[images.Image]()}, docs.StatusNotFound),
+		Query:       docs.DocParameters{"v": versionNote},
+		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[images.Image]()}, docs.StatusBadRequest, docs.StatusNotFound, docs.StatusConflict),
 	}
 	docImageRemove = docs.DocRoute{
-		Description: "Removes an image: it is moved to images_dir/.deleted/<id>/, not deleted." + headerNote,
+		Description: "Removes an image: it is moved to images_dir/.deleted/<id>/, not deleted. 409 when the image of that name is not the one at v (ADR-0047)." + headerNote,
 		Tags:        docs.DocTags(tagImages),
 		Parameters:  docs.DocOrderParameters{mediaParam, rowParam, imageParam},
-		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[imageListResponse]()}, docs.StatusNotFound),
+		Query:       docs.DocParameters{"v": versionNote},
+		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[imageListResponse]()}, docs.StatusBadRequest, docs.StatusNotFound, docs.StatusConflict),
 	}
 
 	docImageFetch = docs.DocRoute{

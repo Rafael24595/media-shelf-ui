@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Rafael24595/go-assert/assert"
 	"github.com/Rafael24595/go-assert/require"
@@ -90,10 +91,10 @@ func TestSaveSetCoverAndRemove(t *testing.T) {
 	list, _ := g.List("MOV-0001")
 	assert.DeepEqual(t, []string{"front-2.png", "front.png", "image.png"}, names(list))
 
-	cov, err := g.SetCover("MOV-0001", "front.png")
+	cov, err := g.SetCover("MOV-0001", "front.png", 0)
 	require.Nil(t, err)
 	assert.Equal(t, "cover.png", cov.Name)
-	_, err = g.SetCover("MOV-0001", "image.png")
+	_, err = g.SetCover("MOV-0001", "image.png", 0)
 	require.Nil(t, err)
 	list, _ = g.List("MOV-0001")
 	assert.DeepEqual(t, []string{"*cover.png", "former-cover.png", "front-2.png"}, names(list), "the previous cover is kept")
@@ -108,13 +109,40 @@ func TestSaveSetCoverAndRemove(t *testing.T) {
 	require.Nil(t, err)
 	assert.DeepEqual(t, map[string]string{"MOV-0001": "cover.png"}, covers)
 
-	require.Nil(t, g.Remove("MOV-0001", "front-2.png"))
-	require.Nil(t, g.Remove("MOV-0001", "cover.png"))
+	require.Nil(t, g.Remove("MOV-0001", "front-2.png", 0))
+	require.Nil(t, g.Remove("MOV-0001", "cover.png", 0))
 	_, err = os.Stat(filepath.Join(root, ".deleted", "MOV-0001", "front-2.png"))
 	assert.Nil(t, err, "moved, not deleted")
 	list, _ = g.List("MOV-0001")
 	assert.DeepEqual(t, []string{"former-cover-2.png", "former-cover.png"}, names(list), "no cover left")
-	assert.ErrorIs(t, ErrNotFound, g.Remove("MOV-0001", "front-2.png"))
+	assert.ErrorIs(t, ErrNotFound, g.Remove("MOV-0001", "front-2.png", 0))
+}
+
+// A page that has not caught up after a cover change acts on a name that is now another
+// image: with the version it saw, it is refused and nothing moves (ADR-0047).
+func TestActionsOnAnImageThatChangedAreRefused(t *testing.T) {
+	root := t.TempDir()
+	g := New(root)
+	old, err := g.Save("MOV-0001", "old", bytes.NewReader(pngBytes(t)), true)
+	require.Nil(t, err)
+	seen := old.Modified.UnixMilli() // the page lists cover.png at this version
+	later := time.Now().Add(time.Minute)
+	fresh, err := g.Save("MOV-0001", "fresh", bytes.NewReader(pngBytes(t)), false)
+	require.Nil(t, err)
+	require.Nil(t, os.Chtimes(filepath.Join(root, "MOV-0001", fresh.Name), later, later))
+	_, err = g.SetCover("MOV-0001", fresh.Name, later.UnixMilli())
+	require.Nil(t, err, "the version it was listed at")
+
+	// the old cover is former-cover.png now; cover.png is the fresh image
+	assert.ErrorIs(t, ErrChanged, g.Remove("MOV-0001", "cover.png", seen), "the page meant the old cover")
+	_, err = g.SetCover("MOV-0001", "cover.png", seen)
+	assert.ErrorIs(t, ErrChanged, err)
+	list, _ := g.List("MOV-0001")
+	assert.DeepEqual(t, []string{"*cover.png", "former-cover.png"}, names(list), "nothing moved")
+
+	require.Nil(t, g.Remove("MOV-0001", "former-cover.png", seen), "the old cover by its new name and the version seen")
+	assert.ErrorIs(t, ErrNotFound, g.Remove("MOV-0001", "former-cover.png", seen))
+	require.Nil(t, g.Remove("MOV-0001", "cover.png", 0), "without a version, any")
 }
 
 func TestLinkAddsAPhotoOnce(t *testing.T) {

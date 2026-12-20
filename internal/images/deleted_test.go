@@ -20,8 +20,8 @@ func TestDeletedImages(t *testing.T) {
 	require.Nil(t, err)
 	_, err = g.Save("MOV-0001", "back", bytes.NewReader(png), false)
 	require.Nil(t, err)
-	require.Nil(t, g.Remove("MOV-0001", "cover.png"))
-	require.Nil(t, g.Remove("MOV-0001", "back.png"))
+	require.Nil(t, g.Remove("MOV-0001", "cover.png", 0))
+	require.Nil(t, g.Remove("MOV-0001", "back.png", 0))
 
 	list, err := g.DeletedList()
 	require.Nil(t, err)
@@ -37,7 +37,7 @@ func TestDeletedImages(t *testing.T) {
 	assert.Equal(t, "cover.png", covers["MOV-0001"])
 
 	// another cover meanwhile: the removed one cannot come back as a second
-	require.Nil(t, g.Remove("MOV-0001", "cover.png"))
+	require.Nil(t, g.Remove("MOV-0001", "cover.png", 0))
 	_, err = g.Save("MOV-0001", "cover", bytes.NewReader(png), true)
 	require.Nil(t, err)
 	_, err = g.RestoreDeleted("MOV-0001/cover.png")

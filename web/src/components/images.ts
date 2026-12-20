@@ -9,7 +9,7 @@ import { dropTarget, openLightbox, uploadButton } from './photos.js';
 import type { CoverCandidate, CoverCandidates, CoverSearch, ErrorResponse, Image, ImageList, ImageUploadResponse } from '../core/api-types.js';
 import { toast } from '../core/dom.js';
 import { noThumbnail, plural } from '../core/labels.js';
-import { candidateNote, coverSearchURL, groupNote, searchWindowFeatures, groupTitle, imageCount, imageThumbURL, imageURL, lookupMessage, noCandidates, previewURL } from '../core/images.js';
+import { candidateNote, coverSearchURL, groupNote, searchWindowFeatures, versionQuery, groupTitle, imageCount, imageThumbURL, imageURL, lookupMessage, noCandidates, previewURL } from '../core/images.js';
 import { findItem } from '../core/model.js';
 import { skipReason } from '../core/photos.js';
 import { state } from '../core/state.js';
@@ -59,8 +59,10 @@ export async function itemImages(media: string, id: string): Promise<HTMLElement
       f.attr('img', 'src', imageThumbURL(media, id, im)).attr('img', 'alt', im.name)
         .attr('thumb', 'title', im.name)
         .on('thumb', 'click', () => openLightbox(images.map((x) => x.name), i, shownOf))
-        .on('cover', 'click', () => change('POST', `${base}/${encodeURIComponent(im.name)}/cover`, 'Cover changed'))
-        .on('remove', 'click', () => change('DELETE', `${base}/${encodeURIComponent(im.name)}`, `${im.name} removed: it is in the image trash, at the end of Photos`))
+        // each action names the image as listed, with the version it was listed at: the names
+        // change as covers do, and the server refuses an image that is not the one shown (ADR-0047)
+        .on('cover', 'click', () => change('POST', `${base}/${encodeURIComponent(im.name)}/cover${versionQuery(im.modified)}`, 'Cover changed'))
+        .on('remove', 'click', () => change('DELETE', `${base}/${encodeURIComponent(im.name)}${versionQuery(im.modified)}`, `${im.name} removed: it is in the image trash, at the end of Photos`))
         .show('badge', im.cover).show('cover', !im.cover);
     }));
     sec.slot('list').hidden = images.length === 0;
@@ -75,11 +77,27 @@ export async function itemImages(media: string, id: string): Promise<HTMLElement
     window.dispatchEvent(new Event('covers-changed'));
   }
 
+  // change runs one action at a time: until it ends and the images are listed again, the
+  // section is busy and ignores the others, which would act on names about to change
+  // (ADR-0047). An image that changed meanwhile is refused (409): the list is shown again.
+  let busy = false;
   async function change(method: string, url: string, done: string): Promise<void> {
-    const r = await call<unknown>(method, url);
-    if (!r.ok) { toast('The image could not be changed: ' + (r.body.message || r.body.error), 'err'); return; }
-    toast(done);
-    await reload();
+    if (busy) return;
+    busy = true;
+    root.setAttribute('aria-busy', 'true');
+    try {
+      const r = await call<unknown>(method, url);
+      if (!r.ok) {
+        toast(r.status === 409 ? (r.body.message || 'The images changed meanwhile') : 'The image could not be changed: ' + (r.body.message || r.body.error), 'err');
+        if (r.status === 409) await reload();
+        return;
+      }
+      toast(done);
+      await reload();
+    } finally {
+      busy = false;
+      root.removeAttribute('aria-busy');
+    }
   }
 
   async function upload(chosen: FileList | File[]): Promise<void> {

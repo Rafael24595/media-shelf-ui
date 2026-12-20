@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/Rafael24595/go-log/log"
@@ -133,7 +134,11 @@ func (s *server) imageCover(_ http.ResponseWriter, r *http.Request, _ *router.Co
 	if err != nil {
 		return failure(err)
 	}
-	img, err := s.img.SetCover(id, r.PathValue("name"))
+	expect, err := expected(r)
+	if err != nil {
+		return failure(err)
+	}
+	img, err := s.img.SetCover(id, r.PathValue("name"), expect)
 	if err != nil {
 		return failure(err)
 	}
@@ -146,7 +151,11 @@ func (s *server) imageRemove(_ http.ResponseWriter, r *http.Request, _ *router.C
 	if err != nil {
 		return failure(err)
 	}
-	if err := s.img.Remove(id, r.PathValue("name")); err != nil {
+	expect, err := expected(r)
+	if err != nil {
+		return failure(err)
+	}
+	if err := s.img.Remove(id, r.PathValue("name"), expect); err != nil {
 		return failure(err)
 	}
 	s.refreshThumbs(id) // removing an image removes its thumbnail
@@ -266,4 +275,18 @@ func sourceName(address string) string {
 	default:
 		return "downloaded"
 	}
+}
+
+// expected is ?v=, the modification time in milliseconds of the image the page acts on, as
+// its addresses carry it (0: not given, any). ADR-0047.
+func expected(r *http.Request) (int64, error) {
+	v := r.URL.Query().Get("v")
+	if v == "" {
+		return 0, nil
+	}
+	n, err := strconv.ParseInt(v, 10, 64)
+	if err != nil || n <= 0 {
+		return 0, &store.BadRequestError{Msg: "v must be the image's modification time in milliseconds"}
+	}
+	return n, nil
 }

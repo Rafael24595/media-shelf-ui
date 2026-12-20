@@ -90,7 +90,7 @@ func TestAChangedCoverGetsANewThumbnail(t *testing.T) {
 	// another image becomes the cover through the application
 	_, err = g.Save("MOV-0001", "blue", bytes.NewReader(poster(t, 300, 600, color.RGBA{0, 0, 200, 255})), false)
 	require.Nil(t, err)
-	_, err = g.SetCover("MOV-0001", "blue.png")
+	_, err = g.SetCover("MOV-0001", "blue.png", 0)
 	require.Nil(t, err)
 	_, second, err := g.Thumb("MOV-0001")
 	require.Nil(t, err)
@@ -115,7 +115,7 @@ func TestAChangedCoverGetsANewThumbnail(t *testing.T) {
 
 	// the cover removed: no thumbnail, and once refreshed the old one goes while the other
 	// image gets its own
-	require.Nil(t, g.Remove("MOV-0001", "cover.png"))
+	require.Nil(t, g.Remove("MOV-0001", "cover.png", 0))
 	_, _, err = g.Thumb("MOV-0001")
 	assert.ErrorIs(t, ErrNoThumb, err)
 	g.RefreshThumbs("MOV-0001")

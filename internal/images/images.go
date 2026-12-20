@@ -33,6 +33,8 @@ const DeletedFolder = ".deleted"
 var (
 	// ErrNotFound is returned for an image that does not exist (or is not an image).
 	ErrNotFound = errors.New("image not found")
+	// ErrChanged: the image of that name is not the one the page meant (ADR-0047)
+	ErrChanged = errors.New("the image changed meanwhile")
 	// ErrNotConfigured is returned when no images folder is configured.
 	ErrNotConfigured = errors.New("images folder not configured (images_dir)")
 )
@@ -260,15 +262,23 @@ func same(a, b string) bool {
 }
 
 // SetCover makes an image the item's cover; the previous cover stays as a related image.
-func (g *Gallery) SetCover(id, name string) (Image, error) {
-	if _, err := g.Path(id, name); err != nil {
+//
+// expect is the image's modification time in milliseconds as the page saw it (0: any): the
+// names change as covers do, so a page that has not caught up could otherwise act on another
+// image of the same name (ADR-0047).
+func (g *Gallery) SetCover(id, name string, expect int64) (Image, error) {
+	src, err := g.Path(id, name)
+	if err != nil {
 		return Image{}, err
 	}
 	dir, _ := g.dir(id)
 	g.settle()
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	name, err := g.setCover(dir, name)
+	if err := asSeen(src, expect); err != nil {
+		return Image{}, err
+	}
+	name, err = g.setCover(dir, name)
 	if err != nil {
 		return Image{}, err
 	}
@@ -307,7 +317,7 @@ func (g *Gallery) setCover(dir, name string) (string, error) {
 }
 
 // Remove moves an image to <root>/.deleted/<id>/.
-func (g *Gallery) Remove(id, name string) error {
+func (g *Gallery) Remove(id, name string, expect int64) error {
 	src, err := g.Path(id, name)
 	if err != nil {
 		return err
@@ -315,6 +325,9 @@ func (g *Gallery) Remove(id, name string) error {
 	g.settle()
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	if err := asSeen(src, expect); err != nil {
+		return err
+	}
 	bin := filepath.Join(g.root, DeletedFolder, id)
 	if err := os.MkdirAll(bin, 0o755); err != nil {
 		return err
@@ -358,4 +371,24 @@ func (g *Gallery) stat(dir, name string) (Image, error) {
 func exists(p string) bool {
 	_, err := os.Stat(p)
 	return err == nil
+}
+
+// asSeen checks that the file at path is the one the page saw: modified at expect, in
+// milliseconds (0: any). Called with mu held, so nothing renames it between the check and
+// the change.
+func asSeen(path string, expect int64) error {
+	if expect == 0 {
+		return nil
+	}
+	info, err := os.Stat(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if info.ModTime().UnixMilli() != expect {
+		return ErrChanged
+	}
+	return nil
 }

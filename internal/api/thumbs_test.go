@@ -9,8 +9,10 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/Rafael24595/go-assert/assert"
 	"github.com/Rafael24595/go-assert/require"
@@ -227,4 +229,25 @@ func TestStats(t *testing.T) {
 	assert.Equal(t, float64(1), gallery["items"].(map[string]any)["MOV"].(float64))
 	assert.Equal(t, "cover.png", gallery["largest"].([]any)[0].(map[string]any)["name"].(string))
 	assert.Equal(t, float64(1), out["images"].(map[string]any)["trash"].(map[string]any)["files"].(float64), "the removed image is in the trash")
+}
+
+// An action on an image named as the page last listed it, but that has changed since, is
+// refused with 409; a malformed version with 400 (ADR-0047).
+func TestImageActionsCheckTheVersionSeen(t *testing.T) {
+	h := galleryServer(t, testGallery(t, t.TempDir()))
+	code, _ := uploadImages(t, h, "/api/items/movie/MOV-0001/images?cover=true", map[string][]byte{"front.png": bigPNG(t, 30, 40)})
+	require.Equal(t, http.StatusCreated, code)
+	_, out := call(t, h, "GET", "/api/items/movie/MOV-0001/images", nil, false)
+	img := array(t, out, "images")[0].(map[string]any)
+	modified, err := time.Parse(time.RFC3339Nano, img["modified"].(string))
+	require.Nil(t, err)
+	seen := strconv.FormatInt(modified.UnixMilli(), 10)
+
+	code, out = call(t, h, "DELETE", "/api/items/movie/MOV-0001/images/cover.png?v=1", nil, true)
+	assert.Equal(t, http.StatusConflict, code)
+	assert.Equal(t, any("changed"), out["error"])
+	code, _ = call(t, h, "POST", "/api/items/movie/MOV-0001/images/cover.png/cover?v=x", nil, true)
+	assert.Equal(t, http.StatusBadRequest, code)
+	code, _ = call(t, h, "DELETE", "/api/items/movie/MOV-0001/images/cover.png?v="+seen, nil, true)
+	assert.Equal(t, http.StatusOK, code, "the version it was listed at")
 }
