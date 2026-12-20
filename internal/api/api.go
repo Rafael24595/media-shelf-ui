@@ -64,21 +64,23 @@ type server struct {
 	notifiers []config.Notifier
 	sync      *remote.Remote // nil: no sync configured
 	img       *images.Gallery
-	covers    *covers.Finder // nil: no cover lookup
-	lowCover  int            // the longer side under which a cover is low resolution (ADR-0039)
-	phone     PhoneAccess    // nil: the phone's listener is off (ADR-0033)
+	covers    *covers.Finder      // nil: no cover lookup
+	search    *config.CoverSearch // nil: no web search for a cover (ADR-0046)
+	lowCover  int                 // the longer side under which a cover is low resolution (ADR-0039)
+	phone     PhoneAccess         // nil: the phone's listener is off (ADR-0033)
 	info      Info
 }
 
 // Options are the optional parts of the server.
 type Options struct {
-	Notifiers []config.Notifier // reviewers that can be notified (none: no notifications)
-	Sync      *remote.Remote    // publishing and downloading the data (nil: none, ADR-0014)
-	Images    *images.Gallery   // item images (nil or not configured: none, ADR-0015)
-	Covers    *covers.Finder    // cover lookup in the configured sources (nil: none, ADR-0015, ADR-0016)
-	Theme     string            // the default theme of the page ("": system, ADR-0024)
-	Phone     PhoneAccess       // the phone's listener, for the computer's panel (nil: off, ADR-0033)
-	LowCover  int               // the longer side under which a cover counts as low resolution (0: config's default, ADR-0039)
+	Notifiers []config.Notifier   // reviewers that can be notified (none: no notifications)
+	Sync      *remote.Remote      // publishing and downloading the data (nil: none, ADR-0014)
+	Images    *images.Gallery     // item images (nil or not configured: none, ADR-0015)
+	Covers    *covers.Finder      // cover lookup in the configured sources (nil: none, ADR-0015, ADR-0016)
+	Theme     string              // the default theme of the page ("": system, ADR-0024)
+	Phone     PhoneAccess         // the phone's listener, for the computer's panel (nil: off, ADR-0033)
+	LowCover  int                 // the longer side under which a cover counts as low resolution (0: config's default, ADR-0039)
+	Search    *config.CoverSearch // a web search for a cover, opened by hand (nil: none, ADR-0046)
 }
 
 // New returns the router serving the API and the web UI. Requests live in the photo folder
@@ -87,6 +89,7 @@ func New(st *store.Store, ph *photos.Library, static fs.FS, info Info, opts Opti
 	s := &server{st: st, ph: ph, rq: requests.New(ph.Root()), notifiers: opts.Notifiers, info: info}
 	s.sync = opts.Sync
 	s.covers = opts.Covers
+	s.search = opts.Search
 	s.phone = opts.Phone
 	s.img = opts.Images
 	s.lowCover = opts.LowCover

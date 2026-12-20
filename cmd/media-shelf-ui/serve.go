@@ -96,7 +96,7 @@ func runServe(args []string) int {
 	if phoneOn != nil {
 		phoneOpt = phoneOn
 	}
-	route := api.New(st, library, ui, api.Info{Version: version, DataDir: c.DataDir, SchemaFile: c.SchemaFile, PhotosDir: c.PhotosDir, ImagesDir: c.ImagesDir, ConfigFile: c.Source}, api.Options{Notifiers: c.Notifiers, Sync: syncer, Images: gallery, Covers: finder, Theme: c.Theme, Phone: phoneOpt, LowCover: c.LowCover()})
+	route := api.New(st, library, ui, api.Info{Version: version, DataDir: c.DataDir, SchemaFile: c.SchemaFile, PhotosDir: c.PhotosDir, ImagesDir: c.ImagesDir, ConfigFile: c.Source}, api.Options{Notifiers: c.Notifiers, Sync: syncer, Images: gallery, Covers: finder, Theme: c.Theme, Phone: phoneOpt, LowCover: c.LowCover(), Search: coverSearch(c)})
 
 	log.Messagef("media-shelf-ui %s", version)
 	log.Messagef("data:   %s", c.DataDir)
@@ -185,4 +185,12 @@ func coverSources(f *covers.Finder) string {
 		parts = append(parts, media+"="+strings.Join(names, "+"))
 	}
 	return strings.Join(parts, "  ")
+}
+
+// coverSearch is the configured web search for a cover (nil: none, ADR-0046).
+func coverSearch(c *config.Config) *config.CoverSearch {
+	if c.Covers == nil {
+		return nil
+	}
+	return c.Covers.Search
 }

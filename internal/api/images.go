@@ -153,10 +153,11 @@ func (s *server) imageRemove(_ http.ResponseWriter, r *http.Request, _ *router.C
 	return result.JsonOk(s.listOf(r, mustImages(s.img, id)))
 }
 
-// listOf answers an item's images, saying whether its media type has a cover lookup.
+// listOf answers an item's images, saying whether its media type has a cover lookup and
+// which web search, if any, finds a cover by hand.
 func (s *server) listOf(r *http.Request, list []images.Image) imageListResponse {
 	lookup := s.covers != nil && len(s.covers.Sources(r.PathValue("media"))) > 0
-	return imageListResponse{Configured: true, Images: list, CoverLookup: lookup}
+	return imageListResponse{Configured: true, Images: list, CoverLookup: lookup, CoverSearch: s.search}
 }
 
 func mustImages(g *images.Gallery, id string) []images.Image {

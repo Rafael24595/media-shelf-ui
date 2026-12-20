@@ -6,10 +6,11 @@
 // fails to load is removed, and without an images folder the section is not drawn.
 
 import { dropTarget, openLightbox, uploadButton } from './photos.js';
-import type { CoverCandidate, CoverCandidates, ErrorResponse, Image, ImageList, ImageUploadResponse } from '../core/api-types.js';
+import type { CoverCandidate, CoverCandidates, CoverSearch, ErrorResponse, Image, ImageList, ImageUploadResponse } from '../core/api-types.js';
 import { toast } from '../core/dom.js';
 import { noThumbnail, plural } from '../core/labels.js';
-import { candidateNote, groupNote, groupTitle, imageCount, imageThumbURL, imageURL, lookupMessage, noCandidates, previewURL } from '../core/images.js';
+import { candidateNote, coverSearchURL, groupNote, searchWindowFeatures, groupTitle, imageCount, imageThumbURL, imageURL, lookupMessage, noCandidates, previewURL } from '../core/images.js';
+import { findItem } from '../core/model.js';
 import { skipReason } from '../core/photos.js';
 import { state } from '../core/state.js';
 import { Fragment, render } from '../core/template.js';
@@ -170,10 +171,33 @@ export async function itemImages(media: string, id: string): Promise<HTMLElement
 
   sec.replace('upload', uploadButton('Upload images…', upload));
   // the lookup is offered only when sources are configured for the media type (ADR-0016)
+  // the configured web search, to do by hand in a tab or its window (ADR-0046); none
+  // configured: no link
+  const search = first.body.cover_search;
+  if (search) {
+    const it = findItem(id)?.item;
+    const fields = it ? { edition_title: it.edition_title, original_title: it.original_title, release_date: it.release_date, platform: it.platform } : {};
+    const url = coverSearchURL(search.url, fields);
+    const where = search.open === 'window' ? 'its own window' : 'a new tab';
+    sec.text('search', `${search.name} ↗`).href('search', url)
+      .attr('search', 'title', `Searches ${search.name} for this cover in ${where}. Save the one you like and upload it, or drop it here.`)
+      .on('search', 'click', (e) => { if (search.open === 'window') { e.preventDefault(); openSearchWindow(url, search); } });
+  } else sec.show('search', false);
   if (first.body.cover_lookup) sec.on('find', 'click', find);
   else sec.show('find', false);
   sec.slot('found').hidden = true;
   dropTarget(root, upload);
   draw();
   return root;
+}
+
+// openSearchWindow opens the cover search in its window (ADR-0046): one for every search, found
+// again by its name, so the next item's search replaces the last one instead of piling windows
+// up. That needs the window to keep its opener: cut, the browser can neither find it again nor
+// close it (the owner chose reuse; the page there could send this tab elsewhere). A browser
+// that blocks the window gets a tab.
+function openSearchWindow(url: string, search: CoverSearch): void {
+  const w = window.open(url, 'media-shelf-cover-search', searchWindowFeatures(search, window.screen));
+  if (!w) { window.open(url, '_blank', 'noopener,noreferrer'); return; }
+  w.focus();
 }

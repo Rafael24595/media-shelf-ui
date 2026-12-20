@@ -1,15 +1,20 @@
 <!-- The images of an item in its drawer (components/images.js, ADR-0015): the cover first,
      then the related images; uploading (button or dropping files), and looking up a cover
      in the sources configured for its media type, grouped by source (ADR-0016); without
-     sources the button is removed. Without an images folder nothing is shown; an image
+     sources the button is removed. The configured web search (covers.search, e.g. Google
+     Images) opens a search for the cover in a new tab, to save and upload by hand; without
+     one there is no link (ADR-0046). Without an images folder nothing is shown; an image
      that fails to load is removed instead of showing broken. -->
 
 <section class="iimages" data-slot="section">
   <div class="iimages-head">
     <h3 data-slot="title">Images</h3>
     <span class="spacer"></span>
-    <span data-slot="upload"></span>
-    <button type="button" data-slot="find" title="Looks the cover up in the sources set for this media type, grouped by source. Nothing is saved until you pick one.">Find cover…</button>
+    <a class="ext-search" data-slot="search" target="_blank" rel="noopener noreferrer"></a>
+    <span class="iimages-actions">
+      <span data-slot="upload"></span>
+      <button type="button" data-slot="find" title="Looks the cover up in the sources set for this media type, grouped by source. Nothing is saved until you pick one.">Find cover…</button>
+    </span>
   </div>
   <div class="iimages-list" data-slot="list">
     <template data-slot="image">

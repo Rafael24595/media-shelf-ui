@@ -117,6 +117,8 @@ func TestCoverLookupFailing(t *testing.T) {
 	h = New(st, photos.New(""), fstest.MapFS{"index.html": {Data: []byte("x")}}, Info{}, Options{Images: testGallery(t, t.TempDir()), Covers: off}).Handler()
 	_, out = call(t, h, "GET", "/api/items/movie/MOV-0001/images", nil, false)
 	assert.DeepEqual(t, false, out["cover_lookup"])
+	_, has := out["cover_search"]
+	assert.False(t, has, "no web search configured: none offered")
 	code, out = call(t, h, "GET", "/api/items/movie/MOV-0001/covers", nil, false)
 	assert.Equal(t, http.StatusOK, code)
 	assert.Size(t, 0, array(t, out, "groups"))
@@ -124,4 +126,15 @@ func TestCoverLookupFailing(t *testing.T) {
 	h = New(st, photos.New(""), fstest.MapFS{"index.html": {Data: []byte("x")}}, Info{}, Options{Covers: finder}).Handler()
 	code, _ = call(t, h, "GET", "/api/items/movie/MOV-0001/covers", nil, false)
 	assert.Equal(t, http.StatusNotFound, code, "without images_dir there is nowhere to put a cover")
+}
+
+// A configured web search for the cover is offered with every item's images (ADR-0046).
+func TestCoverSearchIsOffered(t *testing.T) {
+	dataDir, schemaFile := copyTestProject(t)
+	st, err := store.New(dataDir, schemaFile)
+	require.Nil(t, err)
+	search := &config.CoverSearch{Name: "Google Images", URL: "https://www.google.com/search?tbm=isch&q={query}"}
+	h := New(st, photos.New(""), fstest.MapFS{"index.html": {Data: []byte("x")}}, Info{}, Options{Images: testGallery(t, t.TempDir()), Search: search}).Handler()
+	_, out := call(t, h, "GET", "/api/items/series/SER-0001/images", nil, false)
+	assert.DeepEqual(t, map[string]any{"name": "Google Images", "url": "https://www.google.com/search?tbm=isch&q={query}"}, out["cover_search"], "even without cover sources")
 }

@@ -195,10 +195,20 @@ export interface Image {
   thumbnail: boolean; // a thumbnail can be made of it; not of WebP, shown as it is (ADR-0030)
 }
 
+// CoverSearch is the configured web search for a cover (covers.search, ADR-0046).
+export interface CoverSearch {
+  name: string;
+  url: string;              // {query} where the search goes
+  open?: 'tab' | 'window';  // tab by default
+  width?: number | string;  // the window's: pixels (800) or a share of the screen ("40%"); absent: the default
+  height?: number | string;
+}
+
 export interface ImageList {
   configured: boolean;
   images: Image[];      // cover first, then the rest by name
   cover_lookup: boolean; // a cover lookup is configured for the media type
+  cover_search?: CoverSearch; // a web search for the cover, by hand (ADR-0046); absent: no link
 }
 
 export interface ImageUploadResponse {

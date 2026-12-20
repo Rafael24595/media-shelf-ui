@@ -6,6 +6,7 @@ package api
 import (
 	"time"
 
+	"media-shelf-ui/internal/config"
 	"media-shelf-ui/internal/covers"
 	"media-shelf-ui/internal/images"
 	"media-shelf-ui/internal/photos"
@@ -202,9 +203,10 @@ type syncErrorResponse struct {
 
 // imageListResponse is the images of an item (ADR-0015).
 type imageListResponse struct {
-	Configured  bool           `json:"configured" description:"an images folder is configured; false: the UI shows no images"`
-	Images      []images.Image `json:"images" description:"cover first, then the rest by name; only files that are real images"`
-	CoverLookup bool           `json:"cover_lookup" description:"a cover lookup is configured for the media type (ADR-0016); false: the UI does not offer it"`
+	Configured  bool                `json:"configured" description:"an images folder is configured; false: the UI shows no images"`
+	Images      []images.Image      `json:"images" description:"cover first, then the rest by name; only files that are real images"`
+	CoverLookup bool                `json:"cover_lookup" description:"a cover lookup is configured for the media type (ADR-0016); false: the UI does not offer it"`
+	CoverSearch *config.CoverSearch `json:"cover_search,omitempty" description:"a web search for the cover, opened by hand: its name, its address with {query} and how it opens, in a tab or a window of a size (ADR-0046); absent: no link"`
 }
 
 // imageUploadResponse lists the images saved and the files rejected.

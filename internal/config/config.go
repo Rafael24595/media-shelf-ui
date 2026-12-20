@@ -153,6 +153,9 @@ func Read(path string) (*Config, error) {
 	if err := checkSync(c.Sync); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
+	if err := checkCovers(c.Covers); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
 	if c.LowCoverPixels < 0 {
 		return nil, fmt.Errorf("%s: low_cover_pixels must be positive", path)
 	}

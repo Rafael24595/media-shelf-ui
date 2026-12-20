@@ -1,7 +1,7 @@
 // The images of an item (ADR-0015) without the DOM: their addresses and how cover candidates
 // are described. The component is components/images.ts.
 
-import type { CoverCandidate, CoverGroup, ErrorResponse, Image } from './api-types.js';
+import type { CoverCandidate, CoverGroup, CoverSearch, ErrorResponse, Image } from './api-types.js';
 
 // imageURL is where an image of an item is served; the modification time makes a changed
 // cover (same name, new file) a new address, so the browser does not show the old one.
@@ -79,4 +79,48 @@ export function previewPlace(anchor: Pick<DOMRect, 'left' | 'right' | 'top'>, w:
   left = Math.max(PREVIEW_GAP, Math.min(left, vw - PREVIEW_GAP - w));
   const top = Math.max(PREVIEW_GAP, Math.min(anchor.top, vh - PREVIEW_GAP - h));
   return { left, top };
+}
+
+// SearchItem is what a web search for a cover needs of an item.
+export interface SearchItem { edition_title?: string; original_title?: string; release_date?: string; platform?: string }
+
+// coverQuery is what a web search for an item's cover asks (ADR-0046): its title as owned,
+// quoted, its year, its first platform (a game's cover changes with it; a format does not:
+// a DVD and a Blu-ray mostly share theirs), and "cover".
+export function coverQuery(item: SearchItem): string {
+  const title = (item.edition_title || item.original_title || '').trim();
+  const year = /^\d{4}/.exec(item.release_date ?? '')?.[0] ?? '';
+  const platform = (item.platform ?? '').split('|')[0]!.trim();
+  return [title ? `"${title}"` : '', year, platform, 'cover'].filter(Boolean).join(' ');
+}
+
+// coverSearchURL is the configured search's address (covers.search.url) with the query in
+// place of {query}.
+export const coverSearchURL = (template: string, item: SearchItem): string =>
+  template.split('{query}').join(encodeURIComponent(coverQuery(item)));
+
+// SEARCH_WINDOW is the size of the cover search's window when the configuration gives none:
+// a share of the screen, so it fits a laptop as well as a large monitor.
+export const SEARCH_WINDOW = { width: '40%', height: '100%' };
+
+// windowLength is a configured length in pixels, from pixels (800) or a share of the screen
+// ("40%" of available), no larger than the screen.
+export function windowLength(size: number | string, available: number): number {
+  const px = typeof size === 'string' ? Math.round(available * (parseFloat(size) / 100)) : size;
+  return Math.max(1, Math.min(px, available));
+}
+
+// Screen is what placing the window needs of the screen (window.screen).
+export interface Screen { availLeft?: number; availTop?: number; availWidth: number; availHeight: number }
+
+// searchWindowFeatures are window.open's features for the cover search's window: its size
+// (the configured one, else SEARCH_WINDOW), worked out on the screen the browser is on, against
+// its left edge: the drawer opens on the right, so the window leaves it in view to drop the
+// image on.
+export function searchWindowFeatures(search: CoverSearch, screen: Screen): string {
+  const width = windowLength(search.width || SEARCH_WINDOW.width, screen.availWidth);
+  const height = windowLength(search.height || SEARCH_WINDOW.height, screen.availHeight);
+  const left = screen.availLeft ?? 0;
+  const top = screen.availTop ?? 0;
+  return `popup,width=${width},height=${height},left=${left},top=${top}`;
 }

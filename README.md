@@ -61,6 +61,21 @@ there, and choosing it goes back to following this setting.
 `low_cover_pixels` (optional, 1000 by default) is the length of a cover's longer side under
 which the Cover filter counts its resolution as low (ADR-0039).
 
+`covers.search` (optional) adds, in an item's images, a link that searches the web for its
+cover in a new tab, to save and upload by hand (ADR-0046); without it there is no link. Its
+address holds `{query}` where the search goes:
+
+```json
+"covers": {
+  "search": { "name": "Google Images", "url": "https://www.google.com/search?tbm=isch&tbs=isz:l&q={query}" }
+}
+```
+
+It opens in a new tab; with `"open": "window"` it opens instead in a window of its own,
+`"width"` × `"height"`, at the left of the screen (the drawer is on the right), the same
+window for every search. Each is
+pixels (`800`) or a share of the screen (`"40%"`); `"40%"` × `"100%"` by default.
+
 `phone_access` opens a second, limited and encrypted listener for a phone on the home
 network (ADR-0033): it can read the collection, the queue, the wishlist, the photos and the
 review requests with their proposals (ADR-0035), and send photos to `pending/` or for a

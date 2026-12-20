@@ -141,3 +141,8 @@
 
 /* the viewer's size of a low-resolution cover (ADR-0039) */
 .lightbox .size.low { color: var(--warn); }
+
+/* the web search for a cover (ADR-0046): a quieter link before the section's buttons, which
+   stay together; always at hand to look for a better cover */
+.iimages-actions { display: inline-flex; gap: 6px; align-items: center; }
+.iimages-head .ext-search { font-size: 12px; margin-right: 10px; white-space: nowrap; }

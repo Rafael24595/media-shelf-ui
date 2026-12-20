@@ -1,6 +1,7 @@
 package config
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -153,4 +154,46 @@ func TestLowCoverPixels(t *testing.T) {
 	assert.Equal(t, 1500, c.LowCover())
 	_, err = load(`,"low_cover_pixels":-1`)
 	assert.NotNil(t, err)
+}
+
+func TestCoverSearch(t *testing.T) {
+	dir, _, _ := setup(t)
+	cfg := filepath.Join(dir, "config.json")
+	load := func(covers string) (*Config, error) {
+		body := `{"data_dir":"inventory/data","schema_file":"inventory/schema.json","covers":` + covers + `}`
+		require.Nil(t, os.WriteFile(cfg, []byte(body), 0o644))
+		return Load(Overrides{ConfigFile: cfg})
+	}
+
+	c, err := load(`{"search":{"name":"Google Images","url":"https://www.google.com/search?tbm=isch&q={query}"}}`)
+	require.Nil(t, err)
+	assert.Equal(t, "Google Images", c.Covers.Search.Name)
+	c, err = load(`{"search":{"name":"G","url":"https://x/?q={query}","open":"window","width":800,"height":"100%"}}`)
+	require.Nil(t, err)
+	assert.Equal(t, CoverSearch{Name: "G", URL: "https://x/?q={query}", Open: "window", Width: WindowSize{Pixels: 800}, Height: WindowSize{Percent: 100}}, *c.Covers.Search)
+	out, err := json.Marshal(c.Covers.Search)
+	require.Nil(t, err)
+	assert.Equal(t, `{"name":"G","url":"https://x/?q={query}","open":"window","width":800,"height":"100%"}`, string(out), "written as read")
+	out, err = json.Marshal(CoverSearch{Name: "G", URL: "u"})
+	require.Nil(t, err)
+	assert.Equal(t, `{"name":"G","url":"u"}`, string(out), "no size: the default, left out")
+	c, err = load(`{}`)
+	require.Nil(t, err)
+	assert.Nil(t, c.Covers.Search, "no search: no link")
+
+	for _, bad := range []string{
+		`{"search":{"url":"https://x/?q={query}"}}`,
+		`{"search":{"name":"X","url":"javascript:alert(1)//{query}"}}`,
+		`{"search":{"name":"X","url":"https://x/?q="}}`,
+		`{"search":{"name":"X","url":"https://x/?q={query}","open":"popup"}}`,
+		`{"search":{"name":"X","url":"https://x/?q={query}","open":"window","width":-1}}`,
+		`{"search":{"name":"X","url":"https://x/?q={query}","open":"window","width":0}}`,
+		`{"search":{"name":"X","url":"https://x/?q={query}","open":"window","width":"0%"}}`,
+		`{"search":{"name":"X","url":"https://x/?q={query}","open":"window","height":"150%"}}`,
+		`{"search":{"name":"X","url":"https://x/?q={query}","open":"window","height":"40"}}`,
+		`{"search":{"name":"X","url":"https://x/?q={query}","open":"window","height":"wide"}}`,
+	} {
+		_, err := load(bad)
+		assert.NotNil(t, err, "%s: expected an error", bad)
+	}
 }
