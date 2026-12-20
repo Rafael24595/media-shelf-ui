@@ -2,8 +2,7 @@ import { strict as assert } from 'node:assert';
 import { beforeEach, describe, it } from 'node:test';
 
 import {
-  chosenPhotos, onPicture, openCatalogRequests, photoExists, photoShown, photosIn, photoThumbURL, photoURL, skipReason, wrapIndex, zoomable, zoomPoint,
-} from '../src/core/photos.js';
+  chosenPhotos, onPicture, openCatalogRequests, photoExists, photoShown, photosIn, photoThumbURL, photoURL, skipReason, wrapIndex, zoomable, zoomPoint, pictureSize } from '../src/core/photos.js';
 import { photo, photos, request, requests, resetState } from './fixture.js';
 
 beforeEach(() => resetState());
@@ -134,5 +133,18 @@ describe('a picture kept at its own size', () => {
   it('is not zoomed, and a large one still is', () => {
     assert.equal(zoomable(box, small, { enlarge: false }), false);
     assert.equal(zoomable(box, { width: 3000, height: 2000 }, { enlarge: false }), true);
+  });
+});
+
+describe('pictureSize', () => {
+  it('tells the size in pixels, then the bytes once known', () => {
+    assert.deepEqual(pictureSize({ width: 1400, height: 2100, bytes: 0 }), { text: '1400 × 2100 px', low: false });
+    assert.deepEqual(pictureSize({ width: 1400, height: 2100, bytes: 250 * 1024 }), { text: '1400 × 2100 px · 250 KB', low: false });
+    assert.deepEqual(pictureSize({ width: 0, height: 0, bytes: 0 }), { text: '', low: false }, 'nothing before it loads');
+  });
+  it('marks a cover below the threshold by its longest side, as the Cover filter', () => {
+    assert.deepEqual(pictureSize({ width: 600, height: 900, bytes: 0 }, 1000), { text: '600 × 900 px · low resolution', low: true });
+    assert.equal(pictureSize({ width: 600, height: 1000, bytes: 0 }, 1000).low, false);
+    assert.equal(pictureSize({ width: 600, height: 900, bytes: 0 }).low, false, 'not a cover: no threshold');
   });
 });

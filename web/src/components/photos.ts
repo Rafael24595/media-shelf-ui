@@ -7,7 +7,7 @@ import { loadPhotos } from '../core/api.js';
 import type { ErrorResponse, Photo, UploadResponse } from '../core/api-types.js';
 import { el, toast } from '../core/dom.js';
 import { noThumbnail, plural } from '../core/labels.js';
-import { PHOTO_FOLDERS, onPicture, zoomable, photoExists, photoShown, photosIn, photoThumbURL, skipReason, wrapIndex, zoomPoint } from '../core/photos.js';
+import { PHOTO_FOLDERS, onPicture, pictureSize, zoomable, photoExists, photoShown, photosIn, photoThumbURL, skipReason, wrapIndex, zoomPoint } from '../core/photos.js';
 import type { Shown } from '../core/photos.js';
 import { state } from '../core/state.js';
 import { Fragment, render } from '../core/template.js';
@@ -79,11 +79,13 @@ export function openLightbox(names: string[], index = 0, shownOf: (name: string)
     i = wrapIndex(n, names.length);
     box.classList.remove('zoom');
     const name = names[i] ?? '';
-    const { thumb, full } = shownOf(name);
+    const { thumb, full, lowBelow } = shownOf(name);
     loading = full;
     setHint();
     img.classList.remove('full');
-    lb.attr('img', 'src', thumb).text('caption', name).text('counter', many ? `${i + 1} of ${names.length}` : '');
+    // the size is the picture's own, known once it has loaded: the reduced one shown meanwhile
+    // would tell the thumbnail's
+    lb.attr('img', 'src', thumb).text('caption', name).text('size', '').toggle('size', 'low', false).text('counter', many ? `${i + 1} of ${names.length}` : '');
     drawTools();
     // loaded and decoded aside, so the swap does not stall on a large picture; the one of
     // the picture left behind stops loading
@@ -92,9 +94,20 @@ export function openLightbox(names: string[], index = 0, shownOf: (name: string)
     pre = mine;
     mine.src = full;
     mine.decode().then(
-      () => { if (pre === mine) swap(full); },
+      () => { if (pre === mine) { drawSize(mine, full, lowBelow); swap(full); } },
       () => { if (pre === mine) { pre = null; loading = ''; setHint(); } }, // the reduced one stays
     );
+  }
+  // drawSize tells the picture's size, then its file's once a HEAD request answers (it is
+  // cached, so this costs no download); still for the picture shown only
+  function drawSize(pic: HTMLImageElement, full: string, lowBelow?: number): void {
+    const size = { width: pic.naturalWidth, height: pic.naturalHeight, bytes: 0 };
+    const put = () => { const s = pictureSize(size, lowBelow); lb.text('size', s.text).toggle('size', 'low', s.low); };
+    put();
+    void fetch(full, { method: 'HEAD' }).then((r) => {
+      size.bytes = Number(r.headers.get('Content-Length')) || 0;
+      if (shownOf(names[i] ?? '').full === full) put();
+    }, () => {});
   }
   function drawTools(): void {
     const node = tools?.(names[i] ?? '', { close, refresh: drawTools });

@@ -138,3 +138,6 @@
 @media (hover: none) { .pitem .pdelete { opacity: 1; } }
 .ptrash .pitem .sub { font-size: 11px; }
 .pactions { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12px; }
+
+/* the viewer's size of a low-resolution cover (ADR-0039) */
+.lightbox .size.low { color: var(--warn); }

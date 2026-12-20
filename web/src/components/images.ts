@@ -11,6 +11,7 @@ import { toast } from '../core/dom.js';
 import { noThumbnail, plural } from '../core/labels.js';
 import { candidateNote, groupNote, groupTitle, imageCount, imageThumbURL, imageURL, lookupMessage, noCandidates, previewURL } from '../core/images.js';
 import { skipReason } from '../core/photos.js';
+import { state } from '../core/state.js';
 import { Fragment, render } from '../core/template.js';
 
 const H = { 'X-Media-Shelf': '1' };
@@ -47,7 +48,9 @@ export async function itemImages(media: string, id: string): Promise<HTMLElement
     const byName = new Map(images.map((im) => [im.name, im]));
     const shownOf = (name: string) => {
       const im = byName.get(name) ?? { name };
-      return { thumb: imageThumbURL(media, id, im), full: imageURL(media, id, im) };
+      // the cover is told when it is low resolution, as the Cover filter does
+      const lowBelow = 'cover' in im && im.cover ? state.covers?.low_below : undefined;
+      return { thumb: imageThumbURL(media, id, im), full: imageURL(media, id, im), ...(lowBelow ? { lowBelow } : {}) };
     };
     images.forEach((im, i) => sec.add('list', 'image', (f) => {
       const fig = f.slot('fig');

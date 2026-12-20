@@ -1,10 +1,12 @@
-<!-- A photo full screen (components/photos.js, openLightbox): ←/→ to move, click the photo to zoom at
+<!-- A photo full screen (components/photos.js, openLightbox): its name and, once the picture itself
+     has loaded, its size in pixels; ←/→ to move, click the photo to zoom at
      that point, Esc, Back or a click beside it to close. The arrows only show with several photos; tools holds what the
      page offers for the photo shown (the review queue: where else it is, add it to an entry). -->
 
 <div class="lightbox" id="lightbox" role="dialog" aria-label="Photo" data-slot="box">
   <div class="lbbar">
     <span class="name" data-slot="caption"></span>
+    <span class="hint size" data-slot="size" title="Size of the picture itself"></span>
     <span class="hint" data-slot="counter"></span>
     <span class="lbtools" data-slot="tools"></span>
     <span class="spacer"></span>

@@ -5,6 +5,7 @@
 import type { Request } from './api-types.js';
 import { versionQuery } from './images.js';
 import { state } from './state.js';
+import { formatBytes } from './trash.js';
 
 export const photoURL = (name: string): string => `/api/photos/${encodeURIComponent(name)}`;
 
@@ -18,6 +19,7 @@ export const photoThumbURL = (name: string): string =>
 export interface Shown {
   thumb: string;
   full: string;
+  lowBelow?: number; // a cover: below this size of its longest side, it is low resolution (ADR-0039)
 }
 
 // photoShown is how the viewer shows a photo.
@@ -95,4 +97,19 @@ export function onPicture(box: Box, natural: Size, click: Point, fit: Fit = {}):
   if (!natural.width || !natural.height) return true; // not loaded yet: the whole element
   const a = pictureArea(box, natural, fit);
   return click.x >= a.left && click.x <= a.left + a.width && click.y >= a.top && click.y <= a.top + a.height;
+}
+
+// PictureSize is what the viewer tells of the picture shown: its size in pixels and how many
+// bytes its file has (0 while unknown).
+export interface PictureSize { width: number; height: number; bytes: number }
+
+// pictureSize tells it as the viewer's bar does: "1400 × 2100 px · 245 KB", and, for a cover
+// whose longest side is below lowBelow, low: the same rule as the Cover filter (ADR-0039).
+export function pictureSize(p: PictureSize, lowBelow = 0): { text: string; low: boolean } {
+  if (!p.width) return { text: '', low: false };
+  const parts = [`${p.width} × ${p.height} px`];
+  if (p.bytes) parts.push(formatBytes(p.bytes));
+  const low = lowBelow > 0 && Math.max(p.width, p.height) < lowBelow;
+  if (low) parts.push('low resolution');
+  return { text: parts.join(' · '), low };
 }
