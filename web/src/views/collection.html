@@ -104,6 +104,9 @@
 
 <div class="pager">
   <span class="count"><span data-slot="total"></span><span data-slot="range"></span></span>
+  <!-- while the covers are still being read (ADR-0049): the cover icons, the grid's pictures and
+       the Cover filter follow when they arrive -->
+  <span class="sub covers-loading" data-slot="covers-loading" hidden><span class="spinner" aria-hidden="true"></span> Loading the covers…</span>
   <span class="spacer"></span>
   <label class="toggle">Per page<select data-slot="size"><template data-slot="size-option"><option data-slot="option"></option></template></select></label>
   <button title="First page" data-slot="first">«</button>

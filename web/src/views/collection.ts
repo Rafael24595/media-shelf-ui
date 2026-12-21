@@ -166,7 +166,16 @@ export function renderCollection(media: string, focusId: string | null = null): 
       .on('unselect', 'click', () => { sel.clear(); drawTable(); }));
   }
 
+  // drawCoversLoading shows, beside the count, that the covers are still being read: the
+  // thumbnails' versions (the pictures and icons) and, when a filter or the grid needs them, their
+  // sizes (ADR-0049)
+  function drawCoversLoading(): void {
+    const waiting = state.thumbs === null || ((vs.cover !== '' || vs.layout === 'covers') && state.covers === null);
+    page.prop('covers-loading', 'hidden', !waiting);
+  }
+
   function drawPager(total: number, p: ReturnType<typeof paging>): void {
+    drawCoversLoading();
     page.text('total', total === items.length ? `${total} in total` : `${total} of ${items.length}`)
       .text('range', total ? ` · ${p.from}–${p.to}` : '')
       .clear('size');
@@ -240,7 +249,10 @@ export function renderCollection(media: string, focusId: string | null = null): 
         navigate(href, { histState: { drawer: true } });
       });
     if (version) card.attr('img', 'src', thumbURL(it.id, version)).prop('img', 'hidden', false);
-    else card.attr('box', 'data-media', media);
+    else {
+      // what the item is, and, while the covers are not known yet, breathing: it may still get one
+      card.attr('box', 'data-media', media).toggle('box', 'pending', state.thumbs === null);
+    }
   }
 
   // drawLayout marks which way the list is drawn, List or Covers.
@@ -313,10 +325,10 @@ export function renderCollection(media: string, focusId: string | null = null): 
   }
   // the cover icons need the covers' list and the previews the thumbnails' one, each loaded
   // once and kept up to date
-  if (state.thumbs === null) loadThumbs().then(() => (vs.layout === 'covers' ? drawTable() : markCovers()));
+  if (state.thumbs === null) loadThumbs().then(() => { if (vs.layout === 'covers') drawTable(); else { markCovers(); drawCoversLoading(); } });
   // with a cover filter the rows themselves depend on the covers, and the grid shows them:
   // drawn again
-  const followCovers = () => (vs.cover || vs.layout === 'covers' ? drawTable() : markCovers());
+  const followCovers = () => { if (vs.cover || vs.layout === 'covers') drawTable(); else { markCovers(); drawCoversLoading(); } };
   const wrap = page.slot('table-wrap');
   coversChanged = () => { if (wrap.isConnected) followCovers(); };
   if (state.covers === null) loadCovers().then(followCovers);

@@ -132,7 +132,11 @@ func isCover(name string) bool {
 	return strings.EqualFold(strings.TrimSuffix(name, filepath.Ext(name)), CoverBase)
 }
 
-// Covers returns the cover file name of every item that has one, by id.
+// Covers returns the cover file name of every item that has one, by id. It reads each item's
+// folder once and goes by the names, opening no file: the gallery stores only files whose
+// content it has checked to be an image (imagefile.Write), and opening a thousand covers on
+// every list was slow, on Windows above all, where each open may be scanned (ADR-0049). A file
+// named so that is not an image shows as a cover whose thumbnail and size cannot be read.
 func (g *Gallery) Covers() (map[string]string, error) {
 	covers := map[string]string{}
 	if !g.Configured() {
@@ -149,15 +153,36 @@ func (g *Gallery) Covers() (map[string]string, error) {
 		if !e.IsDir() || !idPattern.MatchString(e.Name()) {
 			continue
 		}
-		for _, ext := range []string{".jpg", ".jpeg", ".png", ".webp", ".gif"} {
-			name := CoverBase + ext
-			if imagefile.IsImage(filepath.Join(g.root, e.Name(), name)) {
-				covers[e.Name()] = name
-				break
-			}
+		files, err := os.ReadDir(filepath.Join(g.root, e.Name()))
+		if err != nil {
+			continue // gone since listed
+		}
+		if name := coverIn(files); name != "" {
+			covers[e.Name()] = name
 		}
 	}
 	return covers, nil
+}
+
+// coverExts are the cover's extensions, in the order a cover is looked for when an item has
+// more than one (which the gallery does not make).
+var coverExts = []string{".jpg", ".jpeg", ".png", ".webp", ".gif"}
+
+// coverIn is the name of the cover among a folder's files: cover.<ext>, a regular file, the
+// first extension of coverExts that is there ("" without one).
+func coverIn(files []fs.DirEntry) string {
+	names := map[string]string{} // folded name -> name
+	for _, f := range files {
+		if f.Type().IsRegular() {
+			names[strings.ToLower(f.Name())] = f.Name()
+		}
+	}
+	for _, ext := range coverExts {
+		if name, ok := names[CoverBase+ext]; ok {
+			return name
+		}
+	}
+	return ""
 }
 
 // Path returns the file of an image, checking that it is one.

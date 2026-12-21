@@ -165,3 +165,24 @@ func TestLinkAddsAPhotoOnce(t *testing.T) {
 	_, err = g.Link("MOV-0001", bad)
 	assert.ErrorIs(t, imagefile.ErrNotImage, err)
 }
+
+// Covers goes by the names in each item's folder: cover.<ext> as a file, in coverExts' order
+// (ADR-0049).
+func TestCoversGoByTheNames(t *testing.T) {
+	root := t.TempDir()
+	put := func(rel string) {
+		require.Nil(t, os.MkdirAll(filepath.Dir(filepath.Join(root, rel)), 0o755))
+		require.Nil(t, os.WriteFile(filepath.Join(root, rel), []byte("x"), 0o644))
+	}
+	put("MOV-0001/cover.png")
+	put("MOV-0001/cover.jpg")
+	put("MOV-0002/back.jpg")
+	put("MOV-0003/Cover.WEBP")
+	put("MOV-0004/cover.txt")
+	require.Nil(t, os.MkdirAll(filepath.Join(root, "MOV-0005", "cover.jpg"), 0o755))
+	put("notes/cover.jpg")
+	covers, err := New(root).Covers()
+	require.Nil(t, err)
+	assert.DeepEqual(t, map[string]string{"MOV-0001": "cover.jpg", "MOV-0003": "Cover.WEBP"}, covers,
+		"jpg before png; any case; not another extension, a folder, nor a folder that is not an item's")
+}
