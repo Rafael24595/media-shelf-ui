@@ -11,7 +11,7 @@ import type { Item, ItemResponse, ReviewedResponse } from '../core/api-types.js'
 import { $, checkedOf, countBy, list, sameSet, toast, valueOf, year } from '../core/dom.js';
 import { copyFree } from '../core/copies.js';
 import { countryOption } from '../core/countries.js';
-import { CONSUMED_LABEL, label, MEDIA_LABELS, plural, valueLabel } from '../core/labels.js';
+import { CONSUMED_LABEL, FIELD_LABELS, label, MEDIA_LABELS, plural, valueLabel } from '../core/labels.js';
 import {
   activeFilters, clearFilters, coverClass, coverSize, filtered, hasFavorites, IN_PANEL, titleHead, titleLast, listFields, moreInUse, pageOf, pageSizes, paging,
   parseView, searchedFields, searchFields, searchPlaceholder, selection, tableColumns, viewQuery, viewState, type CoverClass, type Layout, type ListFilter,
@@ -37,6 +37,9 @@ export function renderCollection(media: string, focusId: string | null = null): 
   const items = loaded(media).items;
   const format = formatField(media);
   const page = render('views/collection').mount($('#view'));
+  // the grid's order offers the table's columns, by their full names where a head is cut short
+  // ("Rev.") (ADR-0050)
+  page.slot<HTMLSelectElement>('sort-by').replaceChildren(...tableColumns(media).map(([key, title]) => new Option(title.endsWith('.') ? FIELD_LABELS[key] ?? title : title, key)));
   let pages = 1;
 
   // apply re-renders the whole view from the URL (used when the controls must reflect a change
@@ -55,6 +58,8 @@ export function renderCollection(media: string, focusId: string | null = null): 
     .prop('no-condition', 'checked', vs.noCondition).on('no-condition', 'change', (e) => { vs.noCondition = checkedOf(e); refresh(); })
     .prop('queued', 'checked', vs.queued).on('queued', 'change', (e) => { vs.queued = checkedOf(e); refresh(); })
     .on('add', 'click', () => openItem(media, null))
+    .on('sort-by', 'change', (e) => { vs.sort = (e.target as HTMLSelectElement).value; drawTable(); })
+    .on('sort-dir', 'click', () => { vs.dir = vs.dir === 1 ? -1 : 1; drawTable(); })
     .on('as-list', 'click', () => setLayout('list'))
     .on('as-covers', 'click', () => setLayout('covers'));
 
@@ -215,7 +220,7 @@ export function renderCollection(media: string, focusId: string | null = null): 
       .text('year', year(it.release_date))
       .show('consumed-yes', it.consumed === 'true').show('consumed-no', it.consumed !== 'true')
       .show('reviewed-yes', it.reviewed === 'true').show('reviewed-no', it.reviewed !== 'true')
-      .attr('incomplete', 'title', 'Le falta: ' + list(it.missing_items).map((x) => valueLabel('missing_items', x)).join(', '))
+      .attr('incomplete', 'title', missingTitle(it))
       .show('incomplete', Boolean(it.missing_items))
       .text('queue', `queue ${queued}`).show('queue', queued > 0);
     for (const f of list(it[format])) row.add('formats', 'format', (chip) => chip.text('value', f));
@@ -241,6 +246,7 @@ export function renderCollection(media: string, focusId: string | null = null): 
       .attr('card-link', 'title', [it.edition_title, it.original_title !== it.edition_title ? it.original_title : '', hasCover(it.id) ? coverTitle(it.id) : 'No cover'].filter(Boolean).join('\n'))
       .text('title', it.edition_title ?? it.id).text('year', year(it.release_date))
       .prop('star', 'hidden', it.favorite !== 'true')
+      .prop('missing', 'hidden', !it.missing_items).attr('missing', 'title', missingTitle(it)).attr('missing', 'aria-label', missingTitle(it))
       .prop('low', 'hidden', !state.covers || coverClass(state.covers.covers[it.id], state.covers.low_below) !== 'low')
       .on('card-link', 'click', (e) => {
         const m = e as MouseEvent;
@@ -255,9 +261,16 @@ export function renderCollection(media: string, focusId: string | null = null): 
     }
   }
 
-  // drawLayout marks which way the list is drawn, List or Covers.
+  // drawLayout marks which way the list is drawn, List or Covers, and, for the grid, which has
+  // no column heads, shows its order: the field and the direction (ADR-0050).
   function drawLayout(): void {
-    page.attr('as-list', 'aria-pressed', String(vs.layout === 'list')).attr('as-covers', 'aria-pressed', String(vs.layout === 'covers'));
+    page.attr('as-list', 'aria-pressed', String(vs.layout === 'list')).attr('as-covers', 'aria-pressed', String(vs.layout === 'covers'))
+      .prop('grid-sort', 'hidden', vs.layout !== 'covers');
+    const by = page.slot<HTMLSelectElement>('sort-by');
+    by.value = vs.sort;
+    const down = vs.dir < 0;
+    page.toggle('sort-dir', 'down', down)
+      .attr('sort-dir', 'title', down ? 'Descending' : 'Ascending').attr('sort-dir', 'aria-label', down ? 'Descending: click for ascending' : 'Ascending: click for descending');
   }
 
   function drawHead(table: Fragment, pageRows: Item[]): void {
@@ -453,4 +466,9 @@ function rememberedLayout(media: string): Layout {
 }
 function rememberLayout(media: string, layout: Layout): void {
   try { localStorage.setItem(LAYOUT_KEY + media, layout); } catch { /* not kept: fine */ }
+}
+
+// missingTitle says what an item lacks, for the incomplete chip and the grid's mark.
+function missingTitle(it: Item): string {
+  return 'Missing: ' + list(it.missing_items).map((x) => valueLabel('missing_items', x)).join(', ');
 }

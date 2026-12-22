@@ -17,11 +17,15 @@ each one had to be opened. The thumbnails of every cover already exist (ADR-0017
   address (the table needs nothing), so it can be linked and Back follows it; Clear filters
   keeps it, as it keeps the order and the page size. Without `view=` in the address a
   collection is shown as it was last time, kept per collection in the browser.
-- **The grid** has as many 150 px columns as fit, each a cover at 2:3 (its thumbnail, loaded
-  as it comes into view), the title on one line and the year. A favourite has its star on the
-  cover; a cover under the low-resolution size has a "Low res" mark, from the same rule as the
-  Cover filter, for reviewing them. Without a cover the box shows what the item is: the
-  outlines the phone's lists already used move to `media-outline.css`, shared by both.
+- **The grid** has as many 150 px columns as fit, each a 2:3 box with the cover (its thumbnail,
+  loaded as it comes into view, filling the box), the title on one line and the year. Covers
+  of other shapes (a DS case is nearly square) are cut to the box for now: showing them whole
+  left the grid uneven; to be taken up again. Without a cover the box shows what the item is:
+  the outlines the phone's lists already used move to `media-outline.css`, shared by both.
+- **Marks in the corners of the cover:** top right, the star of a favourite; bottom left,
+  "Low res" for a cover under the low-resolution size (the same rule as the Cover filter, for
+  reviewing them); bottom right, a warning mark for an item missing something, what is missing
+  as its tooltip, as the table's "incomplete" chip says.
 - **The same list:** filters, search, order and pages apply as to the table. A click on a cover
   opens its drawer, as a click on a row does (with Ctrl or the middle button, a new tab); the
   open item's cover is marked.
