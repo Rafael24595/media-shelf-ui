@@ -31,6 +31,8 @@ each one had to be opened. The thumbnails of every cover already exist (ADR-0017
   open item's cover is marked.
 - **The star marks a favourite there and then,** as the table's does: ★ on a favourite, ☆ on
   the others while hovering over the card. It is a button beside the card's link, not in it.
+- **The form shows the images in the same box:** its images and the covers found are 2:3 and
+  cropped as in the grid, so a cover looks there as it will in the grid.
 - **Not in the grid, for now:** selecting items for the bulk actions; it stays in the table.
 
 ## Consequences
