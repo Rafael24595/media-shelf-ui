@@ -17,6 +17,10 @@
 }
 #nav > :is(a, .more):hover { background: var(--bg); text-decoration: none; color: var(--text); }
 #nav > :is(a, .more).active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+/* the rule before the tools (ADR-0052): in the margin of the first, so it is not part of its
+   hover or highlight; in the More menu, a line above it */
+#nav > a.tools { position: relative; margin-left: 13px; }
+#nav > a.tools::before { content: ""; position: absolute; left: -9px; top: 7px; bottom: 7px; border-left: 1px solid var(--line); pointer-events: none; }
 #nav > .more { font: inherit; background: none; border: none; box-shadow: none; min-height: 0; cursor: pointer; }
 #nav > .more::after { content: " \25BE"; font-size: 11px; }
 /* the More menu, placed below its button in the top bar */
@@ -26,6 +30,8 @@
 }
 .nav-menu a { display: flex; justify-content: space-between; gap: 12px; padding: 6px 10px; border-radius: var(--control-radius); color: var(--text); white-space: nowrap; }
 .nav-menu a:hover { background: var(--bg); text-decoration: none; }
+.nav-menu a.tools:not(:first-child) { margin-top: 5px; position: relative; }
+.nav-menu a.tools:not(:first-child)::before { content: ""; position: absolute; left: 6px; right: 6px; top: -3px; border-top: 1px solid var(--line); }
 .nav-menu a.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .count { font-size: 12px; opacity: .75; margin-left: 4px; }
 .status { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; white-space: nowrap; cursor: pointer; }
