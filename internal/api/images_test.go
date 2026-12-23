@@ -109,7 +109,7 @@ func TestImagesOfAnItem(t *testing.T) {
 	require.Equal(t, 2, len(list))
 	assert.DeepEqual(t, "cover.png", list[0].(map[string]any)["name"])
 	assert.DeepEqual(t, true, list[0].(map[string]any)["cover"])
-	assert.DeepEqual(t, "back_side.png", list[1].(map[string]any)["name"])
+	assert.DeepEqual(t, "MOV-0001-001.png", list[1].(map[string]any)["name"])
 
 	req := httptest.NewRequest("GET", "/api/items/movie/MOV-0001/images/cover.png", nil)
 	req.Host = "127.0.0.1:8737"
@@ -118,16 +118,17 @@ func TestImagesOfAnItem(t *testing.T) {
 	assert.Equal(t, http.StatusOK, rec.Code)
 	assert.Equal(t, "image/png", rec.Header().Get("Content-Type"))
 
-	code, _ = call(t, h, "POST", "/api/items/movie/MOV-0001/images/back_side.png/cover", nil, false)
+	code, _ = call(t, h, "POST", "/api/items/movie/MOV-0001/images/MOV-0001-001.png/cover", nil, false)
 	assert.Equal(t, http.StatusForbidden, code)
-	code, out = call(t, h, "POST", "/api/items/movie/MOV-0001/images/back_side.png/cover", nil, true)
+	code, out = call(t, h, "POST", "/api/items/movie/MOV-0001/images/MOV-0001-001.png/cover", nil, true)
 	require.Equal(t, http.StatusOK, code)
 	assert.DeepEqual(t, "cover.png", out["name"])
 
-	code, out = call(t, h, "DELETE", "/api/items/movie/MOV-0001/images/former-cover.png", nil, true)
+	// the previous cover takes the next number
+	code, out = call(t, h, "DELETE", "/api/items/movie/MOV-0001/images/MOV-0001-002.png", nil, true)
 	require.Equal(t, http.StatusOK, code)
 	assert.Equal(t, 1, len(array(t, out, "images")))
-	_, err = os.Stat(filepath.Join(dir, ".deleted", "MOV-0001", "former-cover.png"))
+	_, err = os.Stat(filepath.Join(dir, ".deleted", "MOV-0001", "MOV-0001-002.png"))
 	assert.Nil(t, err, "moved aside")
 
 	code, _ = call(t, h, "DELETE", "/api/items/movie/MOV-0001/images/missing.png", nil, true)

@@ -1,6 +1,7 @@
 # ADR-0015: Item images and cover lookup
 
-- **Status:** Accepted; decision 5 amended by ADR-0016 (configurable, opt-in sources)
+- **Status:** Accepted; decision 5 amended by ADR-0016 (configurable, opt-in sources); decision 3 by ADR-0051
+  (a replaced cover takes the item's next image name)
 - **Date:** 2026-11-16
 
 ## Context

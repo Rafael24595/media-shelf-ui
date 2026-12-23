@@ -1,6 +1,7 @@
 // Package images keeps the images of each item in a folder named after its id (ADR-0015):
 // <root>/<id>/. The cover is the file named cover.<ext>; the rest are related images in
-// name order. Removed images are moved to <root>/.deleted/<id>/, never deleted. Every
+// name order. An image stored here, uploaded or downloaded, is named <id>-<n>.<ext>, as is a
+// cover replaced (ADR-0051); a photo linked keeps its name. Removed images are moved to <root>/.deleted/<id>/, never deleted. Every
 // image has a thumbnail in <root>/.thumbs/ (thumbs.go, ADR-0017, ADR-0019).
 //
 // Only files whose content is a supported image are listed or served, so the interface
@@ -16,6 +17,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -201,9 +203,10 @@ func (g *Gallery) Path(id, name string) (string, error) {
 	return p, nil
 }
 
-// Save stores an image read from r as base (plus its real extension) among the item's
-// images. With cover, it becomes the cover (the previous one stays as a related image).
-func (g *Gallery) Save(id, base string, r io.Reader, cover bool) (Image, error) {
+// Save stores an image read from r among the item's images, as <id>-<n> plus its real
+// extension (ADR-0051). With cover, it becomes the cover (the previous one stays as a related
+// image).
+func (g *Gallery) Save(id string, r io.Reader, cover bool) (Image, error) {
 	dir, err := g.dir(id)
 	if err != nil {
 		return Image{}, err
@@ -213,10 +216,7 @@ func (g *Gallery) Save(id, base string, r io.Reader, cover bool) (Image, error) 
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if isCover(base) {
-		base = "image" // "cover" is only given by SetCover
-	}
-	name, _, err := imagefile.Write(dir, base, r, g.taken(dir))
+	name, _, err := imagefile.Write(dir, g.nextBase(id), r, g.taken(dir))
 	if err != nil {
 		return Image{}, err
 	}
@@ -226,6 +226,26 @@ func (g *Gallery) Save(id, base string, r io.Reader, cover bool) (Image, error) 
 		}
 	}
 	return g.stat(dir, name)
+}
+
+// nextBase is the name, without extension, of the next image stored for an item: <id>-<n>,
+// n one past the highest in its folder and in its trash, so a removed image can still be
+// restored under its own name. Three digits at least, so the names sort as they were added.
+// Called with mu held.
+func (g *Gallery) nextBase(id string) string {
+	pattern := regexp.MustCompile(`(?i)^` + regexp.QuoteMeta(id) + `-([0-9]+)(-[0-9]+)?\.[a-z0-9]+$`)
+	last := 0
+	for _, dir := range []string{filepath.Join(g.root, id), filepath.Join(g.root, DeletedFolder, id)} {
+		entries, _ := os.ReadDir(dir) // a folder not made yet: none
+		for _, e := range entries {
+			if m := pattern.FindStringSubmatch(e.Name()); m != nil {
+				if n, err := strconv.Atoi(m[1]); err == nil && n > last {
+					last = n
+				}
+			}
+		}
+	}
+	return fmt.Sprintf("%s-%03d", id, last+1)
 }
 
 // Link adds the file at src to the item's images without copying it when it can (a hard
@@ -310,8 +330,8 @@ func (g *Gallery) SetCover(id, name string, expect int64) (Image, error) {
 	return g.stat(dir, name)
 }
 
-// setCover renames: the current cover to a free related name, then name to cover.<ext>.
-// Renames only, so nothing can be lost. Called with mu held.
+// setCover renames: the current cover to the item's next image name (ADR-0051), then name to
+// cover.<ext>. Renames only, so nothing can be lost. Called with mu held.
 func (g *Gallery) setCover(dir, name string) (string, error) {
 	if isCover(name) {
 		return name, nil
@@ -321,14 +341,16 @@ func (g *Gallery) setCover(dir, name string) (string, error) {
 		return "", err
 	}
 	taken := g.taken(dir)
+	id := filepath.Base(dir)
 	for _, e := range entries {
 		if !isCover(e.Name()) {
 			continue
 		}
-		ext := filepath.Ext(e.Name())
-		old := "former-cover" + ext
+		ext := strings.ToLower(filepath.Ext(e.Name()))
+		base := g.nextBase(id)
+		old := base + ext
 		for i := 2; taken(old); i++ {
-			old = fmt.Sprintf("former-cover-%d%s", i, ext)
+			old = fmt.Sprintf("%s-%d%s", base, i, ext)
 		}
 		if err := os.Rename(filepath.Join(dir, e.Name()), filepath.Join(dir, old)); err != nil {
 			return "", err

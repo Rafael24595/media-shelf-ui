@@ -8,7 +8,6 @@ import (
 	"io"
 	"net/http"
 	"strconv"
-	"strings"
 
 	"github.com/Rafael24595/go-log/log"
 	"github.com/Rafael24595/go-web/router"
@@ -111,7 +110,7 @@ func (s *server) imageUpload(w http.ResponseWriter, r *http.Request, _ *router.C
 			_ = part.Close() // a form part: nothing to lose
 			continue
 		}
-		img, err := s.img.Save(id, photos.SafeName(part.FileName()), part, cover && len(saved) == 0)
+		img, err := s.img.Save(id, part, cover && len(saved) == 0)
 		_ = part.Close()
 		if err != nil {
 			skipped = append(skipped, skippedFile{Name: part.FileName(), Reason: err.Error()})
@@ -254,7 +253,7 @@ func (s *server) imageFetch(_ http.ResponseWriter, r *http.Request, _ *router.Co
 		return result.JsonErr(http.StatusBadGateway, errorResponse{Error: "download failed", Message: err.Error()})
 	}
 	defer func() { _ = src.Close() }() // a response body: nothing to lose
-	img, err := s.img.Save(id, sourceName(body.URL), src, body.Cover)
+	img, err := s.img.Save(id, src, body.Cover)
 	if errors.Is(err, imagefile.ErrNotImage) {
 		return result.JsonErr(http.StatusBadGateway, errorResponse{Error: "the source did not answer an image"})
 	}
@@ -263,18 +262,6 @@ func (s *server) imageFetch(_ http.ResponseWriter, r *http.Request, _ *router.Co
 	}
 	s.refreshThumbs(id)
 	return result.JsonOks(http.StatusCreated, img)
-}
-
-// sourceName names a downloaded image after where it came from.
-func sourceName(address string) string {
-	switch {
-	case strings.Contains(address, "wikimedia.org"):
-		return "wikipedia"
-	case strings.Contains(address, "openlibrary.org"):
-		return "openlibrary"
-	default:
-		return "downloaded"
-	}
 }
 
 // expected is ?v=, the modification time in milliseconds of the image the page acts on, as

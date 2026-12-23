@@ -94,7 +94,7 @@ func TestImageThumbnails(t *testing.T) {
 
 	code, _ := uploadImages(t, h, "/api/items/movie/MOV-0001/images", map[string][]byte{"back.png": bigPNG(t, 1200, 900)})
 	require.Equal(t, http.StatusCreated, code)
-	rec := get(t, h, "/api/items/movie/MOV-0001/images/back.png/thumb?v=1")
+	rec := get(t, h, "/api/items/movie/MOV-0001/images/MOV-0001-001.png/thumb?v=1")
 	require.Equal(t, http.StatusOK, rec.Code)
 	assert.Equal(t, "image/jpeg", rec.Header().Get("Content-Type"))
 	assert.Equal(t, "private, max-age=3600", rec.Header().Get("Cache-Control"))
@@ -209,7 +209,7 @@ func TestStats(t *testing.T) {
 	require.Equal(t, http.StatusCreated, code)
 	code, _ = uploadImages(t, h, "/api/items/movie/MOV-0001/images", map[string][]byte{"back.png": bigPNG(t, 30, 40)})
 	require.Equal(t, http.StatusCreated, code)
-	code, _ = call(t, h, "DELETE", "/api/items/movie/MOV-0001/images/back.png", nil, true)
+	code, _ = call(t, h, "DELETE", "/api/items/movie/MOV-0001/images/MOV-0001-001.png", nil, true)
 	require.Equal(t, http.StatusOK, code)
 
 	code, out := call(t, h, "GET", "/api/stats", nil, false)

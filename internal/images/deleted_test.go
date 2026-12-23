@@ -16,17 +16,17 @@ func TestDeletedImages(t *testing.T) {
 	root := t.TempDir()
 	g := New(root)
 	png := poster(t, 30, 40, color.RGBA{A: 255})
-	_, err := g.Save("MOV-0001", "cover", bytes.NewReader(png), true)
+	_, err := g.Save("MOV-0001", bytes.NewReader(png), true)
 	require.Nil(t, err)
-	_, err = g.Save("MOV-0001", "back", bytes.NewReader(png), false)
+	_, err = g.Save("MOV-0001", bytes.NewReader(png), false)
 	require.Nil(t, err)
 	require.Nil(t, g.Remove("MOV-0001", "cover.png", 0))
-	require.Nil(t, g.Remove("MOV-0001", "back.png", 0))
+	require.Nil(t, g.Remove("MOV-0001", "MOV-0001-001.png", 0))
 
 	list, err := g.DeletedList()
 	require.Nil(t, err)
 	assert.Equal(t, 2, len(list))
-	assert.Equal(t, "MOV-0001/back.png", list[0].Path)
+	assert.Equal(t, "MOV-0001/MOV-0001-001.png", list[0].Path)
 	assert.Equal(t, "MOV-0001", list[1].ID)
 	assert.Equal(t, "cover.png", list[1].Name)
 
@@ -38,12 +38,12 @@ func TestDeletedImages(t *testing.T) {
 
 	// another cover meanwhile: the removed one cannot come back as a second
 	require.Nil(t, g.Remove("MOV-0001", "cover.png", 0))
-	_, err = g.Save("MOV-0001", "cover", bytes.NewReader(png), true)
+	_, err = g.Save("MOV-0001", bytes.NewReader(png), true)
 	require.Nil(t, err)
 	_, err = g.RestoreDeleted("MOV-0001/cover.png")
 	assert.Equal(t, ErrTaken, err)
 
-	require.Nil(t, g.PurgeDeleted("MOV-0001/back.png"))
+	require.Nil(t, g.PurgeDeleted("MOV-0001/MOV-0001-001.png"))
 	n, err := g.EmptyDeleted()
 	require.Nil(t, err)
 	assert.Equal(t, 1, n)

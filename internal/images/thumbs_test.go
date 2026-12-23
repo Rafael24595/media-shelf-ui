@@ -52,7 +52,7 @@ func TestTheCoverGetsAThumbnail(t *testing.T) {
 	_, _, err := g.Thumb("MOV-0001")
 	assert.ErrorIs(t, ErrNoThumb, err, "no cover yet")
 
-	_, err = g.Save("MOV-0001", "front", bytes.NewReader(poster(t, 1000, 1500, color.RGBA{200, 0, 0, 255})), true)
+	_, err = g.Save("MOV-0001", bytes.NewReader(poster(t, 1000, 1500, color.RGBA{200, 0, 0, 255})), true)
 	require.Nil(t, err)
 	path, version, err := g.Thumb("MOV-0001")
 	require.Nil(t, err)
@@ -82,15 +82,15 @@ func TestTheCoverGetsAThumbnail(t *testing.T) {
 func TestAChangedCoverGetsANewThumbnail(t *testing.T) {
 	root := t.TempDir()
 	g := New(root)
-	_, err := g.Save("MOV-0001", "red", bytes.NewReader(poster(t, 400, 600, color.RGBA{200, 0, 0, 255})), true)
+	_, err := g.Save("MOV-0001", bytes.NewReader(poster(t, 400, 600, color.RGBA{200, 0, 0, 255})), true)
 	require.Nil(t, err)
 	_, first, err := g.Thumb("MOV-0001")
 	require.Nil(t, err)
 
 	// another image becomes the cover through the application
-	_, err = g.Save("MOV-0001", "blue", bytes.NewReader(poster(t, 300, 600, color.RGBA{0, 0, 200, 255})), false)
+	_, err = g.Save("MOV-0001", bytes.NewReader(poster(t, 300, 600, color.RGBA{0, 0, 200, 255})), false)
 	require.Nil(t, err)
-	_, err = g.SetCover("MOV-0001", "blue.png", 0)
+	_, err = g.SetCover("MOV-0001", "MOV-0001-001.png", 0)
 	require.Nil(t, err)
 	_, second, err := g.Thumb("MOV-0001")
 	require.Nil(t, err)
@@ -160,11 +160,11 @@ func TestCoversWithoutThumbnail(t *testing.T) {
 func TestEveryImageHasAThumbnail(t *testing.T) {
 	root := t.TempDir()
 	g := New(root)
-	_, err := g.Save("MOV-0001", "back", bytes.NewReader(poster(t, 1200, 900, color.RGBA{0, 0, 200, 255})), false)
+	_, err := g.Save("MOV-0001", bytes.NewReader(poster(t, 1200, 900, color.RGBA{0, 0, 200, 255})), false)
 	require.Nil(t, err)
-	p, err := g.ImageThumb("MOV-0001", "back.png")
+	p, err := g.ImageThumb("MOV-0001", "MOV-0001-001.png")
 	require.Nil(t, err)
-	assert.True(t, strings.HasPrefix(p, filepath.Join(root, ".thumbs", "MOV-0001", "back.png-")), p)
+	assert.True(t, strings.HasPrefix(p, filepath.Join(root, ".thumbs", "MOV-0001", "MOV-0001-001.png-")), p)
 	f, err := os.Open(p)
 	require.Nil(t, err)
 	img, err := jpeg.Decode(f)
