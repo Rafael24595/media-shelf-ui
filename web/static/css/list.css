@@ -143,7 +143,17 @@ td.check, th.check { width: 32px; text-align: center; cursor: default; }
 .cover-year { font-size: 12px; color: var(--muted); min-height: 1em; }
 /* the marks in the corners of the cover: the favourite's star top right, Low res bottom left,
    missing pieces bottom right */
-.cover-star { position: absolute; top: 4px; right: 6px; color: var(--fav); font-size: 18px; line-height: 1; text-shadow: 0 0 3px rgb(0 0 0 / .6); }
+.cover-item { position: relative; min-width: 0; }
+/* the favourite's star, over the cover's top right corner: ★ on a favourite; ☆ on the others,
+   seen on hovering over the card; a click marks or unmarks it (ADR-0040) */
+#view button.cover-fav, #view button.cover-fav:hover, #view button.cover-fav:active {
+  position: absolute; top: 3px; right: 4px; border: 0; background: none; box-shadow: none; padding: 0 2px; min-height: 0;
+  font-family: "Segoe UI Symbol", "Segoe UI", "DejaVu Sans", "Noto Sans Symbols 2", sans-serif;
+  font-size: 19px; line-height: 1; color: #fff; text-shadow: 0 0 3px rgb(0 0 0 / .8); cursor: pointer;
+}
+#view button.cover-fav { opacity: 0; }
+#view .cover-item:hover button.cover-fav, #view button.cover-fav:focus-visible, #view button.cover-fav.on { opacity: 1; }
+#view button.cover-fav.on, #view button.cover-fav:hover { color: var(--fav); }
 .cover-low { position: absolute; left: 4px; bottom: 4px; font-size: 11px; padding: 1px 5px; border-radius: 3px; background: var(--warn); color: var(--on-accent); }
 
 /* while the covers are being read (ADR-0049): a note beside the count, and the grid's boxes

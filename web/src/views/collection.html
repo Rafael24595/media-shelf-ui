@@ -62,11 +62,11 @@
   <template data-slot="grid">
     <ul class="cover-grid" data-slot="cards">
       <template data-slot="card">
-        <li><a class="cover-card" data-slot="card-link">
-          <span class="cover-box media-outline" data-slot="box"><img alt="" loading="lazy" decoding="async" data-slot="img" hidden><span class="cover-star" aria-label="Favourite" title="Favourite" data-slot="star" hidden>★</span><span class="cover-low" title="Low-resolution cover" data-slot="low" hidden>Low res</span><span class="cover-missing" data-slot="missing" hidden>!</span></span>
+        <li class="cover-item"><a class="cover-card" data-slot="card-link">
+          <span class="cover-box media-outline" data-slot="box"><img alt="" loading="lazy" decoding="async" data-slot="img" hidden><span class="cover-low" title="Low-resolution cover" data-slot="low" hidden>Low res</span><span class="cover-missing" data-slot="missing" hidden>!</span></span>
           <span class="cover-title" data-slot="title"></span>
           <span class="cover-year" data-slot="year"></span>
-        </a></li>
+        </a><button type="button" class="fav cover-fav" aria-pressed="false" data-slot="star"></button></li>
       </template>
     </ul>
   </template>

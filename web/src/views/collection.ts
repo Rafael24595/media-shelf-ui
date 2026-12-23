@@ -245,7 +245,6 @@ export function renderCollection(media: string, focusId: string | null = null): 
       .toggle('card-link', 'current', state.current[media] === it.id)
       .attr('card-link', 'title', [it.edition_title, it.original_title !== it.edition_title ? it.original_title : '', hasCover(it.id) ? coverTitle(it.id) : 'No cover'].filter(Boolean).join('\n'))
       .text('title', it.edition_title ?? it.id).text('year', year(it.release_date))
-      .prop('star', 'hidden', it.favorite !== 'true')
       .prop('missing', 'hidden', !it.missing_items).attr('missing', 'title', missingTitle(it)).attr('missing', 'aria-label', missingTitle(it))
       .prop('low', 'hidden', !state.covers || coverClass(state.covers.covers[it.id], state.covers.low_below) !== 'low')
       .on('card-link', 'click', (e) => {
@@ -254,6 +253,14 @@ export function renderCollection(media: string, focusId: string | null = null): 
         e.preventDefault();
         navigate(href, { histState: { drawer: true } });
       });
+    // the star marks and unmarks a favourite there and then, as the table's does (ADR-0040); it
+    // sits over the cover, beside the link, not in it
+    if (!favorites) card.slot('star').remove();
+    else {
+      const star = card.slot<HTMLButtonElement>('star');
+      drawStar(star, it);
+      star.addEventListener('click', () => void toggleFavorite(media, star, it));
+    }
     if (version) card.attr('img', 'src', thumbURL(it.id, version)).prop('img', 'hidden', false);
     else {
       // what the item is, and, while the covers are not known yet, breathing: it may still get one

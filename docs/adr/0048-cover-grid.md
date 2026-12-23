@@ -22,15 +22,16 @@ each one had to be opened. The thumbnails of every cover already exist (ADR-0017
   of other shapes (a DS case is nearly square) are cut to the box for now: showing them whole
   left the grid uneven; to be taken up again. Without a cover the box shows what the item is:
   the outlines the phone's lists already used move to `media-outline.css`, shared by both.
-- **Marks in the corners of the cover:** top right, the star of a favourite; bottom left,
+- **Marks in the corners of the cover:** top right, the star of a favourite (see below); bottom left,
   "Low res" for a cover under the low-resolution size (the same rule as the Cover filter, for
   reviewing them); bottom right, a warning mark for an item missing something, what is missing
   as its tooltip, as the table's "incomplete" chip says.
 - **The same list:** filters, search, order and pages apply as to the table. A click on a cover
   opens its drawer, as a click on a row does (with Ctrl or the middle button, a new tab); the
   open item's cover is marked.
-- **Not in the grid, for now:** selecting items for the bulk actions, and toggling a favourite.
-  They stay in the table.
+- **The star marks a favourite there and then,** as the table's does: ★ on a favourite, ☆ on
+  the others while hovering over the card. It is a button beside the card's link, not in it.
+- **Not in the grid, for now:** selecting items for the bulk actions; it stays in the table.
 
 ## Consequences
 
