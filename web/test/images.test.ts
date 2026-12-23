@@ -88,8 +88,8 @@ test('coverQuery asks for the title as owned, its year and cover, not the format
   assert.equal(coverQuery({ edition_title: 'Gladiator: El gladiador', original_title: 'Gladiator', release_date: '2000-05-05' }), '"Gladiator: El gladiador" 2000 cover');
 });
 
-test('coverQuery names a game by its first platform: its cover changes with it', () => {
-  assert.equal(coverQuery({ edition_title: 'Fallout 3', release_date: '2008', platform: 'PS3|PC' }), '"Fallout 3" 2008 PS3 cover');
+test('coverQuery asks for a game as for a film: no platform', () => {
+  assert.equal(coverQuery({ edition_title: 'Fallout 3', release_date: '2008' }), '"Fallout 3" 2008 cover');
 });
 
 test('coverQuery falls back to the original title, and searches even with nothing known', () => {

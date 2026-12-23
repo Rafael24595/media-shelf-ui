@@ -82,16 +82,15 @@ export function previewPlace(anchor: Pick<DOMRect, 'left' | 'right' | 'top'>, w:
 }
 
 // SearchItem is what a web search for a cover needs of an item.
-export interface SearchItem { edition_title?: string; original_title?: string; release_date?: string; platform?: string }
+export interface SearchItem { edition_title?: string; original_title?: string; release_date?: string }
 
 // coverQuery is what a web search for an item's cover asks (ADR-0046): its title as owned,
-// quoted, its year, its first platform (a game's cover changes with it; a format does not:
-// a DVD and a Blu-ray mostly share theirs), and "cover".
+// quoted, its year, and "cover". Not its format nor its platform: naming them left out good
+// results more often than it picked the right edition.
 export function coverQuery(item: SearchItem): string {
   const title = (item.edition_title || item.original_title || '').trim();
   const year = /^\d{4}/.exec(item.release_date ?? '')?.[0] ?? '';
-  const platform = (item.platform ?? '').split('|')[0]!.trim();
-  return [title ? `"${title}"` : '', year, platform, 'cover'].filter(Boolean).join(' ');
+  return [title ? `"${title}"` : '', year, 'cover'].filter(Boolean).join(' ');
 }
 
 // coverSearchURL is the configured search's address (covers.search.url) with the query in

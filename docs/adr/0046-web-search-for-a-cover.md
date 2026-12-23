@@ -49,9 +49,9 @@ those. Better covers are on the web, but:
   from it) could send media-shelf's tab to another address. The owner chose reuse; the search
   is the one they configure.
 - **The query** is the item's title as owned (`edition_title`, else `original_title`),
-  quoted, its year, its first platform for a game (its cover changes with it) and "cover":
-  `"Gladiator: El gladiador" 2000 cover`. Not the format: a DVD and a Blu-ray mostly share
-  their cover, and naming one left out good results of the other.
+  quoted, its year and "cover": `"Gladiator: El gladiador" 2000 cover`. Not the format (a DVD
+  and a Blu-ray mostly share their cover, and naming one left out good results of the other),
+  nor, for a game, the platform: tried, it narrowed the results more than it helped.
 - The link opens in a new tab. The owner picks the image, saves it and uploads it (or drops it
   on the section), as any image. Nothing is fetched by the app; no key, no account, no
   dependency. It shows even without cover sources: it needs none.
