@@ -48,6 +48,17 @@ export function photoStrip(names: string[], fresh: Set<string> = new Set(), { ma
   return strip.slot('photos');
 }
 
+// shownFull holds the pictures the viewer has already loaded and shown in this visit: opened
+// again, they show at once, not after their reduced version, which would jump (ADR-0019). The
+// browser keeps their files (Cache-Control); the oldest names go past FULL_KEPT.
+const shownFull = new Set<string>();
+const FULL_KEPT = 300;
+function keepShown(full: string): void {
+  shownFull.delete(full);
+  shownFull.add(full);
+  if (shownFull.size > FULL_KEPT) shownFull.delete(shownFull.values().next().value as string);
+}
+
 // openLightbox shows photos full screen: ←/→ to move, click to zoom at that point, Esc, Back
 // or a click on the dark space around the photo to close (it is a step in the history, core/viewer-history.ts); tools, when given,
 // are drawn in its bar for the photo shown. shownOf gives each name's addresses (the photo folder's by default; item images use
@@ -82,19 +93,28 @@ export function openLightbox(names: string[], index = 0, shownOf: (name: string)
     const { thumb, full, lowBelow } = shownOf(name);
     loading = full;
     setHint();
-    img.classList.remove('full');
+    stopLoading();
     // the size is the picture's own, known once it has loaded: the reduced one shown meanwhile
     // would tell the thumbnail's
-    lb.attr('img', 'src', thumb).text('caption', name).text('size', '').toggle('size', 'low', false).text('counter', many ? `${i + 1} of ${names.length}` : '');
+    lb.text('caption', name).text('size', '').toggle('size', 'low', false).text('counter', many ? `${i + 1} of ${names.length}` : '');
     drawTools();
+    if (shownFull.has(full)) {
+      // shown before in this visit: the picture itself at once, no reduced one to jump from;
+      // the one shown before stays, fitted as it was, until it is in place
+      keepShown(full);
+      swap(full);
+      void img.decode().then(() => { if (shownOf(names[i] ?? '').full === full) drawSize(img, full, lowBelow); }, () => {});
+      return;
+    }
+    img.classList.remove('full');
+    lb.attr('img', 'src', thumb);
     // loaded and decoded aside, so the swap does not stall on a large picture; the one of
     // the picture left behind stops loading
-    stopLoading();
     const mine = new Image();
     pre = mine;
     mine.src = full;
     mine.decode().then(
-      () => { if (pre === mine) { drawSize(mine, full, lowBelow); swap(full); } },
+      () => { if (pre === mine) { keepShown(full); drawSize(mine, full, lowBelow); swap(full); } },
       () => { if (pre === mine) { pre = null; loading = ''; setHint(); } }, // the reduced one stays
     );
   }
@@ -119,18 +139,31 @@ export function openLightbox(names: string[], index = 0, shownOf: (name: string)
   }
   // swap puts the loaded picture in place of its reduced version, keeping the point a zoom
   // was looking at
+  // The picture is fitted as itself (img.full: at its own size at most) only once it is in the
+  // element: marked before, the reduced one still shown would shrink to its own small size
+  // for a moment, and the picture jump from large to small to large.
   function swap(full: string): void {
     pre = null;
     loading = '';
-    img.classList.add('full');
-    setHint();
-    if (!box.classList.contains('zoom') || !img.naturalWidth) { img.src = full; return; }
-    const at = { x: (stage.scrollLeft + stage.clientWidth / 2) / img.naturalWidth, y: (stage.scrollTop + stage.clientHeight / 2) / img.naturalHeight };
+    const address = new URL(full, location.href).href;
+    if (img.src === address && img.complete && img.naturalWidth) { img.classList.add('full'); setHint(); return; } // already in place
+    // only a reduced picture in the element waits for the swap to be fitted as itself; an empty
+    // one, or another full picture, is fitted so from the start, or it would show enlarged
+    // for a moment
+    if (!img.getAttribute('src') || img.classList.contains('full')) img.classList.add('full');
+    const zoomed = box.classList.contains('zoom') && img.naturalWidth > 0;
+    const at = zoomed ? { x: (stage.scrollLeft + stage.clientWidth / 2) / img.naturalWidth, y: (stage.scrollTop + stage.clientHeight / 2) / img.naturalHeight } : null;
     img.addEventListener('load', () => {
-      stage.scrollLeft = at.x * img.naturalWidth - stage.clientWidth / 2;
-      stage.scrollTop = at.y * img.naturalHeight - stage.clientHeight / 2;
+      if (img.src !== address) return; // moved on meanwhile
+      img.classList.add('full');
+      setHint();
+      if (at) {
+        stage.scrollLeft = at.x * img.naturalWidth - stage.clientWidth / 2;
+        stage.scrollTop = at.y * img.naturalHeight - stage.clientHeight / 2;
+      }
     }, { once: true });
     img.src = full;
+    setHint();
   }
   lb.on('close', 'click', close)
     .on('prev', 'click', () => show(i - 1)).on('next', 'click', () => show(i + 1))

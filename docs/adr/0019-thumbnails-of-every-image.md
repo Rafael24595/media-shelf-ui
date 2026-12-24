@@ -57,7 +57,11 @@ folder by hand, or changed in place (a file replaced by another of the same name
 7. **The interface** shows thumbnails in every grid. The full-screen viewer shows the
    thumbnail at once and replaces it with the original once it has loaded and been decoded
    aside, saying meanwhile that it is loading; a zoom made meanwhile keeps its point; moving
-   to another picture stops loading the previous one.
+   to another picture stops loading the previous one. A picture already shown in this visit
+   (the last 300) shows at once, without its thumbnail first: the browser has kept its file,
+   and the swap would only make it jump. The thumbnail is fitted to fill the screen and the
+   original at its own size at most; the original is fitted so only once it is in place, or
+   the thumbnail would shrink to its own small size for a moment in between.
 
 ## Consequences
 
