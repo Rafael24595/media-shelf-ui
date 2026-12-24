@@ -33,7 +33,7 @@
 
 <!-- the trash: photos deleted, to restore or delete for good -->
 <details class="card psection ptrash" data-slot="trash">
-  <summary><h3 data-slot="trash-title"></h3></summary>
+  <summary><h3><span data-slot="trash-title"></span><span class="spinner" aria-hidden="true" data-slot="trash-loading"></span></h3></summary>
   <div class="sub psection-help">Deleted photos wait here, in .source/.trash/. Restoring one puts it back in its folder; the entries it was taken out of do not get it back.</div>
   <div class="pchoose" data-slot="trash-bar">
     <span class="spacer"></span>
@@ -43,12 +43,13 @@
     <template data-slot="trashed"><div class="pitem"><button type="button" class="thumb" data-slot="thumb"><img loading="lazy" data-slot="img"></button><div class="pname" data-slot="name"></div><div class="sub" data-slot="from"></div>
       <div class="pactions"><button type="button" class="link" data-slot="restore">Restore</button><button type="button" class="link danger" data-slot="purge">Delete for good</button></div></div></template>
     <template data-slot="none"><span class="sub">Empty.</span></template>
+    <template data-slot="reading"><span class="sub">Loading the trash…</span></template>
   </div>
 </details>
 <!-- the image trash: the images removed from the items (ADR-0041), to give back to their item
      or delete for good -->
 <details class="card psection ptrash" data-slot="deleted">
-  <summary><h3 data-slot="deleted-title"></h3></summary>
+  <summary><h3><span data-slot="deleted-title"></span><span class="spinner" aria-hidden="true" data-slot="deleted-loading"></span></h3></summary>
   <div class="sub psection-help">Images removed from an item wait here, in images_dir/.deleted/. Restoring one gives it back to its item, as its cover if it was one.</div>
   <div class="pchoose" data-slot="deleted-bar">
     <span class="spacer"></span>
@@ -58,5 +59,6 @@
     <template data-slot="removed"><div class="pitem"><button type="button" class="thumb" data-slot="thumb"><img loading="lazy" data-slot="img"></button><div class="pname" data-slot="name"></div><div class="sub"><a data-drawer="1" data-slot="from"></a></div>
       <div class="pactions"><button type="button" class="link" data-slot="restore">Restore</button><button type="button" class="link danger" data-slot="purge">Delete for good</button></div></div></template>
     <template data-slot="none"><span class="sub">Empty.</span></template>
+    <template data-slot="reading"><span class="sub">Loading the trash…</span></template>
   </div>
 </details>

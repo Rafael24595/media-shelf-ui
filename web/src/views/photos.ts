@@ -45,7 +45,11 @@ export function renderPhotos(): void {
   // the images removed from the items (images_dir, not the photos' folder): shown only while
   // there are some (ADR-0041)
   const deletedBox = page.slot<HTMLDetailsElement>('deleted');
-  deletedBox.hidden = true;
+  // the trashes are read again on entering; until then they say so (ADR-0053), not "empty"
+  let trashRead = false;
+  let deletedRead = false;
+  // the image trash shows while being read only if it held images or Storage sent here for it
+  deletedBox.hidden = !state.deletedImages.length && location.hash !== '#image-trash';
   if (!configured) return;
   const upload = async (files: FileList) => { if ((await uploadPhotos(files, { folder: 'pending' })).length) draw(); };
   // pending photos left out of the catalog request (kept in the state, so drawing the view
@@ -126,10 +130,12 @@ export function renderPhotos(): void {
   // drawTrash shows the photos deleted, with where they were, to restore or delete for good
   function drawTrash(): void {
     const trash = state.trash;
-    page.text('trash-title', `Photo trash · ${trashText(trash)}`).prop('trash-bar', 'hidden', !trash.length);
+    page.text('trash-title', `Photo trash · ${trashRead ? trashText(trash) : 'loading…'}`).prop('trash-loading', 'hidden', trashRead)
+      .prop('trash-bar', 'hidden', !trash.length || !trashRead);
     page.clear('trash-grid');
-    if (!trash.length) page.add('trash-grid', 'none', () => {});
+    if (!trash.length) page.add('trash-grid', trashRead ? 'none' : 'reading', () => {});
     trash.forEach((t) => page.add('trash-grid', 'trashed', (p) => {
+      waitForThumb(p.slot('thumb'), p.slot('img'));
       p.attr('img', 'src', trashThumbURL(t)).attr('img', 'alt', t.name).text('name', t.name).attr('thumb', 'title', t.name)
         .text('from', `From ${FOLDER_NAMES[t.folder] ?? t.folder}`)
         .on('thumb', 'click', () => window.open(trashURL(t), '_blank', 'noopener'))
@@ -157,12 +163,14 @@ export function renderPhotos(): void {
   // the section is there only while there are some
   function drawDeleted(): void {
     const list = state.deletedImages;
-    deletedBox.hidden = !list.length;
-    page.text('deleted-title', `Image trash · ${trashText(list, 'image', 'images')}`).prop('deleted-bar', 'hidden', !list.length);
+    if (deletedRead) deletedBox.hidden = !list.length;
+    page.text('deleted-title', `Image trash · ${deletedRead ? trashText(list, 'image', 'images') : 'loading…'}`).prop('deleted-loading', 'hidden', deletedRead)
+      .prop('deleted-bar', 'hidden', !list.length || !deletedRead);
     page.clear('deleted-grid');
-    if (!list.length) page.add('deleted-grid', 'none', () => {});
+    if (!list.length) page.add('deleted-grid', deletedRead ? 'none' : 'reading', () => {});
     list.forEach((d) => page.add('deleted-grid', 'removed', (p) => {
       const from = deletedFrom(d);
+      waitForThumb(p.slot('thumb'), p.slot('img'));
       p.attr('img', 'src', deletedThumbURL(d)).attr('img', 'alt', d.name).text('name', d.name).attr('thumb', 'title', d.name).text('from', from.text)
         .on('thumb', 'click', () => window.open(deletedURL(d), '_blank', 'noopener'))
         .on('restore', 'click', () => { void actDeleted(() => restoreImage(d.path), `${d.name} is back in ${d.id}`, `${d.name} could not be restored`); })
@@ -225,6 +233,7 @@ export function renderPhotos(): void {
   }
 
   draw();
+  drawDeleted();
   const trashBox = page.slot<HTMLDetailsElement>('trash');
   // /photos#trash and /photos#image-trash (from Storage) open their trash and bring it into
   // view, once it is drawn with what it holds
@@ -234,6 +243,16 @@ export function renderPhotos(): void {
     box.scrollIntoView({ block: 'start' });
   };
   if (location.hash === '#trash') trashBox.open = true;
-  void loadTrash().then(() => { if (trashBox.isConnected) { drawTrash(); focus(trashBox, '#trash'); } }, () => {}); // the trash as it is now
-  void loadDeletedImages().then(() => { if (deletedBox.isConnected) { drawDeleted(); focus(deletedBox, '#image-trash'); } }, () => {});
+  // the trashes as they are now; a failure leaves what was known, no longer as being read
+  void loadTrash().catch(() => {}).finally(() => { trashRead = true; if (trashBox.isConnected) { drawTrash(); focus(trashBox, '#trash'); } });
+  void loadDeletedImages().catch(() => {}).finally(() => { deletedRead = true; if (deletedBox.isConnected) { drawDeleted(); focus(deletedBox, '#image-trash'); } });
+}
+
+// waitForThumb marks a thumbnail as being loaded, a pulsing box, until its image comes or fails
+// (ADR-0053): some are made on the spot, and a box with nothing in it said nothing.
+function waitForThumb(thumb: HTMLElement, img: HTMLImageElement): void {
+  thumb.classList.add('pending');
+  const done = () => thumb.classList.remove('pending');
+  img.addEventListener('load', done, { once: true });
+  img.addEventListener('error', done, { once: true });
 }
