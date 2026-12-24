@@ -20,7 +20,7 @@ import { thumbURL } from '../core/images.js';
 import { formatField, loaded, openEntriesFor } from '../core/model.js';
 import { state } from '../core/state.js';
 import { render, type Fragment } from '../core/template.js';
-import { itemHref, navigate, route, setURL } from '../core/urls.js';
+import { navigate, openHref, type OpenMode, route, setURL } from '../core/urls.js';
 import { openItem } from './item.js';
 
 // renderCollection draws a collection. With focusId (an item URL reached from elsewhere,
@@ -61,7 +61,21 @@ export function renderCollection(media: string, focusId: string | null = null): 
     .on('sort-by', 'change', (e) => { vs.sort = (e.target as HTMLSelectElement).value; drawTable(); })
     .on('sort-dir', 'click', () => { vs.dir = vs.dir === 1 ? -1 : 1; drawTable(); })
     .on('as-list', 'click', () => setLayout('list'))
-    .on('as-covers', 'click', () => setLayout('covers'));
+    .on('as-covers', 'click', () => setLayout('covers'))
+    .on('open-edit', 'click', () => setOpen('edit'))
+    .on('open-view', 'click', () => setOpen('view'));
+
+  // what a click on an item opens (ADR-0054), remembered for the collection
+  let open = rememberedOpen(media);
+  function setOpen(mode: OpenMode): void {
+    if (open === mode) return;
+    open = mode;
+    rememberOpen(media, mode);
+    drawTable();
+  }
+  // follow goes where a click on an item leads: its form over the list, a step Back closes;
+  // or its page
+  const follow = (href: string) => navigate(href, { histState: open === 'edit' ? { drawer: true } : null });
 
   // setLayout draws the list another way, remembered for the collection (ADR-0048); the page
   // and the filters stay
@@ -195,14 +209,14 @@ export function renderCollection(media: string, focusId: string | null = null): 
 
   function drawRow(row: Fragment, it: Item, query: string): void {
     const queued = openEntriesFor(it.id).length;
-    const href = itemHref(media, it.id) + query;
+    const href = openHref(media, it.id, open, query);
     const tr = row.slot('tr');
     row.attr('tr', 'data-id', it.id)
       .toggle('tr', 'selected', sel.has(it.id)).toggle('tr', 'current', state.current[media] === it.id)
       .on('tr', 'click', (e) => {
         hidePreview();
         if ((e.target as Element).closest('a')) return; // the link handles it (also ctrl/middle click)
-        navigate(href, { histState: { drawer: true } });
+        follow(href);
       })
       .on('check-cell', 'click', (e) => e.stopPropagation())
       .prop('check', 'checked', sel.has(it.id))
@@ -237,9 +251,9 @@ export function renderCollection(media: string, focusId: string | null = null): 
 
   // drawCard draws an item of the grid of covers (ADR-0048): its cover's thumbnail (or what it
   // is, without one), its title and year, a star for a favourite and, for the covers' review, a
-  // mark on a low-resolution cover. A click opens its drawer, as a row's does.
+  // mark on a low-resolution cover. A click opens it as a row's does: its form or its page (ADR-0054).
   function drawCard(card: Fragment, it: Item, query: string): void {
-    const href = itemHref(media, it.id) + query;
+    const href = openHref(media, it.id, open, query);
     const version = state.thumbs?.[it.id];
     card.href('card-link', href).attr('card-link', 'data-id', it.id)
       .toggle('card-link', 'current', state.current[media] === it.id)
@@ -251,7 +265,7 @@ export function renderCollection(media: string, focusId: string | null = null): 
         const m = e as MouseEvent;
         if (m.ctrlKey || m.metaKey || m.shiftKey || m.button !== 0) return; // a new tab, as any link
         e.preventDefault();
-        navigate(href, { histState: { drawer: true } });
+        follow(href);
       });
     // the star marks and unmarks a favourite there and then, as the table's does (ADR-0040); it
     // sits over the cover, beside the link, not in it
@@ -272,6 +286,7 @@ export function renderCollection(media: string, focusId: string | null = null): 
   // no column heads, shows its order: the field and the direction (ADR-0050).
   function drawLayout(): void {
     page.attr('as-list', 'aria-pressed', String(vs.layout === 'list')).attr('as-covers', 'aria-pressed', String(vs.layout === 'covers'))
+      .attr('open-edit', 'aria-pressed', String(open === 'edit')).attr('open-view', 'aria-pressed', String(open === 'view'))
       .prop('grid-sort', 'hidden', vs.layout !== 'covers');
     const by = page.slot<HTMLSelectElement>('sort-by');
     by.value = vs.sort;
@@ -473,6 +488,16 @@ function rememberedLayout(media: string): Layout {
 }
 function rememberLayout(media: string, layout: Layout): void {
   try { localStorage.setItem(LAYOUT_KEY + media, layout); } catch { /* not kept: fine */ }
+}
+
+// what a click on an item opens in each collection (ADR-0054), kept in the browser as the
+// layout is; a browser that keeps nothing opens the form, as before
+const OPEN_KEY = 'media-shelf.open.';
+function rememberedOpen(media: string): OpenMode {
+  try { return localStorage.getItem(OPEN_KEY + media) === 'view' ? 'view' : 'edit'; } catch { return 'edit'; }
+}
+function rememberOpen(media: string, mode: OpenMode): void {
+  try { localStorage.setItem(OPEN_KEY + media, mode); } catch { /* not kept: fine */ }
 }
 
 // missingTitle says what an item lacks, for the incomplete chip and the grid's mark.

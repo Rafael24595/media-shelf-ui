@@ -22,6 +22,7 @@ import { onViewerStep } from './viewer-history.js';
 export type Route =
   | { kind: 'home' | 'queue' | 'validate' | 'photos' | 'proposals' | 'phone' | 'storage' | 'notfound'; key: string }
   | { kind: 'collection'; media: string; id: string | null; key: string }
+  | { kind: 'detail'; media: string; id: string; key: string }
   | { kind: 'wishlist'; id: string | null; key: string }; // id 'new' for a new wish
 
 // slugOf is a media type's part of the address: its file name without .csv, with hyphens.
@@ -34,6 +35,17 @@ export const currentURL = (): string => location.pathname + location.search;
 export const listHref = (m: string): string => `/${slugOf(m)}${state.lastQuery[m] || ''}`;
 
 export const itemHref = (m: string, id: string): string => `/${slugOf(m)}/${id}`;
+
+// detailHref is an item's page, read only (ADR-0054); itemHref opens its form, over its list.
+export const detailHref = (m: string, id: string): string => `${itemHref(m, id)}/view`;
+
+// OpenMode is what a click on an item of a list opens (ADR-0054): its form in the drawer, to
+// edit it there, or its page, to look at it.
+export type OpenMode = 'edit' | 'view';
+
+// openHref is where a click on an item of a list goes: its page, or its form over the list as
+// it is (query).
+export const openHref = (m: string, id: string, mode: OpenMode, query = ''): string => (mode === 'view' ? detailHref(m, id) : itemHref(m, id) + query);
 
 // parseRoute splits a path into what to render; key identifies the main view (the drawer is
 // not part of it, so opening or closing an item does not render the list again).
@@ -48,6 +60,7 @@ export function parseRoute(pathname: string, search: string): Route {
   if (parts.length === 1 && parts[0] === 'storage') return { kind: 'storage', key: '/storage' };
   if (parts[0] === 'wishlist' && parts.length <= 2) return { kind: 'wishlist', id: parts[1] || null, key: '/wishlist' + search };
   const media = parts[0] === undefined ? undefined : mediaOfSlug(parts[0]);
+  if (media && parts.length === 3 && parts[2] === 'view' && parts[1]) return { kind: 'detail', media, id: parts[1], key: `/${parts[0]}/${parts[1]}/view` };
   if (media && parts.length <= 2) {
     return { kind: 'collection', media, id: parts[1] || null, key: `/${parts[0]}${search}` };
   }

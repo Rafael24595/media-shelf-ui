@@ -6,6 +6,7 @@ import { $, el } from './core/dom.js';
 import { state } from './core/state.js';
 import { currentURL, parseRoute } from './core/urls.js';
 import { renderCollection } from './views/collection.js';
+import { renderDetail } from './views/detail.js';
 import { renderHome } from './views/home.js';
 import { openItem } from './views/item.js';
 import { renderNav } from './views/nav.js';
@@ -32,6 +33,9 @@ export function renderRoute(): void {
     if (r.kind === 'collection') {
       renderNav(r.media);
       renderCollection(r.media, r.id);
+    } else if (r.kind === 'detail') {
+      renderNav(r.media);
+      renderDetail(r.media, r.id);
     } else if (r.kind === 'queue') {
       renderNav('queue');
       renderQueue();
@@ -69,6 +73,8 @@ export function renderRoute(): void {
     if (`${r.media}/${r.id}` !== state.drawerItem) openItem(r.media, r.id);
   } else if (r.kind === 'wishlist' && r.id) {
     if (`wishlist/${r.id}` !== state.drawerItem) openWish(r.id);
+  } else if (r.kind === 'detail' && state.drawerItem === `${r.media}/${r.id}`) {
+    // the item's form, opened over its page (ADR-0054): it stays
   } else if (!$('#drawer').hidden) {
     hideDrawer();
   }

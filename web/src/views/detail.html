@@ -1,0 +1,47 @@
+<!-- An item's page, read only (detail.ts, ADR-0054): its cover and a carousel of its other
+     images, what names it, its synopsis, its other fields in the sections of the form
+     (ADR-0032) and its copies. -->
+<article class="detail">
+  <!-- in a card with a title, as the others: the themes draw a card as a window whose title bar
+       is its h3 (win95, xp, win7, system6), and text straight on their desktop has no contrast -->
+  <section class="card detail-card">
+  <h3 data-slot="heading"></h3>
+  <nav class="detail-nav">
+    <a class="link" data-slot="back"></a>
+    <span class="spacer"></span>
+    <span class="sub" data-slot="position"></span>
+    <button type="button" class="detail-step" data-slot="prev" aria-label="Previous">‹</button>
+    <button type="button" class="detail-step" data-slot="next" aria-label="Next">›</button>
+    <button type="button" class="primary" data-slot="edit">Edit</button>
+  </nav>
+  <div class="detail-head">
+    <div class="detail-cover">
+      <button type="button" class="cover-box media-outline pending" data-slot="cover-box"><img alt="" data-slot="cover" hidden></button>
+      <div class="detail-images-head" data-slot="images-title" hidden></div>
+      <div class="detail-carousel" data-slot="carousel" hidden>
+        <button type="button" class="detail-arrow prev" data-slot="left" aria-label="Scroll the images left" hidden>‹</button>
+        <div class="detail-strip" data-slot="strip">
+          <template data-slot="image"><button type="button" data-slot="link"><img data-slot="img" alt="" loading="lazy"></button></template>
+        </div>
+        <button type="button" class="detail-arrow next" data-slot="right" aria-label="Scroll the images right" hidden>›</button>
+        <div class="detail-count sub" data-slot="count"></div>
+      </div>
+    </div>
+    <div class="detail-main">
+      <h1><span data-slot="title"></span><span class="detail-fav" data-slot="fav" title="Favourite" hidden>★</span><span class="detail-missing" data-slot="missing" hidden>!</span></h1>
+      <div class="detail-original" data-slot="original"></div>
+      <div class="detail-facts" data-slot="facts"><template data-slot="fact"><span data-slot="text"></span></template></div>
+      <div class="detail-chips" data-slot="chips"><template data-slot="chip"><span class="chip" data-slot="text"></span></template></div>
+      <div class="detail-rating" data-slot="rating"></div>
+      <p class="detail-synopsis" data-slot="synopsis"></p>
+    </div>
+  </div>
+  </section>
+  <div class="detail-sections" data-slot="sections">
+    <template data-slot="section">
+      <section class="card"><h3 data-slot="title"></h3><dl data-slot="fields">
+        <template data-slot="field"><dt data-slot="label"></dt><dd data-slot="value"></dd></template>
+      </dl></section>
+    </template>
+  </div>
+</article>

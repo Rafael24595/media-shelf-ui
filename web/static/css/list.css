@@ -130,6 +130,7 @@ td.check, th.check { width: 32px; text-align: center; cursor: default; }
 .seg button.icon { display: inline-flex; align-items: center; justify-content: center; padding-left: 9px; padding-right: 9px; }
 .seg button.icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .seg button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); position: relative; }
+.seg.open-mode { float: right; margin-top: 2px; }
 
 /* the grid of covers (ADR-0048): as many 150 px columns as fit, covers at 2:3 */
 .cover-grid { list-style: none; margin: 0; padding: 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 18px 16px; }

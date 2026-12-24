@@ -15,7 +15,7 @@ import { label, MEDIA_LABELS } from '../core/labels.js';
 import { columns, copiesBy, loaded, openEntriesFor, vocab } from '../core/model.js';
 import { state } from '../core/state.js';
 import { render } from '../core/template.js';
-import { currentURL, slugOf } from '../core/urls.js';
+import { currentURL, detailHref, slugOf } from '../core/urls.js';
 
 // openItem shows the form of an item, or an empty one when id is null. Options for new
 // items: title (extra text for the title), prefill (initial values), onCreated(item) (awaited
@@ -53,7 +53,9 @@ export function openItem(media: string, id: string | null, opts: ItemOptions = {
   openDrawer(original ? `${original.id} · ${original.edition_title}` : `New · ${MEDIA_LABELS[media]}${opts.title ? ' ' + opts.title : ''}`,
     [],
     [saveBtn, reviewedBtn, againBtn, el('button', { onclick: () => closeDrawer() }, 'Cancel'), el('span', { class: 'spacer' }),
-      original ? el('span', { class: 'sub' }, original.reviewed === 'true' ? '✓ reviewed' : 'not reviewed') : null]);
+      original ? el('span', { class: 'sub' }, original.reviewed === 'true' ? '✓ reviewed' : 'not reviewed') : null,
+      // its page (ADR-0054), unless the form is open over it
+      original && location.pathname !== detailHref(media, original.id) ? el('a', { href: detailHref(media, original.id), class: 'drawer-view', title: "Open the item's page" }, 'View') : null]);
   const form = render('views/item').mount($('#drawer .body'));
   const general = form.slot('general');
   const errBoxes: Record<string, HTMLElement> = {};
