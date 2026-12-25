@@ -46,7 +46,7 @@ describe('the size of the trash', () => {
 
 describe('removed item images (ADR-0041)', () => {
   it('names the item an image was removed from, and links to it when it is loaded', () => {
-    resetState({ data: { movie: items({ id: 'MOV-0001', edition_title: 'Blade Runner' }) } });
+    resetState({ data: { movie: items({ id: 'MOV-0001', printed_title: 'Blade Runner' }) } });
     const d = { path: 'MOV-0001/cover.jpg', id: 'MOV-0001', name: 'cover.jpg', size: 2048, modified: '', thumbnail: true };
     assert.deepEqual(deletedFrom(d), { text: 'From MOV-0001 · Blade Runner', href: '/movies/MOV-0001' });
     assert.deepEqual(deletedFrom({ ...d, id: 'MOV-0099', path: 'MOV-0099/x.jpg' }), { text: 'From MOV-0099', href: null });

@@ -12,11 +12,11 @@ const names = (media: string, item: Item) =>
 
 describe('detailSections', () => {
   it('shows only the fields with a value, the head and the copies apart', () => {
-    const item = { id: 'MOV-0001', original_title: 'Alien', edition_title: 'Alien', genre: 'horror', creator: 'Ridley Scott', formats: 'DVD', consumed: 'true', notes: '', tags: '', missing_items: 'box', favorite: 'true', actors: 'Sigourney Weaver' };
+    const item = { id: 'MOV-0001', original_title: 'Alien', printed_title: 'Alien', genre: 'horror', creator: 'Ridley Scott', formats: 'DVD', consumed: 'true', notes: '', tags: '', missing_items: 'box', favorite: 'true', actors: 'Sigourney Weaver' };
     assert.deepEqual(names('movie', item), ['Content: genre actors', 'Personal: consumed']);
   });
   it('leaves out a section with nothing to show', () => {
-    assert.deepEqual(names('movie', { id: 'MOV-0002', edition_title: 'Up', reviewed: 'true' }), ['Personal: reviewed']);
+    assert.deepEqual(names('movie', { id: 'MOV-0002', printed_title: 'Up', reviewed: 'true' }), ['Personal: reviewed']);
     assert.deepEqual(names('movie', { id: 'MOV-0003' }), []);
   });
   it("leaves a video game's platform and formats to the head and the copies", () => {

@@ -121,7 +121,7 @@ func TestRequestsFlow(t *testing.T) {
 	require.Nil(t, json.Unmarshal(raw, &m))
 	m["status"] = "proposed"
 	m["proposal"] = map[string]any{"by": "test", "operations": []any{
-		map[string]any{"op": "add_row", "media": "movie", "photos": []string{"NEW1.jpg", "MISSING.jpg"}, "fields": map[string]string{"original_title": "Brand New Film", "edition_title": "Brand New Film", "formats": "DVD"}},
+		map[string]any{"op": "add_row", "media": "movie", "photos": []string{"NEW1.jpg", "MISSING.jpg"}, "fields": map[string]string{"original_title": "Brand New Film", "printed_title": "Brand New Film", "formats": "DVD"}},
 	}}
 	raw, err = json.MarshalIndent(m, "", "  ")
 	require.Nil(t, err)

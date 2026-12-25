@@ -21,7 +21,7 @@
 .detail-cover .cover-box.pending { animation: detail-wait 1.4s ease-in-out infinite; }
 @keyframes detail-wait { 50% { opacity: .55; } }
 @media (prefers-reduced-motion: reduce) { .detail-cover .cover-box.pending { animation: none; } }
-.detail-cover .cover-box.media-outline[data-media] { display: flex; align-items: center; justify-content: center; }
+#view .detail-cover button.cover-box.media-outline[data-media] { display: flex; align-items: center; justify-content: center; }
 .detail-cover .cover-box.media-outline[data-media]::before { width: 38%; height: 38%; }
 
 /* the related images: one row that scrolls, three in view, each filling its square as the

@@ -25,6 +25,7 @@ import { itemHref, setURL } from '../core/urls.js';
 import { openItem } from './item.js';
 import { renderNav } from './nav.js';
 import { requestForm } from './proposals.js';
+import { shownTitle } from '../core/titles.js';
 
 // ALSO_SHOWN is how many other entries of a photo the viewer's bar names before listing the
 // rest apart (ADR-0027).
@@ -111,7 +112,7 @@ export function renderQueue(): void {
       .text('notes', e.notes).show('notes-row', Boolean(e.notes))
       .text('resolution-text', e.resolution).show('resolution-row', !isOpen && Boolean(e.resolution));
     for (const { id, found } of related) {
-      if (found) card.add('related', 'item', (a) => a.text('link', `${id} · ${found.item.edition_title}`).href('link', itemHref(found.media, id)).attr('link', 'title', found.item.edition_title ?? ''));
+      if (found) card.add('related', 'item', (a) => a.text('link', `${id} · ${shownTitle(found.item, found.media)}`).href('link', itemHref(found.media, id)).attr('link', 'title', found.item.printed_title ?? ''));
       else card.add('related', 'missing', (s) => s.text('id', id));
     }
     if (!isOpen) {

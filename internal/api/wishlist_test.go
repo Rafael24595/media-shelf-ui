@@ -70,7 +70,7 @@ func TestWishlistAcquire(t *testing.T) {
 	w, _ := st.Wishlist()
 	movies, _ := st.List("movie")
 	body := map[string]any{"item_version": movies.Version, "fields": map[string]string{
-		"original_title": "Dune: Part Two", "edition_title": "Dune: Parte dos", "formats": "4K UHD"}}
+		"original_title": "Dune: Part Two", "printed_title": "Dune: Parte dos", "formats": "4K UHD"}}
 
 	rec := do(t, h, "POST", "/api/wishlist/WSH-0001/acquire", `"`+w.Version+`"`, body)
 

@@ -13,7 +13,7 @@ export function testSchema(): Schema {
     core_columns: [
       { name: 'id', type: 'id' },
       { name: 'original_title', type: 'text' },
-      { name: 'edition_title', type: 'text' },
+      { name: 'printed_title', type: 'text' },
       { name: 'genre', type: 'list' },
       { name: 'creator', type: 'list' },
       { name: 'formats', type: 'list', values: 'formats' },

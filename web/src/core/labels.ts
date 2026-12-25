@@ -3,12 +3,12 @@
 import { countryName } from './countries.js';
 
 export const FIELD_LABELS: Record<string, string> = {
-  id: 'Id', original_title: 'Original title', edition_title: 'Edition title', synopsis: 'Synopsis',
+  id: 'Id', original_title: 'Original title', printed_title: 'Printed title', synopsis: 'Synopsis',
   genre: 'Genres', creator: 'Creator', formats: 'Formats', release_date: 'Release date',
   consumed: 'Consumed', condition: 'Condition', missing_items: 'Missing', rating: 'Rating', tags: 'Tags',
   notes: 'Notes', reviewed: 'Reviewed', platform: 'Platform', isbn: 'ISBN', publisher: 'Publisher',
   pages: 'Pages', series_type: 'Type', seasons: 'Seasons', actors: 'Actors', countries: 'Countries',
-  edition_types: 'Edition', favorite: 'Favourite',
+  edition_types: 'Edition type', favorite: 'Favourite',
 };
 
 export const CREATOR_LABEL: Record<string, string> = {

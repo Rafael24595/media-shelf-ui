@@ -20,6 +20,7 @@ import { thumbURL } from '../core/images.js';
 import { formatField, loaded, openEntriesFor } from '../core/model.js';
 import { state } from '../core/state.js';
 import { render, type Fragment } from '../core/template.js';
+import { shownTitle, titleBelow } from '../core/titles.js';
 import { navigate, openHref, type OpenMode, route, setURL } from '../core/urls.js';
 import { openItem } from './item.js';
 
@@ -210,6 +211,7 @@ export function renderCollection(media: string, focusId: string | null = null): 
   function drawRow(row: Fragment, it: Item, query: string): void {
     const queued = openEntriesFor(it.id).length;
     const href = openHref(media, it.id, open, query);
+    const shown = shownTitle(it, media), under = titleBelow(it, media);
     const tr = row.slot('tr');
     row.attr('tr', 'data-id', it.id)
       .toggle('tr', 'selected', sel.has(it.id)).toggle('tr', 'current', state.current[media] === it.id)
@@ -228,7 +230,9 @@ export function renderCollection(media: string, focusId: string | null = null): 
       })
       .text('id', it.id).href('id', href)
       // the last word goes with the cover icon, so the icon never wraps onto a line of its own
-      .text('title', titleHead(it.edition_title)).text('title-last', titleLast(it.edition_title)).text('orig', it.original_title).show('orig', it.original_title !== it.edition_title)
+      // under the title, the original one; or, when the copies carry different titles and the
+      // row goes by its original one, theirs (media-shelf ADR-0030)
+      .text('title', titleHead(shown)).text('title-last', titleLast(shown)).text('orig', under).show('orig', Boolean(under))
       .prop('cover-icon', 'hidden', !hasCover(it.id)).attr('cover-icon', 'title', coverTitle(it.id))
       .text('creator', list(it.creator).join(', '))
       .text('year', year(it.release_date))
@@ -245,8 +249,8 @@ export function renderCollection(media: string, focusId: string | null = null): 
       star.addEventListener('click', (e) => { e.stopPropagation(); void toggleFavorite(media, star, it); });
     }
     // the cover preview (ADR-0017): over the title, or on reaching the row's link by keyboard
-    coverPreview(row.slot('title-box'), it.id, it.edition_title ?? '');
-    coverPreview(row.slot('id'), it.id, it.edition_title ?? '', { hover: false, focus: true });
+    coverPreview(row.slot('title-box'), it.id, shown);
+    coverPreview(row.slot('id'), it.id, shown, { hover: false, focus: true });
   }
 
   // drawCard draws an item of the grid of covers (ADR-0048): its cover's thumbnail (or what it
@@ -257,8 +261,8 @@ export function renderCollection(media: string, focusId: string | null = null): 
     const version = state.thumbs?.[it.id];
     card.href('card-link', href).attr('card-link', 'data-id', it.id)
       .toggle('card-link', 'current', state.current[media] === it.id)
-      .attr('card-link', 'title', [it.edition_title, it.original_title !== it.edition_title ? it.original_title : '', hasCover(it.id) ? coverTitle(it.id) : 'No cover'].filter(Boolean).join('\n'))
-      .text('title', it.edition_title ?? it.id).text('year', year(it.release_date))
+      .attr('card-link', 'title', [shownTitle(it, media), titleBelow(it, media), hasCover(it.id) ? coverTitle(it.id) : 'No cover'].filter(Boolean).join('\n'))
+      .text('title', shownTitle(it, media)).text('year', year(it.release_date))
       .prop('missing', 'hidden', !it.missing_items).attr('missing', 'title', missingTitle(it)).attr('missing', 'aria-label', missingTitle(it))
       .prop('low', 'hidden', !state.covers || coverClass(state.covers.covers[it.id], state.covers.low_below) !== 'low')
       .on('card-link', 'click', (e) => {
@@ -380,7 +384,7 @@ function drawStar(star: HTMLButtonElement, it: Item): void {
   star.setAttribute('aria-pressed', String(on));
   const what = on ? 'Remove from the favourites' : 'Add to the favourites';
   star.title = what;
-  star.setAttribute('aria-label', `${what}: ${it.edition_title ?? it.id}`);
+  star.setAttribute('aria-label', `${what}: ${shownTitle(it)}`);
 }
 
 // toggleFavorite marks or unmarks an item as a favourite at once, as the owner's own change:

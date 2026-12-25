@@ -81,7 +81,7 @@ func TestACatalogProposalClosesTheWishOfItsRow(t *testing.T) {
 	b := New(t.TempDir())
 	id := "REQ-20261207-160001"
 	writeWishProposal(t, b, id, "catalog", `
-    {"op": "add_row", "media": "movie", "ref": "t1", "fields": {"original_title": "Dune: Part Two", "edition_title": "Dune: Parte dos",
+    {"op": "add_row", "media": "movie", "ref": "t1", "fields": {"original_title": "Dune: Part Two", "printed_title": "Dune: Parte dos",
      "formats": "4K UHD", "consumed": "false", "reviewed": "false"}},
     {"op": "update_wish", "id": "WSH-0001", "changes": {"status": {"from": "wanted", "to": "acquired"}, "acquired_id": {"from": "", "to": "${t1}"}}},
     {"op": "update_wish", "id": "WSH-0002", "changes": {"status": {"from": "wanted", "to": "acquired"}, "acquired_id": {"from": "", "to": "MOV-0999"}}}`)

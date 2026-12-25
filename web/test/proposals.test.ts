@@ -51,23 +51,23 @@ describe('tones and texts', () => {
 
 describe('describeOperation', () => {
   it('describes a new row with its title, original title and formats', () => {
-    const d = describeOperation({ op: 'add_row', media: 'movie', fields: { edition_title: 'Alien', original_title: 'Alien!', formats: 'DVD', notes: '' }, why: 'foto 3', evidence: ['https://x.org/a', 'caja'] });
+    const d = describeOperation({ op: 'add_row', media: 'movie', fields: { printed_title: 'Alien', original_title: 'Alien!', formats: 'DVD', notes: '' }, why: 'foto 3', evidence: ['https://x.org/a', 'caja'] });
     assert.equal(d.verb, 'Add movie: ');
     assert.equal(d.title, 'Alien');
     assert.equal(d.detail, ' · Alien! · DVD');
-    assert.deepEqual(d.fields, [{ name: 'Edition title', value: 'Alien' }, { name: 'Original title', value: 'Alien!' }, { name: 'Formats', value: 'DVD' }]);
+    assert.deepEqual(d.fields, [{ name: 'Printed title', value: 'Alien' }, { name: 'Original title', value: 'Alien!' }, { name: 'Formats', value: 'DVD' }]);
     assert.equal(d.changes, null);
     assert.equal(d.why, 'foto 3');
     assert.deepEqual(d.evidence, [{ text: 'https://x.org/a', url: 'https://x.org/a' }, { text: 'caja', url: '' }]);
   });
-  it('leaves out an original title equal to the edition title, and uses the platform', () => {
-    const d = describeOperation({ op: 'add_row', media: 'video_game', fields: { edition_title: 'Halo', original_title: 'Halo', platform: 'Xbox' } });
+  it('leaves out an original title equal to the printed title, and uses the platform', () => {
+    const d = describeOperation({ op: 'add_row', media: 'video_game', fields: { printed_title: 'Halo', original_title: 'Halo', platform: 'Xbox' } });
     assert.equal(d.verb, 'Add video game: ');
     assert.equal(d.detail, ' · Xbox');
     assert.equal(describeOperation({ op: 'add_row', media: 'movie' }).title, '(untitled)');
   });
   it('describes a change to a row with the current title and each change', () => {
-    resetState({ data: { movie: items({ id: 'MOV-0001', edition_title: 'Alien' }) } });
+    resetState({ data: { movie: items({ id: 'MOV-0001', printed_title: 'Alien' }) } });
     const d = describeOperation({ op: 'update_row', media: 'movie', id: 'MOV-0001', changes: { creator: { from: 'Ridley', to: 'Ridley Scott' }, notes: { from: '', to: 'x' } } });
     assert.equal(d.verb, 'Change MOV-0001');
     assert.equal(d.title, ' · Alien');
@@ -76,7 +76,7 @@ describe('describeOperation', () => {
     assert.equal(describeOperation({ op: 'update_row', media: 'movie', id: 'MOV-0404' }).title, '');
   });
   it('describes photos alone as linked to the row, which keeps its mark (media-shelf ADR-0027)', () => {
-    resetState({ data: { video_game: items({ id: 'GAM-0128', edition_title: 'Leyendas Pokémon Z-A', reviewed: 'true' }) } });
+    resetState({ data: { video_game: items({ id: 'GAM-0128', printed_title: 'Leyendas Pokémon Z-A', reviewed: 'true' }) } });
     const d = describeOperation({ op: 'update_row', media: 'video_game', id: 'GAM-0128', changes: {}, photos: ['REV-0106_1.jpg', 'close.jpg'] });
     assert.equal(d.verb, 'Link photos to GAM-0128');
     assert.equal(d.title, ' · Leyendas Pokémon Z-A');
@@ -84,14 +84,14 @@ describe('describeOperation', () => {
     assert.equal(d.changes, null, 'nothing changes, the reviewed mark neither');
   });
   it('says that a reviewed row a proposal changes loses the mark (ADR-0036)', () => {
-    resetState({ data: { movie: items({ id: 'MOV-0001', edition_title: 'Alien', reviewed: 'true' }, { id: 'MOV-0002', edition_title: 'Heat', reviewed: 'false' }) } });
+    resetState({ data: { movie: items({ id: 'MOV-0001', printed_title: 'Alien', reviewed: 'true' }, { id: 'MOV-0002', printed_title: 'Heat', reviewed: 'false' }) } });
     const change = (id: string, changes: Record<string, { from: string; to: string }>) =>
       describeOperation({ op: 'update_row', media: 'movie', id, changes }).changes;
     assert.deepEqual(change('MOV-0001', { notes: { from: '', to: 'x' } }), [{ field: 'Notes', from: '', to: 'x' }, { field: 'Reviewed', from: 'true', to: 'false' }]);
     assert.deepEqual(change('MOV-0002', { notes: { from: '', to: 'x' } }), [{ field: 'Notes', from: '', to: 'x' }], 'nothing to lose');
     assert.deepEqual(change('MOV-0002', { reviewed: { from: 'false', to: 'true' } }), [], 'a proposal cannot mark it');
     assert.deepEqual(change('MOV-0001', { reviewed: { from: 'true', to: 'true' } }), [{ field: 'Reviewed', from: 'true', to: 'false' }]);
-    const added = describeOperation({ op: 'add_row', media: 'movie', fields: { edition_title: 'Alien', formats: 'DVD', reviewed: 'true' } });
+    const added = describeOperation({ op: 'add_row', media: 'movie', fields: { printed_title: 'Alien', formats: 'DVD', reviewed: 'true' } });
     assert.ok(!added.fields?.some((f) => f.name === 'Reviewed'), 'a new row is never reviewed: no line');
   });
   it('describes a new wish with its type and the edition wanted', () => {
@@ -330,7 +330,7 @@ describe('cardSignature', () => {
 
 describe('references to rows the proposal creates', () => {
   const ops: Operation[] = [
-    { op: 'add_row', media: 'movie', ref: 't1', fields: { edition_title: 'Atraco a las tres' } },
+    { op: 'add_row', media: 'movie', ref: 't1', fields: { printed_title: 'Atraco a las tres' } },
     { op: 'add_row', media: 'movie', ref: 't2', fields: { original_title: 'Tremors' } },
     { op: 'add_entry', ref: 'e1', fields: { reason: 'needs_check' } },
     { op: 'update_entry', id: 'REV-0047', changes: { related_ids: { from: '', to: '${t1}|${t2}' } } },

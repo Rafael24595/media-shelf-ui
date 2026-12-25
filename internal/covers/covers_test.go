@@ -153,7 +153,7 @@ func TestNothingConfiguredMeansNoLookup(t *testing.T) {
 
 func TestMoviesComeFromWikipediaInSearchOrder(t *testing.T) {
 	f, _, got := finder(t, keyless, nil)
-	groups, err := f.Find(context.Background(), "movie", map[string]string{"original_title": "Blade Runner", "edition_title": "Blade Runner", "release_date": "1982-06-25"})
+	groups, err := f.Find(context.Background(), "movie", map[string]string{"original_title": "Blade Runner", "printed_title": "Blade Runner", "release_date": "1982-06-25"})
 	require.Nil(t, err)
 	require.Size(t, 1, groups)
 	assert.Equal(t, "Wikipedia", groups[0].Source)
@@ -188,9 +188,9 @@ func TestPreviewOf(t *testing.T) {
 	}
 }
 
-func TestTheEditionTitleIsTriedWhenTheOriginalFindsNothing(t *testing.T) {
+func TestThePrintedTitleIsTriedWhenTheOriginalFindsNothing(t *testing.T) {
 	f, _, got := finder(t, keyless, nil)
-	groups, err := f.Find(context.Background(), "video_game", map[string]string{"original_title": "Nothing Here", "edition_title": "Blade Runner", "release_date": "1997"})
+	groups, err := f.Find(context.Background(), "video_game", map[string]string{"original_title": "Nothing Here", "printed_title": "Blade Runner", "release_date": "1997"})
 	require.Nil(t, err)
 	assert.Equal(t, 2, len(groups[0].Candidates))
 	assert.Equal(t, "Blade Runner 1997 video game", (*got)[1].query.Get("gsrsearch"))
@@ -222,7 +222,7 @@ func TestSourcesAreGroupedInTheConfiguredOrder(t *testing.T) {
 	assert.DeepEqual(t, []string{"TMDB", "Wikipedia"}, f.Sources("movie"))
 	assert.Size(t, 0, f.Sources("series"), "media types not in order have no lookup")
 
-	groups, err := f.Find(context.Background(), "movie", map[string]string{"original_title": "Blade Runner", "edition_title": "Blade Runner", "release_date": "1982-06-25"})
+	groups, err := f.Find(context.Background(), "movie", map[string]string{"original_title": "Blade Runner", "printed_title": "Blade Runner", "release_date": "1982-06-25"})
 	require.Nil(t, err)
 	require.Size(t, 2, groups)
 	assert.Equal(t, "TMDB", groups[0].Source)
@@ -262,7 +262,7 @@ func TestSourcesAreGroupedInTheConfiguredOrder(t *testing.T) {
 func TestTMDBSeriesAndReadAccessTokens(t *testing.T) {
 	token := "eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJ4In0.c2ln"
 	f, _, got := finder(t, `{"order":{"series":["tmdb"]},"sources":{"tmdb":{"api_key_env":"TMDB_KEY"}}}`, map[string]string{"TMDB_KEY": token})
-	groups, err := f.Find(context.Background(), "series", map[string]string{"original_title": "Nothing Here", "edition_title": "Algo", "release_date": "2010"})
+	groups, err := f.Find(context.Background(), "series", map[string]string{"original_title": "Nothing Here", "printed_title": "Algo", "release_date": "2010"})
 	require.Size(t, 1, groups)
 	require.NotNil(t, err, "the fake has no images for the series: its only source failed")
 	assert.True(t, strings.Contains(groups[0].Error, "404"), groups[0].Error)
@@ -271,7 +271,7 @@ func TestTMDBSeriesAndReadAccessTokens(t *testing.T) {
 	assert.Equal(t, "2010", r.query.Get("first_air_date_year"))
 	assert.Equal(t, "Bearer "+token, r.auth, "a read access token goes in the header")
 	assert.Equal(t, "", r.query.Get("api_key"))
-	assert.Equal(t, "Algo", (*got)[1].query.Get("query"), "then the edition title")
+	assert.Equal(t, "Algo", (*got)[1].query.Get("query"), "then the printed title")
 	assert.Equal(t, "/3/tv/78/images", (*got)[2].path)
 }
 

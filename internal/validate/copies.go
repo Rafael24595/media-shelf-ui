@@ -2,6 +2,7 @@ package validate
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 
 	"media-shelf-ui/internal/schema"
@@ -12,7 +13,9 @@ import (
 // "+" (DVD:3|Blu-ray+4K UHD:5; in video games, whose copies are their platforms, PS3:5).
 // Without prefixes the values apply to the edition as a whole; edition_types, the kinds of
 // edition, follow the same rule on their own. A second copy of the same values is numbered,
-// in the prefixes only: PS3#2, DVD#2 (media-shelf ADR-0025).
+// in the prefixes only: PS3#2, DVD#2 (media-shelf ADR-0025). printed_title is unprefixed when
+// every copy carries the same printed title, and prefixed with each copy when they do not
+// (media-shelf ADR-0030); a title's own colon is not a prefix (see splitTitles).
 
 // copyValue is a value of condition or missing_items with its copy, if any.
 type copyValue struct {
@@ -93,6 +96,7 @@ func checkCopies(s *schema.Schema, mt *schema.MediaType, r map[string]string, ad
 	// value in two copies"; the numbers of each copy run from 2 without gaps.
 	owner := map[string]string{} // value -> copy
 	badCopy := map[string]bool{}
+	namedCopies := map[string]bool{}      // every copy named by a prefix, as written
 	numbered := map[string]map[int]bool{} // copy values -> their numbers from 2
 	var numberedCopies []string           // as written, in the order first seen
 	checkCopy := func(field, k string) bool {
@@ -127,6 +131,7 @@ func checkCopies(s *schema.Schema, mt *schema.MediaType, r map[string]string, ad
 			badCopy[k] = true
 			return false
 		}
+		namedCopies[k] = true
 		if n > 1 {
 			if numbered[base] == nil {
 				numbered[base] = map[int]bool{}
@@ -306,4 +311,130 @@ func checkCopies(s *schema.Schema, mt *schema.MediaType, r map[string]string, ad
 	if otherKind && r["notes"] == "" {
 		add(Error, "edition_types", "edition_types: 'other' requires an explanation in notes")
 	}
+
+	checkTitles(r["printed_title"], units, checkCopy, namedCopies, owner, add)
+}
+
+// isCopyOf tells whether k, as written in a prefix, can be a copy of a row whose copies are
+// made of units: its values all in units, numbered or not. Format and platform names never
+// contain ':', so a title's own colon never passes.
+func isCopyOf(k string, units []string) bool {
+	base, _, ok := copyNumber(k)
+	if !ok || base == "" {
+		return false
+	}
+	for _, u := range strings.Split(base, "+") {
+		if !contains(units, u) {
+			return false
+		}
+	}
+	return true
+}
+
+// splitTitles reads printed_title: one title, or each copy's prefixed with it (media-shelf
+// ADR-0030). A value is prefixed only when the text before its first ':' is a copy of the row,
+// so "Gladiator: El gladiador" is a title.
+func splitTitles(v string, units []string) []copyValue {
+	var out []copyValue
+	for _, it := range strings.Split(v, "|") {
+		if k, t, ok := strings.Cut(it, ":"); ok && isCopyOf(k, units) {
+			out = append(out, copyValue{named: true, copy: k, value: t})
+		} else {
+			out = append(out, copyValue{value: it})
+		}
+	}
+	return out
+}
+
+// checkTitles applies the rules of printed_title per copy (media-shelf ADR-0030): one title, or
+// every copy's own when at least two differ; a copy of the row without one, or a single copy
+// prefixed, is an error. named are the copies the other fields name, owner the values they
+// hold: the row's copies are those and every value no prefix names.
+func checkTitles(v string, units []string, checkCopy func(field, k string) bool, named map[string]bool, owner map[string]string, add func(sev, field, msg string)) {
+	if v == "" {
+		return // a required field: said where required fields are
+	}
+	titles := splitTitles(v, units)
+	prefixed := 0
+	for _, t := range titles {
+		if t.named {
+			prefixed++
+		}
+	}
+	switch {
+	case prefixed == 0 && len(titles) > 1:
+		add(Error, "printed_title", "printed_title: a title never contains '|'; titles of different copies are each prefixed with their copy (DVD:Title|Blu-ray:Other title)")
+		return
+	case prefixed == 0:
+		return
+	case prefixed < len(titles):
+		add(Error, "printed_title", "printed_title: either every title names its copy (DVD:Title) or none does")
+		return
+	}
+	given := map[string]string{} // copy -> its title
+	ok := true
+	for _, t := range titles {
+		if !checkCopy("printed_title", t.copy) {
+			ok = false
+			continue
+		}
+		switch {
+		case strings.TrimSpace(t.value) == "":
+			add(Error, "printed_title", fmt.Sprintf("printed_title: copy '%s' has an empty title", t.copy))
+			ok = false
+		case given[t.copy] != "":
+			add(Error, "printed_title", fmt.Sprintf("printed_title: copy '%s' has more than one title", t.copy))
+			ok = false
+		default:
+			given[t.copy] = t.value
+		}
+	}
+	if !ok {
+		return
+	}
+	// the row's copies: those named anywhere, and each value no prefix names
+	copies := map[string]bool{}
+	for k := range named {
+		copies[k] = true
+	}
+	for _, u := range units {
+		if owner[u] == "" {
+			copies[u] = true
+		}
+	}
+	if len(copies) < 2 {
+		add(Error, "printed_title", "printed_title: a row with a single copy has one title, unprefixed")
+		return
+	}
+	ks := keys(copies)
+	sort.Strings(ks)
+	untitled := false
+	for _, k := range ks {
+		if given[k] == "" {
+			add(Error, "printed_title", fmt.Sprintf("printed_title: copy '%s' has no title; with titles per copy, every copy has one", k))
+			untitled = true
+		}
+	}
+	if untitled {
+		return
+	}
+	distinct := map[string]bool{}
+	for _, t := range given {
+		distinct[t] = true
+	}
+	if len(distinct) == 1 {
+		add(Error, "printed_title", "printed_title: every copy has the same title; write it once, unprefixed")
+	}
+}
+
+// PrintedTitles are the titles printed on a row's copies (media-shelf ADR-0030): its one title,
+// or each copy's own, without their prefixes, each once, in the order written.
+func PrintedTitles(mt *schema.MediaType, row map[string]string) []string {
+	var out []string
+	for _, t := range splitTitles(row["printed_title"], splitList(row[mt.CopiesBy])) {
+		if t.value != "" && !contains(out, t.value) {
+			out = append(out, t.value)
+		}
+	}
+	return out
 }

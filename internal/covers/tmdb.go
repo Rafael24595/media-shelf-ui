@@ -65,8 +65,8 @@ var tmdbKinds = map[string]struct{ path, year, page string }{
 func (s *tmdb) find(ctx context.Context, w *web, media string, item map[string]string) ([]Candidate, error) {
 	kind := tmdbKinds[media]
 	match, err := s.search(ctx, w, kind.path, kind.year, item["original_title"], year(item))
-	if err == nil && match == nil && item["edition_title"] != item["original_title"] {
-		match, err = s.search(ctx, w, kind.path, kind.year, item["edition_title"], year(item))
+	if err == nil && match == nil && item["printed_title"] != item["original_title"] {
+		match, err = s.search(ctx, w, kind.path, kind.year, item["printed_title"], year(item))
 	}
 	if err != nil || match == nil {
 		return []Candidate{}, err

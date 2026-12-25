@@ -13,6 +13,11 @@
 //
 // A second copy of the same values is numbered, in the prefixes only (ADR-0025): two PS3
 // copies are "PS3" and "PS3#2", condition "PS3:5|PS3#2:4"; the platform column keeps "PS3".
+//
+// printed_title is the title printed on every copy, or, when they differ, each copy's own,
+// prefixed (ADR-0030): "Blu-ray:Der Polarexpress|Blu-ray#2:Polar Express". A title has colons
+// of its own, so a value is prefixed only when the text before its first colon is a copy of
+// the row (titleCopy).
 
 import { list } from './dom.js';
 
@@ -23,6 +28,7 @@ export interface Copy {
   missing: string[];
   kinds: string[];   // its kinds of edition (edition_types); [] for a standard one
   formats: string[]; // what it is held in, where formats do not name the copies; [] where they do
+  title: string;     // the title printed on it (printed_title, ADR-0030)
 }
 
 // CopyFields are the fields of a row the copies are written in.
@@ -31,6 +37,7 @@ export interface CopyFields {
   missing_items?: string;
   edition_types?: string;
   formats?: string; // read and written only where formats do not name the copies
+  printed_title?: string;
 }
 
 // withoutCopy is a value of condition, missing_items, edition_types or a game's formats without
@@ -58,6 +65,33 @@ const parseName = (name: string): { units: string[]; n: number } => {
 };
 const prefixed = (value: string | undefined): boolean => list(value).some((v) => v.includes(':'));
 
+// titleCopy is the copy a value of printed_title is prefixed with, or null when it is a title
+// of its own: the text before its first colon names a copy only when its values are all
+// units of the row (format and platform names never hold a colon), so "Gladiator: El
+// gladiador" is a title.
+export function titleCopy(value: string, units: string[]): string | null {
+  const at = value.indexOf(':');
+  if (at <= 0) return null;
+  const key = value.slice(0, at);
+  const [base = '', num, more] = key.split('#');
+  if (more !== undefined || (num !== undefined && !/^[2-9]\d*$|^[1-9]\d+$/.test(num))) return null;
+  return base.split('+').every((u) => units.includes(u)) ? key : null;
+}
+// titlesPerCopy tells whether an printed_title gives each copy its own title.
+export const titlesPerCopy = (title: string | undefined, units: string[]): boolean =>
+  (title ?? '').split('|').some((v) => titleCopy(v, units) !== null);
+// copyTitles are the titles a row's copies carry, without their prefixes, each once, in the
+// order written; sharedTitle the one title every copy carries, or '' when they differ.
+export function copyTitles(title: string | undefined, units: string[]): string[] {
+  const out: string[] = [];
+  for (const v of (title ?? '').split('|')) {
+    const t = titleCopy(v, units) === null ? v : v.slice(v.indexOf(':') + 1);
+    if (t && !out.includes(t)) out.push(t);
+  }
+  return out;
+}
+export const sharedTitle = (title: string | undefined, units: string[]): string => (titlesPerCopy(title, units) ? '' : title ?? '');
+
 // heldIn are the formats a row is held in, whatever its copies: a game's "PS3:Physical|PS4:Digital"
 // is Physical and Digital.
 export const heldIn = (formats: string | undefined): string[] =>
@@ -73,30 +107,33 @@ export function copyFree(field: string, value: string | undefined): string[] {
 
 // perCopy tells whether a row records something per copy; spreadsWhole, whether it also has a
 // condition or missing items for the whole edition, which reading its copies gives to each.
-export function perCopy(f: CopyFields, byFormats: boolean): boolean {
-  return prefixed(f.condition) || prefixed(f.missing_items) || prefixed(f.edition_types) || (!byFormats && prefixed(f.formats));
+export function perCopy(f: CopyFields, byFormats: boolean, units: string[] = []): boolean {
+  return prefixed(f.condition) || prefixed(f.missing_items) || prefixed(f.edition_types) || (!byFormats && prefixed(f.formats))
+    || titlesPerCopy(f.printed_title, units);
 }
-export function spreadsWhole(f: CopyFields, byFormats: boolean): boolean {
-  return perCopy(f, byFormats) && !prefixed(f.condition) && !prefixed(f.missing_items) && Boolean(f.condition || f.missing_items);
+export function spreadsWhole(f: CopyFields, byFormats: boolean, units: string[] = []): boolean {
+  return perCopy(f, byFormats, units) && !prefixed(f.condition) && !prefixed(f.missing_items) && Boolean(f.condition || f.missing_items);
 }
 
 // inOrder keeps the units of the row that are in us, in the row's order.
 const inOrder = (units: string[], us: string[]): string[] => units.filter((u) => us.includes(u));
 
-const blank = (units: string[], formats: string[], kinds: string[] = []): Copy => ({ units, condition: '', missing: [], kinds: [...kinds], formats: [...formats] });
+const blank = (units: string[], formats: string[], kinds: string[] = [], title = ''): Copy => ({ units, condition: '', missing: [], kinds: [...kinds], formats: [...formats], title });
 
 // readCopies reads a row's copies. With nothing per copy there is one copy holding every unit;
 // a unit named by no prefix is a copy of its own; units no longer in the row are dropped. A
 // condition or missing items for the whole edition beside values per copy (an older row given
 // kinds per copy) go to every copy, the missing items to the first: the owner checks them.
-// Kinds of edition for the whole edition are every copy's.
+// Kinds of edition for the whole edition are every copy's, and so is one title for them all.
 export function readCopies(units: string[], f: CopyFields, byFormats: boolean): Copy[] {
   const conds = list(f.condition), miss = list(f.missing_items), kinds = list(f.edition_types);
   const wholeKinds = prefixed(f.edition_types) ? [] : kinds;
   const formats = byFormats ? [] : list(f.formats);
   const wholeFormats = byFormats || prefixed(f.formats) ? [] : formats;
-  if (!perCopy(f, byFormats)) {
-    return [{ units: [...units], condition: conds[0] ?? '', missing: miss, kinds, formats: wholeFormats }];
+  const titles = titlesPerCopy(f.printed_title, units) ? (f.printed_title ?? '').split('|') : [];
+  const wholeTitle = titles.length ? '' : f.printed_title ?? '';
+  if (!perCopy(f, byFormats, units)) {
+    return [{ units: [...units], condition: conds[0] ?? '', missing: miss, kinds, formats: wholeFormats, title: wholeTitle }];
   }
   const byKey = new Map<string, Copy>();
   const copyOf = (value: string): Copy => {
@@ -104,7 +141,7 @@ export function readCopies(units: string[], f: CopyFields, byFormats: boolean): 
     let c = byKey.get(key);
     if (!c) {
       const { units: us, n } = parseName(key);
-      c = blank(us, wholeFormats, wholeKinds);
+      c = blank(us, wholeFormats, wholeKinds, wholeTitle);
       if (n > 1) c.n = n;
       byKey.set(key, c);
     }
@@ -114,8 +151,12 @@ export function readCopies(units: string[], f: CopyFields, byFormats: boolean): 
   for (const v of conds) if (v.includes(':')) copyOf(v).condition = withoutCopy(v);
   for (const v of miss) if (v.includes(':')) copyOf(v).missing.push(withoutCopy(v));
   for (const v of kinds) if (v.includes(':')) copyOf(v).kinds.push(withoutCopy(v));
-  const copies = normalize(units, [...byKey.values()], wholeFormats, wholeKinds);
-  if (spreadsWhole(f, byFormats)) {
+  for (const v of titles) {
+    const key = titleCopy(v, units);
+    if (key !== null) copyOf(v).title = v.slice(key.length + 1);
+  }
+  const copies = normalize(units, [...byKey.values()], wholeFormats, wholeKinds, wholeTitle);
+  if (spreadsWhole(f, byFormats, units)) {
     copies.forEach((c, i) => {
       c.condition = c.condition || (conds[0] ?? '');
       if (i === 0) c.missing = [...miss];
@@ -129,7 +170,7 @@ export function readCopies(units: string[], f: CopyFields, byFormats: boolean): 
 // copies of their own, held in formats. A numbered copy repeats units another copy holds: it
 // keeps those still in the row, and copies of the same units are numbered again from 2.
 // Copies are ordered by their first unit, a numbered copy after the one it repeats.
-export function normalize(units: string[], copies: Copy[], formats: string[] = [], kinds: string[] = []): Copy[] {
+export function normalize(units: string[], copies: Copy[], formats: string[] = [], kinds: string[] = [], title = ''): Copy[] {
   const taken = new Set<string>();
   const out: Copy[] = [];
   const repeats: Copy[] = [];
@@ -143,8 +184,8 @@ export function normalize(units: string[], copies: Copy[], formats: string[] = [
     us.forEach((u) => taken.add(u));
     if (us.length) out.push({ ...c, units: us });
   }
-  for (const u of units) if (!taken.has(u)) out.push(blank([u], formats, kinds));
-  if (!out.length) out.push(blank([], formats, kinds));
+  for (const u of units) if (!taken.has(u)) out.push(blank([u], formats, kinds, title));
+  if (!out.length) out.push(blank([], formats, kinds, title));
   const next = new Map<string, number>(); // units -> the number of their next repeat
   for (const c of repeats) {
     const key = c.units.join('+');
@@ -159,13 +200,13 @@ export function normalize(units: string[], copies: Copy[], formats: string[] = [
 }
 
 // addCopy adds another copy of the units of the copy at index i, numbered after the last of
-// them, with nothing recorded but, in video games, what that copy is held in.
+// them, with nothing recorded but, in video games, what that copy is held in, and its title.
 export function addCopy(units: string[], copies: Copy[], i: number): Copy[] {
   const source = copies[i];
   if (!source) return copies;
   const same = copies.filter((c) => c.units.join('+') === source.units.join('+'));
   const n = Math.max(...same.map(numberOf)) + 1;
-  return normalize(units, [...copies, { ...blank([...source.units], source.formats), n }]);
+  return normalize(units, [...copies, { ...blank([...source.units], source.formats, [], source.title), n }]);
 }
 
 // removeCopy takes away the copy at index i; the copies of the same units after it are
@@ -181,13 +222,16 @@ export const numbered = (copies: Copy[]): boolean => copies.some((c) => numberOf
 // A copy with nothing recorded is not written, so its units read back as copies of their own.
 // A game's formats are written once, unprefixed, when every copy has the same; formatOrder is
 // the vocabulary, for the order inside a copy.
-export function writeCopies(units: string[], copies: Copy[], byFormats: boolean, formatOrder: string[] = []): Required<Pick<CopyFields, 'condition' | 'missing_items' | 'edition_types'>> & Pick<CopyFields, 'formats'> {
+// printed_title is written once when every copy carries the same title, and per copy, every
+// copy with its own, when they do not (ADR-0030).
+export function writeCopies(units: string[], copies: Copy[], byFormats: boolean, formatOrder: string[] = []): Required<Pick<CopyFields, 'condition' | 'missing_items' | 'edition_types' | 'printed_title'>> & Pick<CopyFields, 'formats'> {
   const cs = normalize(units, copies);
   const ordered = (fs: string[]) => [...fs].sort((a, b) => formatOrder.indexOf(a) - formatOrder.indexOf(b));
   const key = copyName;
   const out: ReturnType<typeof writeCopies> = cs.length === 1
-    ? { condition: cs[0]!.condition, missing_items: cs[0]!.missing.join('|'), edition_types: cs[0]!.kinds.join('|') }
+    ? { condition: cs[0]!.condition, missing_items: cs[0]!.missing.join('|'), edition_types: cs[0]!.kinds.join('|'), printed_title: cs[0]!.title }
     : {
+      printed_title: writeTitles(cs),
       condition: cs.filter((c) => c.condition).map((c) => `${key(c)}:${c.condition}`).join('|'),
       missing_items: cs.flatMap((c) => c.missing.map((m) => `${key(c)}:${m}`)).join('|'),
       // the same kinds on every copy are the whole edition's, unless a numbered copy needs
@@ -207,37 +251,46 @@ export function writeCopies(units: string[], copies: Copy[], byFormats: boolean,
   return out;
 }
 
+// writeTitles is printed_title for several copies: once when they all carry the same title,
+// else every copy's own; a copy given none carries the first copy's that has one.
+function writeTitles(cs: Copy[]): string {
+  const fallback = cs.find((c) => c.title)?.title ?? '';
+  const titles = cs.map((c) => c.title || fallback);
+  return new Set(titles).size <= 1 ? fallback : cs.map((c, i) => `${copyName(c)}:${titles[i]}`).join('|');
+}
+
 // splitCopy makes each unit a copy of its own: each keeps the condition, the kinds of edition
 // and what it is held in, and the missing items stay with the first one, to be moved where
 // they belong.
 export function splitCopy(units: string[], copy: Copy): Copy[] {
-  return units.map((u, i) => ({ units: [u], condition: copy.condition, missing: i === 0 ? [...copy.missing] : [], kinds: [...copy.kinds], formats: [...copy.formats] }));
+  return units.map((u, i) => ({ units: [u], condition: copy.condition, missing: i === 0 ? [...copy.missing] : [], kinds: [...copy.kinds], formats: [...copy.formats], title: copy.title }));
 }
 
 // joinCopies makes one copy of every unit, with the worst condition, every missing item,
-// every kind of edition and every format.
+// every kind of edition and every format, and the first copy's title.
 export function joinCopies(units: string[], copies: Copy[]): Copy {
   const conds = copies.map((c) => c.condition).filter(Boolean).sort();
   const all = (pick: (c: Copy) => string[]) => [...new Set(copies.flatMap(pick))];
-  return { units: [...units], condition: conds[0] ?? '', missing: all((c) => c.missing), kinds: all((c) => c.kinds), formats: all((c) => c.formats) };
+  return { units: [...units], condition: conds[0] ?? '', missing: all((c) => c.missing), kinds: all((c) => c.kinds), formats: all((c) => c.formats), title: copies[0]?.title ?? '' };
 }
 
 // moveUnit puts a unit in the copy at index to, taking it from the copy that had it; with to
 // null the unit becomes a copy of its own, held in formats.
 // Numbered copies keep their units: they repeat another copy.
 export function moveUnit(units: string[], copies: Copy[], unit: string, to: number | null, formats: string[] = []): Copy[] {
+  const from = copies.find((c) => numberOf(c) === 1 && c.units.includes(unit));
   const out = copies.map((c, i) => (numberOf(c) > 1 ? c : { ...c, units: i === to ? [...c.units, unit] : c.units.filter((u) => u !== unit) }));
-  if (to === null) out.push(blank([unit], formats));
-  return normalize(units, out, formats);
+  if (to === null) out.push(blank([unit], formats, [], from?.title ?? ''));
+  return normalize(units, out, formats, [], from?.title ?? '');
 }
 
 // recorded tells whether a copy has a condition, missing items or kinds of edition.
 export const recorded = (c: Copy): boolean => Boolean(c.condition) || c.missing.length > 0 || c.kinds.length > 0;
 
 // describe is a copy and what it records, for the warnings.
-const describe = (c: Copy): string =>
+const describe = (c: Copy, titled = false): string =>
   `- ${copyLabel(c)}: ` +
-  [c.condition ? `condition ${c.condition}` : 'no condition',
+  [...(titled ? [`“${c.title}”`] : []), c.condition ? `condition ${c.condition}` : 'no condition',
     ...(c.missing.length ? [`missing ${c.missing.join(', ')}`] : []),
     ...(c.kinds.length ? [`edition ${c.kinds.join(', ')}`] : [])].join(', ');
 
@@ -246,10 +299,11 @@ const describe = (c: Copy): string =>
 export function joinWarning(copies: Copy[]): string | null {
   const conds = new Set(copies.map((c) => c.condition));
   const kinds = new Set(copies.map((c) => [...c.kinds].sort().join('|')));
-  if (conds.size <= 1 && kinds.size <= 1 && copies.every((c) => !c.missing.length)) return null;
-  return [`Join the copies into one? Each copy's own condition, missing items and kinds of edition are lost:`,
-    ...copies.map(describe),
-    'The edition keeps the worst condition, every missing item and every kind of edition.'].join('\n');
+  const titles = new Set(copies.map((c) => c.title));
+  if (conds.size <= 1 && kinds.size <= 1 && titles.size <= 1 && copies.every((c) => !c.missing.length)) return null;
+  return [`Join the copies into one? Each copy's own ${titles.size > 1 ? 'title, ' : ''}condition, missing items and kinds of edition are lost:`,
+    ...copies.map((c) => describe(c, titles.size > 1)),
+    `The edition keeps ${titles.size > 1 ? 'the first copy\'s title, ' : ''}the worst condition, every missing item and every kind of edition.`].join('\n');
 }
 
 // moveWarning is what moving a unit into the copy at index to would lose, or null: moving the
@@ -270,7 +324,7 @@ export function removalWarning(copies: Copy[], next: string[]): string | null {
   if (!gone.length) return null;
   const removed = [...new Set(gone.flatMap((c) => c.units))];
   return [`Remove ${removed.join(', ')}? ${gone.length === 1 ? 'Its copy is lost' : 'Their copies are lost'}, with what ${gone.length === 1 ? 'it records' : 'they record'}:`,
-    ...gone.map(describe)].join('\n');
+    ...gone.map((c) => describe(c))].join('\n');
 }
 
 // heldOnlyDigitally tells whether a copy is held only in digital formats, so it has no

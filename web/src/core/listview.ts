@@ -9,6 +9,7 @@ import { countriesText } from './countries.js';
 import { CONSUMED_LABEL, label, valueLabel } from './labels.js';
 import { columns, copiesBy, copiesByFormats, formatField, openEntriesFor, schema } from './model.js';
 import { state } from './state.js';
+import { printedTitles, shownTitle } from './titles.js';
 
 // ListFilter is one list filter of the URL: the values asked for and whether an item must
 // have all of them (otherwise any).
@@ -69,10 +70,13 @@ export const PAGE_SIZES = [50, 100, 250, 500];
 export const DEFAULT_SIZE = 100;
 
 // fields the search box looks in when none is chosen
-const DEFAULT_SEARCH = ['id', 'original_title', 'edition_title', 'creator', 'actors', 'countries', 'tags', 'genre', 'notes'];
+const DEFAULT_SEARCH = ['id', 'original_title', 'printed_title', 'creator', 'actors', 'countries', 'tags', 'genre', 'notes'];
 
 // searchText is a field as the search box sees it: countries also by their names (ADR-0020).
-const searchText = (item: Item, field: string): string => (field === 'countries' ? countriesText(item[field]) : item[field] ?? '');
+// the printed title is searched as the titles of the copies, without their prefixes (media-shelf
+// ADR-0030), the countries by their names
+const searchText = (item: Item, field: string): string =>
+  field === 'countries' ? countriesText(item[field]) : field === 'printed_title' ? printedTitles(item).join(' ') : item[field] ?? '';
 
 // column types that hold text worth searching (not booleans, numbers or dates)
 const SEARCHABLE_TYPES = new Set(['id', 'text', 'list', 'isbn', 'enum']);
@@ -99,7 +103,7 @@ export function searchedFields(media: string, vs: ListView): string[] {
 export function tableColumns(media: string): [key: string, title: string][] {
   const format = formatField(media);
   return [
-    ['id', 'Id'], ['edition_title', 'Title'], ['creator', label(media, 'creator')], ['release_date', 'Year'],
+    ['id', 'Id'], ['printed_title', 'Title'], ['creator', label(media, 'creator')], ['release_date', 'Year'],
     [format, format === 'formats' ? 'Formats' : 'Platform'], ['consumed', CONSUMED_LABEL[media] || 'Consumed'],
     ['reviewed', 'Rev.'],
   ];
@@ -218,8 +222,10 @@ export function matches(item: Item, vs: ListView, searched: string[], inQueue: (
 
 // sortItems returns a sorted copy: dates as written (they sort as text), everything else
 // without accents or case; dir is 1 (ascending) or -1.
+// The title column sorts by the title a row is shown by (media-shelf ADR-0030).
 export function sortItems(items: Item[], key: string, dir: 1 | -1): Item[] {
-  const value = key === 'release_date' ? (it: Item) => it[key] || '' : (it: Item) => fold(it[key]);
+  const value = key === 'release_date' ? (it: Item) => it[key] || ''
+    : key === 'printed_title' ? (it: Item) => fold(shownTitle(it)) : (it: Item) => fold(it[key]);
   return items.slice().sort((a, b) => {
     const x = value(a), y = value(b);
     return (x < y ? -1 : x > y ? 1 : 0) * dir;

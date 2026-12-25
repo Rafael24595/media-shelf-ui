@@ -22,7 +22,7 @@
       "description": "Title of the original release in its original language (romanized for non-Latin scripts)"
     },
     {
-      "name": "edition_title",
+      "name": "printed_title",
       "type": "text",
       "required": true,
       "description": "Title as printed on the owned copy, standard capitalization, without the kind of edition that edition_types records; with copies of different editions, the title they share (ADR-0024)"
@@ -784,7 +784,7 @@
   },
   "identifying_fields": [
     "original_title",
-    "edition_title",
+    "printed_title",
     "creator",
     "release_date",
     "formats"
@@ -950,7 +950,7 @@
         "name": "edition",
         "type": "text",
         "required": false,
-        "description": "A particular edition, free text (not edition_title)"
+        "description": "A particular edition, free text (not printed_title)"
       },
       {
         "name": "links",

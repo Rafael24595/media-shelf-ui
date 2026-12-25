@@ -34,7 +34,7 @@ func writeProposal(t *testing.T, b *Box, id string, extra string) {
   "x_reviewer_data": {"keep": "me"},
   "proposal": {"by": "test", "summary": "s", "operations": [
     {"op": "add_row", "media": "movie", "ref": "t1",
-     "fields": {"original_title": "Tremors 2: Aftershocks", "edition_title": "Temblores 2", "formats": "DVD", "consumed": "false", "reviewed": "false"},
+     "fields": {"original_title": "Tremors 2: Aftershocks", "printed_title": "Temblores 2", "formats": "DVD", "consumed": "false", "reviewed": "false"},
      "why": "on the back"},
     {"op": "update_entry", "id": "REV-0003", "changes": {
        "status": {"from": "open", "to": "resolved"},
@@ -42,7 +42,7 @@ func writeProposal(t *testing.T, b *Box, id string, extra string) {
        "related_ids": {"from": "", "to": "${t1}"}}},
     {"op": "update_row", "media": "movie", "id": "MOV-0001", "changes": {"notes": {"from": "something else", "to": "x"}}},
     {"op": "add_row", "media": "spaceship", "fields": {"a": "b"}},
-    {"op": "add_row", "media": "movie", "ref": "bad", "fields": {"original_title": "No formats", "edition_title": "No formats", "consumed": "false", "reviewed": "false"}},
+    {"op": "add_row", "media": "movie", "ref": "bad", "fields": {"original_title": "No formats", "printed_title": "No formats", "consumed": "false", "reviewed": "false"}},
     {"op": "update_row", "media": "movie", "id": "${bad}", "changes": {"notes": {"from": "", "to": "never"}}}
     ` + extra + `
   ]}
@@ -290,7 +290,7 @@ func TestAProposalLeavesRowsUnreviewed(t *testing.T) {
   "contract": "media-shelf-request/1", "id": "` + id + `", "kind": "review", "status": "proposed",
   "created": "2026-12-12T13:00:00+01:00", "photos": [], "entries": [],
   "proposal": {"by": "test", "summary": "s", "operations": [
-    {"op": "add_row", "media": "movie", "fields": {"original_title": "Tremors", "edition_title": "Temblores", "formats": "DVD", "consumed": "false", "reviewed": "true"}},
+    {"op": "add_row", "media": "movie", "fields": {"original_title": "Tremors", "printed_title": "Temblores", "formats": "DVD", "consumed": "false", "reviewed": "true"}},
     {"op": "update_row", "media": "movie", "id": "MOV-0002", "changes": {"notes": {"from": "", "to": "A new detail"}}},
     {"op": "update_row", "media": "movie", "id": "MOV-0004", "changes": {"reviewed": {"from": "true", "to": "true"}, "notes": {"from": "", "to": "x"}}}
   ]}
@@ -387,7 +387,7 @@ func TestBusyCountsOnlyActiveRequests(t *testing.T) {
 func TestDuplicateRowsAreReported(t *testing.T) {
 	st := testStore(t)
 	row := func(title, date string) string {
-		return `{"op": "add_row", "media": "movie", "fields": {"original_title": "` + title + `", "edition_title": "x", "formats": "DVD", "release_date": "` + date + `", "consumed": "false", "reviewed": "false"}}`
+		return `{"op": "add_row", "media": "movie", "fields": {"original_title": "` + title + `", "printed_title": "x", "formats": "DVD", "release_date": "` + date + `", "consumed": "false", "reviewed": "false"}}`
 	}
 	b := New(t.TempDir())
 	id := "REQ-20261213-190000"

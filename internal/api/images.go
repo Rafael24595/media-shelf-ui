@@ -6,6 +6,7 @@ package api
 import (
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"strconv"
 
@@ -18,6 +19,7 @@ import (
 	"media-shelf-ui/internal/images"
 	"media-shelf-ui/internal/photos"
 	"media-shelf-ui/internal/store"
+	"media-shelf-ui/internal/validate"
 )
 
 // item checks that the row named in the path exists, so no folder is made for a typo.
@@ -187,7 +189,7 @@ func (s *server) coverCandidates(_ http.ResponseWriter, r *http.Request, _ *rout
 	if err != nil {
 		return failure(err)
 	}
-	groups, err := s.covers.Find(r.Context(), r.PathValue("media"), row)
+	groups, err := s.covers.Find(r.Context(), r.PathValue("media"), s.withPrintedTitle(r.PathValue("media"), row))
 	if err != nil {
 		log.Warningf("covers: %v", err)
 		return result.JsonErr(http.StatusBadGateway, errorResponse{Error: "cover lookup failed", Message: err.Error()})
@@ -276,4 +278,28 @@ func expected(r *http.Request) (int64, error) {
 		return 0, &store.BadRequestError{Msg: "v must be the image's modification time in milliseconds"}
 	}
 	return n, nil
+}
+
+// withPrintedTitle gives the cover sources, which look for an item by its original title and
+// then by its printed title, a title printed on one of its copies: with titles per copy
+// (media-shelf ADR-0030) printed_title holds them all, prefixed, the first one other than the
+// original is looked for.
+func (s *server) withPrintedTitle(media string, row map[string]string) map[string]string {
+	sch, err := s.st.Schema()
+	if err != nil {
+		return row
+	}
+	mt, ok := sch.MediaTypes[media]
+	if !ok {
+		return row
+	}
+	out := maps.Clone(row)
+	out["printed_title"] = row["original_title"]
+	for _, t := range validate.PrintedTitles(mt, row) {
+		if t != row["original_title"] {
+			out["printed_title"] = t
+			break
+		}
+	}
+	return out
 }

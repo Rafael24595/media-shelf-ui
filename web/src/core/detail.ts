@@ -9,7 +9,7 @@ import { copiesByFormats } from './model.js';
 
 // HEAD are the fields the page's head shows, not its sections: what names the item, its
 // year, creator, platform or formats, its synopsis, the favourite and the rating.
-export const HEAD = new Set(['id', 'original_title', 'edition_title', 'synopsis', 'release_date', 'creator', 'platform', 'formats', 'favorite', 'rating']);
+export const HEAD = new Set(['id', 'original_title', 'printed_title', 'synopsis', 'release_date', 'creator', 'platform', 'formats', 'favorite', 'rating']);
 // COPY are shown by the copies, after the sections.
 const COPY = new Set(['condition', 'missing_items', 'edition_types']);
 

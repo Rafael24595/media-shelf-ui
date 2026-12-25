@@ -97,14 +97,14 @@ func TestCreateAssignsNextIDAndRejectsDuplicates(t *testing.T) {
 	require.Nil(t, err)
 	c, err := st.List("book")
 	require.Nil(t, err)
-	fields := map[string]string{"original_title": "Dune", "edition_title": "Dune", "formats": "Paperback", "release_date": "1965"}
+	fields := map[string]string{"original_title": "Dune", "printed_title": "Dune", "formats": "Paperback", "release_date": "1965"}
 	item, v, err := st.Create("book", c.Version, fields)
 	require.Nil(t, err)
 	want := nextID(c.Items, "BOK")
 	assert.Equal(t, want, item["id"])
 	assert.Equal(t, "false", item["reviewed"])
 	assert.Equal(t, "false", item["consumed"])
-	_, _, err = st.Create("book", v, map[string]string{"original_title": "dune", "edition_title": "Dune", "formats": "Hardcover", "release_date": "1965-08-01"})
+	_, _, err = st.Create("book", v, map[string]string{"original_title": "dune", "printed_title": "Dune", "formats": "Hardcover", "release_date": "1965-08-01"})
 	assert.ErrorType[*ValidationError](t, err, "duplicate title accepted")
 }
 
@@ -165,7 +165,7 @@ func TestHoldWritesRefusesWritesUntilReleased(t *testing.T) {
 	release := st.HoldWrites()
 	_, err = st.List("movie")
 	assert.Nil(t, err, "reads go on while writes are held")
-	_, _, err = st.Create("movie", c.Version, map[string]string{"original_title": "X", "edition_title": "X", "consumed": "false", "reviewed": "false"})
+	_, _, err = st.Create("movie", c.Version, map[string]string{"original_title": "X", "printed_title": "X", "consumed": "false", "reviewed": "false"})
 	assert.ErrorIs(t, ErrSyncing, err)
 	_, _, err = st.CreateQueue(q.Version, map[string]string{"reason": "needs_check", "description": "d", "question": "q"})
 	assert.ErrorIs(t, ErrSyncing, err)

@@ -6,6 +6,7 @@ import { plural, REQ_STATUS, STATUS_LABELS } from './labels.js';
 import { schema } from './model.js';
 import { state } from './state.js';
 import { itemHref } from './urls.js';
+import { shownTitle } from './titles.js';
 
 const use = (u: { id: string; status: string }, labels: Record<string, string>): string => `${u.id} (${(labels[u.status] || u.status).toLowerCase()})`;
 
@@ -72,5 +73,5 @@ export const FOLDER_NAMES: Record<string, string> = {
 export function deletedFrom(d: DeletedImage): { text: string; href: string | null } {
   const media = Object.entries(schema().media_types).find(([, mt]) => d.id.startsWith(mt.id_prefix + '-'))?.[0];
   const item = media ? state.data[media]?.items.find((it) => it.id === d.id) : undefined;
-  return { text: item ? `From ${d.id} · ${item.edition_title || item.original_title || ''}` : `From ${d.id}`, href: media && item ? itemHref(media, d.id) : null };
+  return { text: item ? `From ${d.id} · ${shownTitle(item, media)}` : `From ${d.id}`, href: media && item ? itemHref(media, d.id) : null };
 }

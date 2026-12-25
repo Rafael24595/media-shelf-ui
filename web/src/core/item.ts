@@ -36,9 +36,10 @@ export interface FormSection { title: string; columns: Column[] }
 // The item form goes in sections (ADR-0032): the edition in hand, what the work is, what is
 // personal and the state of the copy. Content takes every column not named here, so a new
 // column of the schema shows up in the form without changing this list.
-const EDITION = ['id', 'original_title', 'edition_title', 'formats', 'platform', 'isbn', 'publisher'];
+const EDITION = ['id', 'original_title', 'formats', 'platform', 'isbn', 'publisher'];
 const PERSONAL = ['consumed', 'rating', 'favorite', 'tags', 'notes', 'reviewed'];
-const COPY = ['condition', 'missing_items', 'edition_types'];
+// the printed title is each copy's (media-shelf ADR-0030, ADR-0031)
+const COPY = ['printed_title', 'condition', 'missing_items', 'edition_types'];
 
 // formSections are the sections of a media type's form, in the order shown, without the
 // empty ones; the columns keep the schema's order inside each, but for the personal ones,
@@ -51,7 +52,8 @@ export function formSections(media: string): FormSection[] {
   const copy = copiesByFormats(media) ? COPY : [...COPY, 'formats'];
   const named = new Set([...edition, ...PERSONAL, ...copy]);
   const sections: FormSection[] = [
-    { title: 'Edition', columns: cols.filter((c) => edition.includes(c.name)) },
+    // what the item is and is owned in; 'edition' is left to the kinds of edition of a copy
+    { title: 'Item', columns: cols.filter((c) => edition.includes(c.name)) },
     { title: 'Content', columns: cols.filter((c) => !named.has(c.name)) },
     { title: 'Personal', columns: cols.filter((c) => PERSONAL.includes(c.name)).sort((a, b) => PERSONAL.indexOf(a.name) - PERSONAL.indexOf(b.name)) },
     { title: 'Copy', columns: cols.filter((c) => copy.includes(c.name)) },

@@ -7,6 +7,7 @@ import { label, MEDIA_SINGULAR, OP_STATUS, plural, REASON_LABELS, REQ_KIND, REQ_
 import { findItem } from './model.js';
 import { state } from './state.js';
 import { wantedEdition } from './wishlist.js';
+import { shownTitle } from './titles.js';
 
 // Activity is what a request with its reviewer shows on its card (reviewerActivity); '' for
 // one that is not with its reviewer.
@@ -273,15 +274,16 @@ function describe(op: Operation): OperationDescription {
     case 'add_row': {
       // a new row is never reviewed, whatever the proposal says (ADR-0036): not worth a line
       const { reviewed: _, ...f } = op.fields || {};
-      const detail = [f.original_title && f.original_title !== f.edition_title ? f.original_title : '', f.formats || f.platform || ''];
+      const named = shownTitle({ id: '', ...f }, op.media);
+      const detail = [f.original_title && f.original_title !== named ? f.original_title : '', f.formats || f.platform || ''];
       return {
-        ...d, verb: `Add ${media.toLowerCase()}: `, title: f.edition_title || '(untitled)',
+        ...d, verb: `Add ${media.toLowerCase()}: `, title: named || '(untitled)',
         detail: detail.filter(Boolean).map((x) => ` · ${x}`).join(''), fields: fields(f, rowLabel),
       };
     }
     case 'update_row': {
       const it = findItem(op.id ?? '')?.item;
-      const title = it ? ` · ${it.edition_title}` : '';
+      const title = it ? ` · ${shownTitle(it)}` : '';
       // photos alone are linked to the row, which stays as it is (media-shelf ADR-0027)
       if (!Object.keys(op.changes ?? {}).length && op.photos?.length) {
         return { ...d, verb: `Link photos to ${op.id}`, title, detail: ` · ${op.photos.join(', ')}` };

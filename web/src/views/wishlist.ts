@@ -23,6 +23,7 @@ import {
 import { openItem } from './item.js';
 import { renderNav } from './nav.js';
 import { requestForm } from './proposals.js';
+import { shownTitle } from '../core/titles.js';
 
 // options fills a select from [value, text] pairs, choosing selected
 function options(fragment: Fragment, select: string, pairs: [value: string, text: string][], selected: string): void {
@@ -77,14 +78,14 @@ export function renderWishlist(): void {
       .text('edition', wantedEdition(w)).show('edition-row', wantedEdition(w) !== '')
       .show('links-row', list(w.links).length > 0)
       .text('notes', w.notes).show('notes-row', Boolean(w.notes))
-      .text('acquired', bought ? `${w.acquired_id} · ${bought.item.edition_title}` : w.acquired_id)
+      .text('acquired', bought ? `${w.acquired_id} · ${shownTitle(bought.item, bought.media)}` : w.acquired_id)
       .href('acquired', bought ? itemHref(bought.media, bought.item.id) : '#')
       .show('acquired-row', Boolean(w.acquired_id));
     for (const link of list(w.links)) card.add('links', 'link', (l) => l.text('a', siteOf(link)).href('a', link).attr('a', 'title', link));
     for (const id of owned) {
       const found = findItem(id);
       card.add('owned', 'owned-item', (o) => o
-        .text('link', found ? `${id} · ${found.item.edition_title}` : id).href('link', found ? itemHref(found.media, id) : '#')
+        .text('link', found ? `${id} · ${shownTitle(found.item, found.media)}` : id).href('link', found ? itemHref(found.media, id) : '#')
         .on('close', 'click', () => {
           if (confirm(`Close ${w.id} as acquired with ${id}?`)) patchWish(w, { status: 'acquired', acquired_id: id }, `${w.id} closed with ${id}`);
         }));

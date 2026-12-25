@@ -131,12 +131,12 @@ export function changeMedia(draft: Fields, media: string): string[] {
 }
 
 // acquirePrefill is the new item a purchase starts from: what the wish knows of the work,
-// its format and platform when it names exactly one, and its edition as the edition title.
+// its format and platform when it names exactly one, and its edition as the printed title.
 export function acquirePrefill(w: Fields): Fields {
   const prefill: Fields = {};
   for (const k of ['original_title', 'creator', 'release_date']) if (w[k]) prefill[k] = w[k] ?? '';
   for (const k of ['formats', 'platform']) if (list(w[k]).length === 1) prefill[k] = w[k] ?? '';
-  if (w.edition) prefill.edition_title = w.edition;
+  if (w.edition) prefill.printed_title = w.edition;
   return prefill;
 }
 

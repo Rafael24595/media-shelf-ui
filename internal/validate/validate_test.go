@@ -45,7 +45,7 @@ func TestManifest(t *testing.T) {
 func TestCheckRowRules(t *testing.T) {
 	s := loadSchema(t)
 	row := map[string]string{
-		"id": "MOV-0001", "original_title": "X", "edition_title": "X", "formats": "DVD|Laser",
+		"id": "MOV-0001", "original_title": "X", "printed_title": "X", "formats": "DVD|Laser",
 		"release_date": "1999-02-30", "consumed": "false", "reviewed": "false", "condition": "3",
 		"missing_items": "manual|other", "rating": "8", "genre": "comedy|history", "tags": "spielberg|box-set|comedy",
 	}
@@ -72,7 +72,7 @@ func TestCheckRowRules(t *testing.T) {
 func TestCountries(t *testing.T) {
 	s := loadSchema(t)
 	issues := func(media, countries string) []string {
-		row := map[string]string{"id": "MOV-0001", "original_title": "X", "edition_title": "X", "formats": "DVD",
+		row := map[string]string{"id": "MOV-0001", "original_title": "X", "printed_title": "X", "formats": "DVD",
 			"consumed": "false", "reviewed": "false", "countries": countries}
 		if media == "book" {
 			row["id"], row["formats"] = "BOK-0001", "Paperback"
@@ -99,7 +99,7 @@ func TestCountries(t *testing.T) {
 func TestTechnicalBooksFollowTheBookRules(t *testing.T) {
 	s := loadSchema(t)
 	issues := func(media, isbn, pages string) []string {
-		row := map[string]string{"id": "TEC-0001", "original_title": "X", "edition_title": "X", "formats": "Paperback",
+		row := map[string]string{"id": "TEC-0001", "original_title": "X", "printed_title": "X", "formats": "Paperback",
 			"consumed": "false", "reviewed": "false", "isbn": isbn, "pages": pages}
 		var out []string
 		for _, i := range CheckRow(s, media, row, "x.csv", 2) {
@@ -114,7 +114,7 @@ func TestTechnicalBooksFollowTheBookRules(t *testing.T) {
 		"error pages: '0' must be a positive integer",
 	}, issues("technical_book", "978-0132350884", "0"))
 
-	row := map[string]string{"id": "TEC-0001", "original_title": "X", "edition_title": "X", "formats": "DVD",
+	row := map[string]string{"id": "TEC-0001", "original_title": "X", "printed_title": "X", "formats": "DVD",
 		"consumed": "false", "reviewed": "false"}
 	got := CheckRow(s, "technical_book", row, "x.csv", 2)
 	require.Size(t, 1, got, "the formats are the book ones")
@@ -123,7 +123,7 @@ func TestTechnicalBooksFollowTheBookRules(t *testing.T) {
 
 func TestNationalitiesAreNoLongerTags(t *testing.T) {
 	s := loadSchema(t)
-	row := map[string]string{"id": "MOV-0001", "original_title": "X", "edition_title": "X", "formats": "DVD",
+	row := map[string]string{"id": "MOV-0001", "original_title": "X", "printed_title": "X", "formats": "DVD",
 		"consumed": "false", "reviewed": "false", "tags": "spanish-cinema|french|hollywood"}
 	var got []string
 	for _, i := range CheckRow(s, "movie", row, "movies.csv", 2) {
@@ -141,7 +141,7 @@ func writeManifest(t *testing.T, dir, version string) {
 func TestCopies(t *testing.T) {
 	s := loadSchema(t)
 	issues := func(formats, condition, missing string) []string {
-		row := map[string]string{"id": "MOV-0001", "original_title": "X", "edition_title": "X", "formats": formats,
+		row := map[string]string{"id": "MOV-0001", "original_title": "X", "printed_title": "X", "formats": formats,
 			"consumed": "false", "reviewed": "false", "condition": condition, "missing_items": missing}
 		var out []string
 		for _, i := range CheckRow(s, "movie", row, "movies.csv", 2) {
@@ -218,7 +218,7 @@ func TestCopies(t *testing.T) {
 func TestGameCopiesByPlatform(t *testing.T) {
 	s := loadSchema(t)
 	issues := func(platform, formats, condition, missing, kinds string) []string {
-		row := map[string]string{"id": "GAM-0001", "original_title": "X", "edition_title": "X", "formats": formats, "platform": platform,
+		row := map[string]string{"id": "GAM-0001", "original_title": "X", "printed_title": "X", "formats": formats, "platform": platform,
 			"consumed": "false", "reviewed": "false", "condition": condition, "missing_items": missing, "edition_types": kinds}
 		var out []string
 		for _, i := range CheckRow(s, "video_game", row, "video_games.csv", 2) {
@@ -278,7 +278,7 @@ func TestGameCopiesByPlatform(t *testing.T) {
 	}
 
 	// movies: kinds by their formats; a games-only kind warns
-	row := map[string]string{"id": "MOV-0001", "original_title": "X", "edition_title": "X", "formats": "DVD|Blu-ray",
+	row := map[string]string{"id": "MOV-0001", "original_title": "X", "printed_title": "X", "formats": "DVD|Blu-ray",
 		"consumed": "false", "reviewed": "false", "edition_types": "Blu-ray:steelbook"}
 	assert.Empty(t, CheckRow(s, "movie", row, "movies.csv", 2))
 	row["edition_types"] = "goty"
@@ -292,7 +292,7 @@ func TestGameCopiesByPlatform(t *testing.T) {
 func TestFavorite(t *testing.T) {
 	s := loadSchema(t)
 	row := func(fav string) map[string]string {
-		return map[string]string{"id": "MOV-0001", "original_title": "X", "edition_title": "X", "formats": "DVD", "consumed": "false", "reviewed": "false", "favorite": fav}
+		return map[string]string{"id": "MOV-0001", "original_title": "X", "printed_title": "X", "formats": "DVD", "consumed": "false", "reviewed": "false", "favorite": fav}
 	}
 	for fav, want := range map[string]string{"true": "", "": "", "false": "", "yes": "favorite: 'yes' must be 'true', 'false' or empty"} {
 		var got []string
@@ -307,4 +307,79 @@ func TestFavorite(t *testing.T) {
 			assert.Equal(t, want, strings.Join(got, ";"), fav)
 		}
 	}
+}
+
+// The titles of the copies (media-shelf ADR-0030): one for every copy, or each copy's own.
+func TestPrintedTitlesPerCopy(t *testing.T) {
+	s := loadSchema(t)
+	issues := func(media string, fields map[string]string) []string {
+		row := map[string]string{"original_title": "X", "consumed": "false", "reviewed": "false"}
+		for k, v := range fields {
+			row[k] = v
+		}
+		var out []string
+		for _, i := range CheckRow(s, media, row, "data.csv", 2) {
+			if i.Field == "printed_title" {
+				out = append(out, i.Severity+" "+i.Message)
+			}
+		}
+		return out
+	}
+	movie := func(formats, condition, title string) map[string]string {
+		return map[string]string{"id": "MOV-0001", "formats": formats, "condition": condition, "printed_title": title}
+	}
+	clean := []struct {
+		name   string
+		media  string
+		fields map[string]string
+	}{
+		{"one title for every copy, its own colon kept", "movie", movie("DVD|Blu-ray", "DVD:3|Blu-ray:5", "Gladiator: El gladiador")},
+		{"two Blu-rays in other languages", "movie", movie("Blu-ray", "Blu-ray:4|Blu-ray#2:5", "Blu-ray:Der Polarexpress|Blu-ray#2:Polar Express")},
+		{"copies named by the titles only", "movie", movie("DVD|Blu-ray", "3", "DVD:Rocky|Blu-ray:Rocky: Edición coleccionista")},
+		{"a game's platforms", "video_game", map[string]string{"id": "VID-0001", "platform": "PS3|PS4", "formats": "Physical", "printed_title": "PS3:Uncharted: El tesoro de Drake|PS4:Uncharted: Colección Nathan Drake"}},
+	}
+	for _, c := range clean {
+		assert.Empty(t, issues(c.media, c.fields), c.name)
+	}
+	broken := []struct {
+		name   string
+		fields map[string]string
+		want   string
+	}{
+		{"a pipe in a title", movie("DVD", "3", "Rocky|Rocky II"),
+			"error printed_title: a title never contains '|'; titles of different copies are each prefixed with their copy (DVD:Title|Blu-ray:Other title)"},
+		{"prefixed and unprefixed mixed", movie("DVD|Blu-ray", "", "DVD:Rocky|Rocky"),
+			"error printed_title: either every title names its copy (DVD:Title) or none does"},
+		{"a copy that is not the row's reads as a title", movie("DVD|Blu-ray", "", "VHS:Rocky|DVD:Rocky II"),
+			"error printed_title: either every title names its copy (DVD:Title) or none does"},
+		{"a single copy prefixed", movie("DVD", "3", "DVD:Rocky"),
+			"error printed_title: a row with a single copy has one title, unprefixed"},
+		{"the same title on every copy", movie("DVD|Blu-ray", "", "DVD:Rocky|Blu-ray:Rocky"),
+			"error printed_title: every copy has the same title; write it once, unprefixed"},
+		{"a copy without a title", movie("DVD|Blu-ray|4K UHD", "", "DVD:Rocky|Blu-ray:Rocky II"),
+			"error printed_title: copy '4K UHD' has no title; with titles per copy, every copy has one"},
+		{"a numbered copy without a title", movie("Blu-ray", "Blu-ray:4|Blu-ray#2:5", "Blu-ray:Der Polarexpress"),
+			"error printed_title: copy 'Blu-ray#2' has no title; with titles per copy, every copy has one"},
+		{"two titles for a copy", movie("DVD|Blu-ray", "", "DVD:Rocky|DVD:Rocky II|Blu-ray:Rocky"),
+			"error printed_title: copy 'DVD' has more than one title"},
+		{"an empty title", movie("DVD|Blu-ray", "", "DVD:|Blu-ray:Rocky"),
+			"error printed_title: copy 'DVD' has an empty title"},
+		{"titles that disagree with the copies", movie("Blu-ray|4K UHD", "Blu-ray+4K UHD:5", "Blu-ray:A|4K UHD:B"),
+			"error printed_title: 'Blu-ray' is in copies 'Blu-ray+4K UHD' and 'Blu-ray'"},
+	}
+	for _, c := range broken {
+		assert.Inside(t, c.want, issues("movie", c.fields), c.name)
+	}
+}
+
+func TestPrintedTitles(t *testing.T) {
+	s := loadSchema(t)
+	mt := s.MediaTypes["movie"]
+	titles := func(formats, title string) []string {
+		return PrintedTitles(mt, map[string]string{"formats": formats, "printed_title": title})
+	}
+	assert.DeepEqual(t, []string{"Gladiator: El gladiador"}, titles("DVD|Blu-ray", "Gladiator: El gladiador"))
+	assert.DeepEqual(t, []string{"Der Polarexpress", "Polar Express"}, titles("Blu-ray", "Blu-ray:Der Polarexpress|Blu-ray#2:Polar Express"))
+	assert.DeepEqual(t, []string{"Rocky"}, titles("DVD|Blu-ray", "DVD:Rocky|Blu-ray:Rocky"), "each once")
+	assert.Empty(t, titles("DVD", ""))
 }

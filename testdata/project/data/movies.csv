@@ -1,4 +1,4 @@
-id,original_title,edition_title,synopsis,genre,creator,formats,release_date,consumed,condition,missing_items,rating,tags,notes,reviewed,countries,edition_types,actors
+id,original_title,printed_title,synopsis,genre,creator,formats,release_date,consumed,condition,missing_items,rating,tags,notes,reviewed,countries,edition_types,actors
 MOV-0001,The Bridges of Madison County,Los puentes de Madison,"A lonely Iowa farm wife has a brief, life-changing affair with a travelling National Geographic photographer.",romance|drama,Clint Eastwood,DVD|Blu-ray,1995,false,,,,classic,,false,,,
 MOV-0002,Finding Forrester,Descubriendo a Forrester,A gifted Bronx teenager forms an unlikely friendship with a reclusive novelist who mentors his writing.,drama,Gus Van Sant,DVD,2000,false,,,,mentorship|writing,,false,,,
 MOV-0003,Forrest Gump,Forrest Gump,A kind-hearted man with a low IQ drifts through decades of American history while never forgetting his childhood love.,drama|romance|comedy,Robert Zemeckis,DVD,1994,false,,,,classic|oscar-winner,Spine: Edición especial de coleccionista,false,,,

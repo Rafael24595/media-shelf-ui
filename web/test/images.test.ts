@@ -85,11 +85,11 @@ test('the cover preview goes beside the title, inside the window', () => {
 });
 
 test('coverQuery asks for the title as owned, its year and cover, not the format', () => {
-  assert.equal(coverQuery({ edition_title: 'Gladiator: El gladiador', original_title: 'Gladiator', release_date: '2000-05-05' }), '"Gladiator: El gladiador" 2000 cover');
+  assert.equal(coverQuery({ printed_title: 'Gladiator: El gladiador', original_title: 'Gladiator', release_date: '2000-05-05' }), '"Gladiator: El gladiador" 2000 cover');
 });
 
 test('coverQuery asks for a game as for a film: no platform', () => {
-  assert.equal(coverQuery({ edition_title: 'Fallout 3', release_date: '2008' }), '"Fallout 3" 2008 cover');
+  assert.equal(coverQuery({ printed_title: 'Fallout 3', release_date: '2008' }), '"Fallout 3" 2008 cover');
 });
 
 test('coverQuery falls back to the original title, and searches even with nothing known', () => {
@@ -98,7 +98,7 @@ test('coverQuery falls back to the original title, and searches even with nothin
 });
 
 test('coverSearchURL puts the query, encoded, where the configured address says', () => {
-  assert.equal(coverSearchURL('https://www.google.com/search?tbm=isch&tbs=isz:l&q={query}', { edition_title: 'Kill Bill: Vol. 2 & más', release_date: '2004' }),
+  assert.equal(coverSearchURL('https://www.google.com/search?tbm=isch&tbs=isz:l&q={query}', { printed_title: 'Kill Bill: Vol. 2 & más', release_date: '2004' }),
     'https://www.google.com/search?tbm=isch&tbs=isz:l&q=%22Kill%20Bill%3A%20Vol.%202%20%26%20m%C3%A1s%22%202004%20cover');
   assert.equal(coverSearchURL('https://x/{query}/{query}', { original_title: 'A' }), 'https://x/%22A%22%20cover/%22A%22%20cover', 'every {query}');
 });

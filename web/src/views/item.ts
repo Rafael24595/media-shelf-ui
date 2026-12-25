@@ -16,6 +16,7 @@ import { columns, copiesBy, loaded, openEntriesFor, vocab } from '../core/model.
 import { state } from '../core/state.js';
 import { render } from '../core/template.js';
 import { currentURL, detailHref, slugOf } from '../core/urls.js';
+import { shownTitle } from '../core/titles.js';
 
 // openItem shows the form of an item, or an empty one when id is null. Options for new
 // items: title (extra text for the title), prefill (initial values), onCreated(item) (awaited
@@ -50,7 +51,7 @@ export function openItem(media: string, id: string | null, opts: ItemOptions = {
   // against the copy in hand; only while it is not reviewed (media-shelf ADR-0023)
   const reviewedBtn = original?.reviewed === 'true' ? null
     : el('button', { title: 'Save the changes and mark the row reviewed: checked against your copy', onclick: () => save(false, true) }, original ? 'Save as reviewed' : 'Create as reviewed');
-  openDrawer(original ? `${original.id} · ${original.edition_title}` : `New · ${MEDIA_LABELS[media]}${opts.title ? ' ' + opts.title : ''}`,
+  openDrawer(original ? `${original.id} · ${shownTitle(original, media)}` : `New · ${MEDIA_LABELS[media]}${opts.title ? ' ' + opts.title : ''}`,
     [],
     [saveBtn, reviewedBtn, againBtn, el('button', { onclick: () => closeDrawer() }, 'Cancel'), el('span', { class: 'spacer' }),
       original ? el('span', { class: 'sub' }, original.reviewed === 'true' ? '✓ reviewed' : 'not reviewed') : null,

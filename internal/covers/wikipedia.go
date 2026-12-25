@@ -39,8 +39,8 @@ var wikipediaKinds = map[string]string{"movie": "film", "series": "television se
 func (s *wikipedia) find(ctx context.Context, w *web, media string, item map[string]string) ([]Candidate, error) {
 	kind := wikipediaKinds[media]
 	found, err := s.search(ctx, w, strings.TrimSpace(item["original_title"]+" "+year(item)+" "+kind))
-	if err == nil && len(found) == 0 && item["edition_title"] != item["original_title"] {
-		found, err = s.search(ctx, w, strings.TrimSpace(item["edition_title"]+" "+year(item)+" "+kind))
+	if err == nil && len(found) == 0 && item["printed_title"] != item["original_title"] {
+		found, err = s.search(ctx, w, strings.TrimSpace(item["printed_title"]+" "+year(item)+" "+kind))
 	}
 	return found, err
 }

@@ -119,7 +119,7 @@ describe('the wish form', () => {
 describe('acquirePrefill', () => {
   it('fills the new item from the wish', () => {
     assert.deepEqual(acquirePrefill(wish({ creator: 'Ridley Scott', release_date: '1979', formats: 'Blu-ray', edition: 'Alien: el octavo pasajero' })), {
-      original_title: 'Alien', creator: 'Ridley Scott', release_date: '1979', formats: 'Blu-ray', edition_title: 'Alien: el octavo pasajero',
+      original_title: 'Alien', creator: 'Ridley Scott', release_date: '1979', formats: 'Blu-ray', printed_title: 'Alien: el octavo pasajero',
     });
   });
   it('leaves the format and platform to choose when the wish names several', () => {

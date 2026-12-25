@@ -1,7 +1,9 @@
 // The Copy section of the item form (media-shelf ADR-0022, ADR-0024, ADR-0025): the condition,
 // missing items and kinds of edition of the edition, or of each of its copies once split;
 // in video games, whose copies are their platforms, also what each copy is held in. Each copy
-// can be owned again (another PS3 copy, numbered PS3 #2). The rules are in core/copies.ts.
+// can be owned again (another PS3 copy, numbered PS3 #2). Each copy has its printed title,
+// the one printed on it (media-shelf ADR-0030): the field is the copy's, not the edition's.
+// The rules are in core/copies.ts.
 
 import type { Column, Fields } from '../core/api-types.js';
 import {
@@ -20,8 +22,9 @@ export interface CopiesEditor {
   removalWarning: (next: string[]) => string | null; // what keeping only these units would lose
 }
 
-// copiesEditor edits draft.condition, draft.missing_items and draft.edition_types, and in video
-// games draft.formats; columns are the media type's, formatVocabulary its formats.
+// copiesEditor edits draft.condition, draft.missing_items, draft.edition_types and
+// draft.printed_title, and in video games draft.formats; columns are the media type's,
+// formatVocabulary its formats.
 export function copiesEditor(media: string, draft: Fields, columns: Column[], formatVocabulary: string[]): CopiesEditor {
   const col = (name: string) => columns.find((c) => c.name === name)!;
   const byFormats = copiesByFormats(media);
@@ -33,7 +36,7 @@ export function copiesEditor(media: string, draft: Fields, columns: Column[], fo
   let copies: Copy[] = readCopies(units(), draft, byFormats);
   const root = el('div', { class: 'copies' });
   const errors = el('div', { class: 'fielderr' });
-  const spread = spreadsWhole(draft, byFormats);
+  const spread = spreadsWhole(draft, byFormats, units());
 
   const save = () => Object.assign(draft, writeCopies(units(), copies, byFormats, formatVocabulary));
   // a copy held only digitally has no condition or missing pieces (media-shelf ADR-0029): the
@@ -56,7 +59,24 @@ export function copiesEditor(media: string, draft: Fields, columns: Column[], fo
     save();
     if (digital(c) !== was) draw(); // its condition and missing items come or go
   }));
+  // each copy's title (media-shelf ADR-0030), first in it; with several copies whose titles
+  // differ, a note above them says the item goes by its original title
+  const titleNote = el('div', { class: 'title-note' });
+  const sameTitles = () => new Set(copies.map((c) => c.title)).size <= 1;
+  function drawTitleNote(): void {
+    titleNote.replaceChildren(...(copies.length < 2 || sameTitles() ? [] : [
+      el('p', { class: 'sub copy-notice' }, `The copies have different titles: the item is shown by its ${label(media, 'original_title').toLowerCase()}.`)]));
+  }
+  const copyTitle = (c: Copy) => {
+    const input = el('input', { type: 'text', class: 'title-input', value: c.title, 'aria-required': 'true', oninput: (e: Event) => {
+      c.title = (e.target as HTMLInputElement).value;
+      save();
+      drawTitleNote();
+    } }) as HTMLInputElement;
+    return [el('label', { class: 'k' }, label(media, 'printed_title'), el('span', { class: 'req' }, ' *')), el('div', {}, input)];
+  };
   const fields = (c: Copy) => [
+    ...copyTitle(c),
     ...(byFormats ? [] : heldIn(c)),
     ...row(label(media, 'edition_types'), fieldControl(media, col('edition_types'), c.kinds.join('|'), (v) => { c.kinds = list(v); save(); })),
     ...(digital(c) ? [] : [
@@ -89,6 +109,7 @@ export function copiesEditor(media: string, draft: Fields, columns: Column[], fo
 
   function draw(): void {
     const us = units();
+    drawTitleNote();
     if (copies.length === 1) {
       const only = copies[0]!;
       root.replaceChildren(
@@ -113,6 +134,7 @@ export function copiesEditor(media: string, draft: Fields, columns: Column[], fo
         toast('Joined: the worst condition and every missing item were kept');
       })),
       ...notice(),
+      titleNote,
       ...copies.map((c, i) => el('div', { class: 'copy' },
         el('div', { class: 'copy-title with-action' }, `Copy ${i + 1}`, sub(c), (c.n ?? 1) > 1 ? remove(i) : another(i)),
         ...unkept(c),

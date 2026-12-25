@@ -15,6 +15,7 @@ import { columns, loaded, schema } from '../core/model.js';
 import type { Shown } from '../core/photos.js';
 import { state } from '../core/state.js';
 import { type Fragment, render } from '../core/template.js';
+import { titleBelow } from '../core/titles.js';
 import { detailHref, listHref, navigate, route } from '../core/urls.js';
 import { copiesShown, shown, title } from '../phone/show.js';
 import { openItem } from './item.js';
@@ -106,7 +107,8 @@ function drawHead(page: Fragment, media: string, item: Item): void {
   const missing = list(item.missing_items).map((x) => valueLabel('missing_items', x)).join(', ');
   page.text('heading', `${MEDIA_SINGULAR[media] ?? media} · ${item.id}`).text('title', title(item)).prop('fav', 'hidden', item.favorite !== 'true')
     .prop('missing', 'hidden', !missing).attr('missing', 'title', `Missing: ${missing}`).attr('missing', 'aria-label', `Missing: ${missing}`)
-    .text('original', item.original_title && item.original_title !== title(item) ? item.original_title : '')
+    // the original title, or the copies' own when the item goes by its original (ADR-0030)
+    .text('original', titleBelow(item, media))
     // the synopsis is the heart of the page: without one, it says so
     .text('synopsis', item.synopsis || 'No synopsis yet.').toggle('synopsis', 'none', !item.synopsis);
   for (const f of headFacts(item)) page.add('facts', 'fact', (x) => x.text('text', f));

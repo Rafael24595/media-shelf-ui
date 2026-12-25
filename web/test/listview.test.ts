@@ -16,7 +16,7 @@ const never = (_id: string) => false;
 
 describe('tableColumns', () => {
   it('shows formats for a media type without platforms', () => {
-    assert.deepEqual(tableColumns('movie').map(([k]) => k), ['id', 'edition_title', 'creator', 'release_date', 'formats', 'consumed', 'reviewed']);
+    assert.deepEqual(tableColumns('movie').map(([k]) => k), ['id', 'printed_title', 'creator', 'release_date', 'formats', 'consumed', 'reviewed']);
   });
   it('shows the platform instead for video games', () => {
     const cols = new Map(tableColumns('video_game'));
@@ -39,18 +39,18 @@ describe('listFields', () => {
 
 describe('searchFields and searchedFields', () => {
   it('offer the text columns of the media type, in schema order', () => {
-    assert.deepEqual(searchFields('movie'), ['id', 'original_title', 'edition_title', 'genre', 'creator', 'formats', 'missing_items', 'tags', 'notes', 'countries', 'actors']);
+    assert.deepEqual(searchFields('movie'), ['id', 'original_title', 'printed_title', 'genre', 'creator', 'formats', 'missing_items', 'tags', 'notes', 'countries', 'actors']);
     assert.ok(searchFields('video_game').includes('platform'));
   });
   it('search the usual fields the media type has, or the chosen ones', () => {
-    assert.deepEqual(searchedFields('movie', view('movie')), ['id', 'original_title', 'edition_title', 'creator', 'actors', 'countries', 'tags', 'genre', 'notes']);
+    assert.deepEqual(searchedFields('movie', view('movie')), ['id', 'original_title', 'printed_title', 'creator', 'actors', 'countries', 'tags', 'genre', 'notes']);
     assert.ok(!searchedFields('book', view('book')).includes('actors'), 'books have no cast');
   });
   it('leave out usual fields the media type does not have', () => {
     const schema = testSchema();
     schema.core_columns = schema.core_columns.filter((c) => c.name !== 'creator' && c.name !== 'notes');
     resetState({ schema });
-    assert.deepEqual(searchedFields('movie', view('movie')), ['id', 'original_title', 'edition_title', 'actors', 'countries', 'tags', 'genre']);
+    assert.deepEqual(searchedFields('movie', view('movie')), ['id', 'original_title', 'printed_title', 'actors', 'countries', 'tags', 'genre']);
     assert.deepEqual(searchedFields('movie', view('movie', 'in=tags&in=id')), ['tags', 'id']);
   });
 });
@@ -128,7 +128,7 @@ describe('viewState and selection', () => {
 
 describe('matches', () => {
   const item = {
-    id: 'MOV-0001', original_title: 'Alien', edition_title: 'Alien: edición especial', creator: 'Ridley Scott',
+    id: 'MOV-0001', original_title: 'Alien', printed_title: 'Alien: edición especial', creator: 'Ridley Scott',
     genre: 'Horror|Sci-Fi', tags: 'clásico', notes: '', consumed: 'true', reviewed: 'false', missing_items: 'box', formats: 'DVD',
   };
   const check = (query: string, inQueue: (id: string) => boolean = never) => {
@@ -301,9 +301,9 @@ describe('clearFilters', () => {
 
 describe('countries (ADR-0020)', () => {
   const rows = () => items(
-    { id: 'MOV-0001', edition_title: 'El día de la bestia', countries: 'ES' },
-    { id: 'MOV-0002', edition_title: 'El laberinto del fauno', countries: 'MX|ES' },
-    { id: 'MOV-0003', edition_title: 'Alien', countries: 'US|GB' },
+    { id: 'MOV-0001', printed_title: 'El día de la bestia', countries: 'ES' },
+    { id: 'MOV-0002', printed_title: 'El laberinto del fauno', countries: 'MX|ES' },
+    { id: 'MOV-0003', printed_title: 'Alien', countries: 'US|GB' },
   );
   it('are found by code or by name in the search box', () => {
     resetState({ data: { movie: rows() } });

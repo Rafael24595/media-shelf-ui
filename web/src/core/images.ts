@@ -82,13 +82,13 @@ export function previewPlace(anchor: Pick<DOMRect, 'left' | 'right' | 'top'>, w:
 }
 
 // SearchItem is what a web search for a cover needs of an item.
-export interface SearchItem { edition_title?: string; original_title?: string; release_date?: string }
+export interface SearchItem { printed_title?: string; original_title?: string; release_date?: string }
 
 // coverQuery is what a web search for an item's cover asks (ADR-0046): its title as owned,
 // quoted, its year, and "cover". Not its format nor its platform: naming them left out good
 // results more often than it picked the right edition.
 export function coverQuery(item: SearchItem): string {
-  const title = (item.edition_title || item.original_title || '').trim();
+  const title = (item.printed_title || item.original_title || '').trim();
   const year = /^\d{4}/.exec(item.release_date ?? '')?.[0] ?? '';
   return [title ? `"${title}"` : '', year, 'cover'].filter(Boolean).join(' ');
 }

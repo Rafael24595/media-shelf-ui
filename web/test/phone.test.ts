@@ -10,10 +10,10 @@ import { browse, copiesShown, fold, ordered, shown, subtitle } from '../src/phon
 import { resetState } from './fixture.js';
 
 const movies: Item[] = [
-  { id: 'MOV-0001', original_title: 'The Bridges of Madison County', edition_title: 'Los puentes de Madison', creator: 'Clint Eastwood', release_date: '1995', formats: 'DVD|Blu-ray' },
-  { id: 'MOV-0002', original_title: 'Amélie', edition_title: 'Amélie', creator: 'Jean-Pierre Jeunet', formats: 'DVD' },
+  { id: 'MOV-0001', original_title: 'The Bridges of Madison County', printed_title: 'Los puentes de Madison', creator: 'Clint Eastwood', release_date: '1995', formats: 'DVD|Blu-ray' },
+  { id: 'MOV-0002', original_title: 'Amélie', printed_title: 'Amélie', creator: 'Jean-Pierre Jeunet', formats: 'DVD' },
 ];
-const games: Item[] = [{ id: 'GAM-0001', original_title: 'Madison', edition_title: 'Madison', creator: 'Bloodious Games', formats: 'Physical' }];
+const games: Item[] = [{ id: 'GAM-0001', original_title: 'Madison', printed_title: 'Madison', creator: 'Bloodious Games', formats: 'Physical' }];
 const wishes: Item[] = [{ id: 'WSH-0001', media_type: 'movie', original_title: 'Madison Avenue', creator: '' }];
 
 describe('browse', () => {
@@ -31,9 +31,9 @@ describe('browse', () => {
 
 describe('ordered', () => {
   const rows: Item[] = [
-    { id: 'MOV-0002', edition_title: 'Amélie', release_date: '2001', creator: 'Jean-Pierre Jeunet' },
-    { id: 'MOV-0003', edition_title: 'casablanca', release_date: '1942', creator: 'Michael Curtiz' },
-    { id: 'MOV-0001', edition_title: 'Brazil', release_date: '1985', creator: 'Terry Gilliam' },
+    { id: 'MOV-0002', printed_title: 'Amélie', release_date: '2001', creator: 'Jean-Pierre Jeunet' },
+    { id: 'MOV-0003', printed_title: 'casablanca', release_date: '1942', creator: 'Michael Curtiz' },
+    { id: 'MOV-0001', printed_title: 'Brazil', release_date: '1985', creator: 'Terry Gilliam' },
   ];
   const ids = (key: string) => ordered(rows, key).map((i) => i.id);
   it('orders by id by default, as the computer does', () => {

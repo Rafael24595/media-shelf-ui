@@ -14,6 +14,7 @@ import { findItem } from '../core/model.js';
 import { skipReason } from '../core/photos.js';
 import { state } from '../core/state.js';
 import { Fragment, render } from '../core/template.js';
+import { shownTitle } from '../core/titles.js';
 
 const H = { 'X-Media-Shelf': '1' };
 
@@ -194,7 +195,7 @@ export async function itemImages(media: string, id: string): Promise<HTMLElement
   const search = first.body.cover_search;
   if (search) {
     const it = findItem(id)?.item;
-    const fields = it ? { edition_title: it.edition_title, original_title: it.original_title, release_date: it.release_date } : {};
+    const fields = it ? { printed_title: shownTitle(it), original_title: it.original_title, release_date: it.release_date } : {};
     const url = coverSearchURL(search.url, fields);
     const where = search.open === 'window' ? 'its own window' : 'a new tab';
     sec.text('search', `${search.name} ↗`).href('search', url)
