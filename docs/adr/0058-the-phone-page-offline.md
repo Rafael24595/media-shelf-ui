@@ -19,7 +19,11 @@ already owned. A copy downloaded by hand would pile up files and go stale unnoti
    the wishlist and the lists of photos and thumbnails. Its rules are in
    `web/src/phone/offline.ts`, apart from the worker, so the tests run them.
    Every request goes to the server first; what comes back replaces the copy; when the
-   server does not answer (in 4 seconds, or at all), the copy answers. The images and
+   server does not answer (in 4 seconds, or at all), the copy answers. Once it has not, the
+   copy answers at once for the next 30 seconds while the server is asked meanwhile, its
+   first answer ending them: away from home the home address hangs instead of failing, and
+   the page's files, asked one after another, each waited the 4 seconds (a reload took up
+   to a minute; now about 4 seconds, the first one). The images and
    thumbnails are not kept: away from home the items show the outline of their kind. Only the
    phone's real page is kept, never the page that asks for the code or says the access is
    paused (they carry `X-Media-Shelf-Page`). When the server asks for the code, the phone was

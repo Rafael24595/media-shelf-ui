@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { describe, it } from 'node:test';
 
-import { answer, type Answering, asOf, isData, keepAll, keepThumbs, KEPT_HEADER, keyOf, oldest, PAGE_HEADER, PARALLEL, type Store, type Told } from '../src/phone/offline.js';
+import { answer, type Answering, asOf, AWAY, isData, keepAll, keepThumbs, KEPT_HEADER, keyOf, oldest, PAGE_HEADER, PARALLEL, type Reach, type Store, type Told } from '../src/phone/offline.js';
 
 const ORIGIN = 'https://192.168.1.34:8738';
 const get = (path: string, mode?: string) => ({ method: 'GET', url: ORIGIN + path, mode });
@@ -204,5 +204,54 @@ describe('keepThumbs', () => {
     const again: Told[] = [];
     await keepThumbs(urls, ORIGIN, answering(store, async () => new Response('jpeg'), again));
     assert.deepEqual(again, [], 'the next visit, nothing to say');
+  });
+});
+
+// Away from home the home address hangs: once it has not answered, the copy answers at once
+// for a while, instead of making every file wait (they added up to a minute).
+describe('answer, while the server is away', () => {
+  const at = (ms: number) => () => new Date(NOW.getTime() + ms);
+  async function kept(...keys: string[]) {
+    const store = new MapStore();
+    for (const k of keys) await store.put(k, new Response('copy of ' + k));
+    return store;
+  }
+  it('waits once, then answers from the copy at once', async () => {
+    const store = await kept('/', '/js/phone/main.js');
+    const reach: Reach = { down: null };
+    const a = { ...answering(store, never), reach, wait: 30 };
+    let t = Date.now();
+    assert.equal(await (await answer(new Request(ORIGIN + '/'), '/', a)).text(), 'copy of /');
+    assert.ok(Date.now() - t >= 25, 'the first waits');
+    assert.equal(reach.down, NOW.getTime(), 'noted');
+    t = Date.now();
+    assert.equal(await (await answer(new Request(ORIGIN + '/js/phone/main.js'), '/js/phone/main.js', { ...a, wait: 5000 })).text(), 'copy of /js/phone/main.js');
+    assert.ok(Date.now() - t < 100, 'the next at once');
+  });
+  it('notes a failure as well as a wait, and tells the page the data is the copy\'s', async () => {
+    const store = await kept('/api/queue');
+    const reach: Reach = { down: null };
+    const told: Told[] = [];
+    await answer(new Request(ORIGIN + '/api/queue'), '/api/queue', { ...answering(store, unreachable, told), reach });
+    assert.equal(reach.down, NOW.getTime());
+    await answer(new Request(ORIGIN + '/api/queue'), '/api/queue', { ...answering(store, never, told), reach, wait: 5000 });
+    assert.deepEqual(told.map((t) => t.kind), ['copy', 'copy']);
+  });
+  it('asks the server meanwhile: its first answer brings it back, and is kept', async () => {
+    const store = await kept('/api/queue');
+    const reach: Reach = { down: NOW.getTime() };
+    const a = { ...answering(store, async () => json({ version: '2' })), reach };
+    assert.equal(await (await answer(new Request(ORIGIN + '/api/queue'), '/api/queue', a)).text(), 'copy of /api/queue', 'the copy, at once');
+    await settled(a);
+    assert.equal(reach.down, null, 'back');
+    assert.deepEqual(await (await store.match('/api/queue'))!.json(), { version: '2' }, 'and kept');
+  });
+  it('waits for the server again after a while, and for what has no copy', async () => {
+    const store = await kept('/');
+    const slowly = () => new Promise<Response>((resolve) => setTimeout(() => resolve(new Response('fresh')), 10));
+    const old: Reach = { down: NOW.getTime() };
+    assert.equal(await (await answer(new Request(ORIGIN + '/'), '/', { ...answering(store, slowly), reach: old, now: at(AWAY + 1), wait: 1000 })).text(), 'fresh');
+    const down: Reach = { down: NOW.getTime() };
+    assert.equal(await (await answer(new Request(ORIGIN + '/css/x.css'), '/css/x.css', { ...answering(store, slowly), reach: down, wait: 1000 })).text(), 'fresh', 'no copy: the server');
   });
 });

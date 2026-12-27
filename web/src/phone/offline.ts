@@ -8,6 +8,15 @@ export const PAGE_HEADER = 'X-Media-Shelf-Page';
 export const KEPT_HEADER = 'X-Media-Shelf-Kept';
 // WAIT is how long the server has to answer before the copy does.
 export const WAIT = 4000;
+// AWAY is how long, after the server failed to answer, the copy answers at once: away from
+// home the home address does not fail, it hangs, and the page asks for many files in a
+// chain; each waiting WAIT added up to a minute.
+export const AWAY = 30000;
+
+// Reach is what the worker knows of the server: since when it has not answered, or null.
+export interface Reach {
+  down: number | null;
+}
 // PAGE_KEY is the one page: every page address is answered by it.
 export const PAGE_KEY = '/';
 
@@ -62,18 +71,34 @@ export interface Answering {
   tell?: (told: Told) => void;
   // later keeps the worker alive until work done after answering ends: keeping the copy.
   later?: (work: Promise<unknown>) => void;
+  // reach is shared by the worker's answers; without it every answer waits for the server.
+  reach?: Reach;
 }
+
+// away tells whether the server failed to answer a moment ago.
+const away = (a: Answering): boolean => a.reach?.down != null && a.now().getTime() - a.reach.down < AWAY;
 
 // answer answers a request kept under key: from the server when it answers in time, keeping
 // what it says afterwards, so the page does not wait for the copy to be written; otherwise
 // from the copy; with no copy, it waits for the server.
+//
+// While the server is away (it failed to answer a moment ago), the copy answers at once and
+// the server is asked meanwhile: its first answer brings it back.
 export async function answer(req: Request, key: string, a: Answering): Promise<Response> {
   const network = a.fetch(req).then((res) => {
+    if (a.reach) a.reach.down = null; // it answers again
     const keeping = keep(key, res.clone(), a).catch(() => {}); // not kept: kept next time
     a.later?.(keeping);
     return res;
   });
   network.catch(() => {}); // when the copy answered first, its failure is nobody's
+  if (away(a)) {
+    const kept = await a.store.match(key);
+    if (kept) {
+      a.later?.(network.catch(() => {}));
+      return fromCopy(key, kept, a);
+    }
+  }
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), a.wait); });
   try {
@@ -87,8 +112,13 @@ export async function answer(req: Request, key: string, a: Answering): Promise<R
   } finally {
     clearTimeout(timer);
   }
+  if (a.reach && a.reach.down == null) a.reach.down = a.now().getTime(); // too slow, or failed
   const kept = await a.store.match(key);
   if (!kept) return network;
+  return fromCopy(key, kept, a);
+}
+
+function fromCopy(key: string, kept: Response, a: Answering): Response {
   if (isData(key)) a.tell?.({ kind: 'copy', kept: kept.headers.get(KEPT_HEADER) || '' });
   return kept;
 }

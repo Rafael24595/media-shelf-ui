@@ -1,7 +1,7 @@
 // The phone's service worker (ADR-0058): served at /js/phone/sw.js for the scope / (the
 // server says Service-Worker-Allowed). It answers the page's reads with offline.ts.
 
-import { answer, CACHE, keepAll, keepThumbs, keyOf, type Store, type Told, WAIT } from './offline.js';
+import { answer, CACHE, keepAll, keepThumbs, keyOf, type Reach, type Store, type Told, WAIT } from './offline.js';
 
 // The worker's own types, the few it uses: the project compiles for the window (tsconfig).
 interface ExtendableEvent extends Event { waitUntil(p: Promise<unknown>): void }
@@ -26,8 +26,11 @@ const store: Store = {
   delete: async (key) => { await (await caches.open(CACHE)).delete(key); },
 };
 
+// what the worker knows of the server, for as long as it lives (ADR-0058)
+const reach: Reach = { down: null };
+
 const answering = (tell?: (t: Told) => void, later?: (p: Promise<unknown>) => void) =>
-  ({ fetch: (r: Request) => fetch(r), store, now: () => new Date(), wait: WAIT, tell, later });
+  ({ fetch: (r: Request) => fetch(r), store, now: () => new Date(), wait: WAIT, tell, later, reach });
 
 worker.addEventListener('install', (e) => e.waitUntil(worker.skipWaiting()));
 worker.addEventListener('activate', (e) => e.waitUntil(worker.clients.claim()));
