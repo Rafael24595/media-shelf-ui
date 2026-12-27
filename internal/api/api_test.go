@@ -12,14 +12,16 @@ import (
 	"github.com/Rafael24595/go-assert/assert"
 	"github.com/Rafael24595/go-assert/require"
 
+	"media-shelf-ui/internal/phone"
 	"media-shelf-ui/internal/photos"
 	"media-shelf-ui/internal/store"
 )
 
 func TestAppShell(t *testing.T) {
 	static := fstest.MapFS{
-		"index.html": {Data: []byte("<!doctype html>shell")},
-		"app.js":     {Data: []byte("// js")},
+		"index.html":     {Data: []byte("<!doctype html>shell")},
+		"app.js":         {Data: []byte("// js")},
+		"js/phone/sw.js": {Data: []byte("// worker")},
 	}
 	h := appShell(static, "")
 	cases := []struct {
@@ -44,6 +46,14 @@ func TestAppShell(t *testing.T) {
 			assert.Inside(t, c.body, rec.Body.String(), "%s: body", c.path)
 		}
 	}
+
+	// the phone's worker answers for the whole page (ADR-0058); no other file says so
+	worker := httptest.NewRecorder()
+	h.ServeHTTP(worker, httptest.NewRequest(http.MethodGet, ServiceWorker, nil))
+	assert.Equal(t, "/", worker.Header().Get("Service-Worker-Allowed"))
+	other := httptest.NewRecorder()
+	h.ServeHTTP(other, httptest.NewRequest(http.MethodGet, "/app.js", nil))
+	assert.Equal(t, "", other.Header().Get("Service-Worker-Allowed"))
 }
 
 // TestRouterPreservesTheContract checks what the go-web router and its middlewares must keep:
@@ -291,4 +301,36 @@ func TestUnchangedListsAreNotSentAgain(t *testing.T) {
 	assert.Equal(t, http.StatusOK, after.Code, "a new photo changes the answer")
 	assert.True(t, after.Header().Get("ETag") != before, "and its tag")
 	assert.Equal(t, http.StatusOK, get("/api/info", "x").Code, "other reads are not revalidated")
+}
+
+// The phone's listener in front of the real server, at a home network address: what the
+// guard lets through must pass the server's own checks too. The scripts the service worker
+// fetches without the cookie (ADR-0058) were once refused for their Host.
+func TestThePhoneListenerReachesTheServer(t *testing.T) {
+	dataDir, schemaFile := copyTestProject(t)
+	st, err := store.New(dataDir, schemaFile)
+	require.Nil(t, err)
+	static := fstest.MapFS{"index.html": {Data: []byte("shell")}, "phone.html": {Data: []byte("phone page")}, "js/phone/sw.js": {Data: []byte("// worker")}}
+	dir := t.TempDir()
+	codes, err := phone.LoadCodes(filepath.Join(dir, "code"))
+	require.Nil(t, err)
+	devices, err := phone.LoadDevices(filepath.Join(dir, "devices.json"))
+	require.Nil(t, err)
+	pause, err := phone.LoadPause(filepath.Join(dir, "paused"))
+	require.Nil(t, err)
+	guard := phone.NewGuard(New(st, photos.New(""), static, Info{Version: "test"}, Options{}).Handler(), PhoneAllows,
+		phone.Access{Codes: codes, Devices: devices, Pause: pause}, []string{"192.168.1.34"}, "/phone.html")
+
+	get := func(path string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req.Host = "192.168.1.34:8738"
+		req.RemoteAddr = "192.168.1.50:51000"
+		rec := httptest.NewRecorder()
+		guard.ServeHTTP(rec, req)
+		return rec
+	}
+	worker := get("/js/phone/sw.js")
+	assert.Equal(t, http.StatusOK, worker.Code, "the worker, without the cookie")
+	assert.Equal(t, "// worker", worker.Body.String())
+	assert.Equal(t, "/", worker.Header().Get("Service-Worker-Allowed"))
 }

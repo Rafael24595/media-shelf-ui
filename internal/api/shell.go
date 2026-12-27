@@ -9,6 +9,9 @@ import (
 	"strings"
 )
 
+// ServiceWorker is the phone page's service worker (ADR-0058).
+const ServiceWorker = "/js/phone/sw.js"
+
 // appShell serves the static files, and index.html for every UI route: a path with no file
 // extension outside /api/. Unknown /api/ paths and missing files stay 404. The page carries
 // the themes and the default one, theme (ADR-0024).
@@ -23,6 +26,10 @@ func appShell(static fs.FS, theme string) http.Handler {
 			return
 		}
 		if p != "/" && path.Ext(p) != "" {
+			if p == ServiceWorker {
+				// the phone's worker answers for the whole page, not only for /js/phone/ (ADR-0058)
+				w.Header().Set("Service-Worker-Allowed", "/")
+			}
 			files.ServeHTTP(w, r)
 			return
 		}

@@ -6,7 +6,7 @@ import { phoneState, seenWhen } from '../src/core/phone.js';
 import {
   entrySub, entryTitle, entryValue, firstLine, newestFirst, QUEUE_ORDERS, queueOrdered, readyCount, requestStatus, requestSub, requestTitle, requestsShown,
 } from '../src/phone/review-show.js';
-import { browse, copiesShown, fold, ordered, shown, subtitle } from '../src/phone/show.js';
+import { browse, copiesShown, fold, opensInPage, ordered, shown, subtitle } from '../src/phone/show.js';
 import { resetState } from './fixture.js';
 
 const movies: Item[] = [
@@ -177,5 +177,21 @@ describe('the review pages (ADR-0035)', () => {
       photo('c.jpg', 'review', '2026-12-04T10:00:00Z'), photo('d.jpg', 'pending', '2026-12-02T10:00:00Z')];
     assert.deepEqual(newestFirst(photos, 'pending'), ['b.jpg', 'd.jpg', 'a.jpg']);
     assert.deepEqual(newestFirst(photos, 'review/processed'), []);
+  });
+});
+
+describe('opensInPage', () => {
+  const O = 'https://192.168.1.34:8738';
+  const link = (pathname: string, more: Partial<{ origin: string; target: string; download: string | null }> = {}) =>
+    ({ origin: O, pathname, target: '', download: null, ...more });
+  it('draws the page\'s own addresses without leaving it', () => {
+    for (const p of ['/', '/review', '/item/movie/MOV-0001', '/photos']) assert.equal(opensInPage(link(p), O), true, p);
+  });
+  it('lets the browser open files, the API, new tabs and other sites', () => {
+    assert.equal(opensInPage(link('/ca.crt', { download: 'media-shelf-ca.crt' }), O), false, 'the authority to install');
+    assert.equal(opensInPage(link('/ca.crt'), O), false, 'a file, even without download');
+    assert.equal(opensInPage(link('/api/photos/a.jpg'), O), false);
+    assert.equal(opensInPage(link('/item/movie/MOV-0001', { target: '_blank' }), O), false);
+    assert.equal(opensInPage(link('/', { origin: 'https://example.com' }), O), false);
   });
 });

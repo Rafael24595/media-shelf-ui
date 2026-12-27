@@ -37,6 +37,7 @@ input[type=search], select { width: 100%; padding: 11px 12px; border: 1px solid 
 /* no photo or cover: the box shows what the row is about (media-outline.css) */
 .results .cover { display: flex; align-items: center; justify-content: center; }
 .results .cover.media-outline::before { width: 26px; height: 26px; }
+.results .cover:has(> img[src]:not([hidden]))::before { display: none; } /* the cover, when seen, in place of the outline */
 
 .results .t { font-weight: 600; }
 .results .s { color: var(--muted); font-size: 13px; }
@@ -96,3 +97,11 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .pickers { display: flex; gap: 8px; margin: 6px 0 2px; }
 .pickers select { flex: 1; min-width: 0; padding: 7px 10px; font-size: 15px; }
 .review .chips { margin-top: 8px; }
+
+/* The copy answering away from home, or how to have it (ADR-0058) */
+.offline-note { display: flex; align-items: center; gap: 8px; padding: 7px 14px; background: #fff3cd; color: #5c4400; font-size: 13px; border-bottom: 1px solid #ecd892; }
+.offline-note a { color: inherit; font-weight: 600; }
+.offline-note .close { margin-left: auto; border: 0; background: none; color: inherit; font-size: 20px; line-height: 1; padding: 0 2px; }
+@media (prefers-color-scheme: dark) {
+  .offline-note { background: #3a3014; color: #f3dd9b; border-color: #5a4a1c; }
+}

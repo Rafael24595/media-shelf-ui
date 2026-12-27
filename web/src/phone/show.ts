@@ -96,3 +96,10 @@ export function copiesShown(item: Item, media: string, scale: Record<string, str
   }));
   return whole ? [...copies, { name: 'Whole edition', state: state([], item.condition || '', list(item.missing_items)), whole: true }] : copies;
 }
+
+// opensInPage tells whether a link is one of the page's own addresses, drawn without leaving
+// it: not another site, a new tab, the API, or a file such as the authority (ADR-0057).
+export function opensInPage(link: { origin: string; pathname: string; target: string; download: string | null }, origin: string): boolean {
+  if (link.origin !== origin || link.target || link.download !== null) return false;
+  return !link.pathname.startsWith('/api/') && !/\.[^/]*$/.test(link.pathname);
+}

@@ -7,6 +7,7 @@ import { loadMedia, loadPhotos, loadQueue, loadRequests, loadSchema, loadThumbs,
 import { $, el } from '../core/dom.js';
 import { mediaKeys } from '../core/model.js';
 import { loadTemplates } from '../core/template.js';
+import { showOffline, startCopy } from './copy.js';
 import { renderEntry } from './entry.js';
 import { renderLookUp } from './look-up.js';
 import { renderPhotos } from './photos.js';
@@ -14,6 +15,7 @@ import { renderRecord } from './record.js';
 import { renderRequest } from './request.js';
 import { renderReview } from './review.js';
 import { readyCount } from './review-show.js';
+import { opensInPage } from './show.js';
 import { queueFile } from '../core/model.js';
 import { state } from '../core/state.js';
 
@@ -52,6 +54,7 @@ function draw(scroll = 0): void {
   $('#back').hidden = !back;
   for (const a of document.querySelectorAll<HTMLAnchorElement>('.tabs a')) a.classList.toggle('on', a.dataset.tab === tab);
   drawCount();
+  showOffline(view); // what needs the server, closed while the copy answers (ADR-0058)
   view.scrollTop = scroll; // the page is drawn whole: its height is known
 }
 
@@ -112,7 +115,7 @@ async function start(): Promise<void> {
   }
   document.addEventListener('click', (e) => {
     const a = (e.target as Element | null)?.closest<HTMLAnchorElement>('a[href]');
-    if (!a || a.target || a.origin !== location.origin || a.pathname.startsWith('/api/')) return;
+    if (!a || !opensInPage({ origin: a.origin, pathname: a.pathname, target: a.target, download: a.getAttribute('download') }, location.origin)) return;
     e.preventDefault();
     if (a.id === 'back' && history.state?.inPage) history.back();
     else go(a.pathname + a.search);
@@ -125,4 +128,4 @@ async function start(): Promise<void> {
   draw();
 }
 
-void start();
+startCopy(start());
