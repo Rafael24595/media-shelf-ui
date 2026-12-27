@@ -9,6 +9,7 @@ import { mediaKeys } from '../core/model.js';
 import { loadTemplates } from '../core/template.js';
 import { showOffline, startCopy } from './copy.js';
 import { renderEntry } from './entry.js';
+import { offerInstall } from './install.js';
 import { renderLookUp } from './look-up.js';
 import { renderPhotos } from './photos.js';
 import { renderRecord } from './record.js';
@@ -129,4 +130,5 @@ async function start(): Promise<void> {
   draw();
 }
 
+offerInstall($('#install') as HTMLButtonElement); // before the browser can say it may (ADR-0060)
 startCopy(start());

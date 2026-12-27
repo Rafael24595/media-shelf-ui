@@ -19,9 +19,10 @@ import (
 
 func TestAppShell(t *testing.T) {
 	static := fstest.MapFS{
-		"index.html":     {Data: []byte("<!doctype html>shell")},
-		"app.js":         {Data: []byte("// js")},
-		"js/phone/sw.js": {Data: []byte("// worker")},
+		"index.html":        {Data: []byte("<!doctype html>shell")},
+		"app.js":            {Data: []byte("// js")},
+		"js/phone/sw.js":    {Data: []byte("// worker")},
+		"phone.webmanifest": {Data: []byte("{}")},
 	}
 	h := appShell(static, "")
 	cases := []struct {
@@ -54,6 +55,12 @@ func TestAppShell(t *testing.T) {
 	other := httptest.NewRecorder()
 	h.ServeHTTP(other, httptest.NewRequest(http.MethodGet, "/app.js", nil))
 	assert.Equal(t, "", other.Header().Get("Service-Worker-Allowed"))
+
+	// the phone's app manifest, with its type (ADR-0060)
+	manifest := httptest.NewRecorder()
+	h.ServeHTTP(manifest, httptest.NewRequest(http.MethodGet, "/phone.webmanifest", nil))
+	assert.Equal(t, http.StatusOK, manifest.Code)
+	assert.Equal(t, "application/manifest+json", manifest.Header().Get("Content-Type"))
 }
 
 // TestRouterPreservesTheContract checks what the go-web router and its middlewares must keep:
@@ -311,7 +318,8 @@ func TestThePhoneListenerReachesTheServer(t *testing.T) {
 	dataDir, schemaFile := copyTestProject(t)
 	st, err := store.New(dataDir, schemaFile)
 	require.Nil(t, err)
-	static := fstest.MapFS{"index.html": {Data: []byte("shell")}, "phone.html": {Data: []byte("phone page")}, "js/phone/sw.js": {Data: []byte("// worker")}}
+	static := fstest.MapFS{"index.html": {Data: []byte("shell")}, "phone.html": {Data: []byte("phone page")}, "js/phone/sw.js": {Data: []byte("// worker")},
+		"phone.webmanifest": {Data: []byte("{}")}, "icons/icon-192.png": {Data: []byte("png")}}
 	dir := t.TempDir()
 	codes, err := phone.LoadCodes(filepath.Join(dir, "code"))
 	require.Nil(t, err)
@@ -334,4 +342,6 @@ func TestThePhoneListenerReachesTheServer(t *testing.T) {
 	assert.Equal(t, http.StatusOK, worker.Code, "the worker, without the cookie")
 	assert.Equal(t, "// worker", worker.Body.String())
 	assert.Equal(t, "/", worker.Header().Get("Service-Worker-Allowed"))
+	assert.Equal(t, http.StatusOK, get("/phone.webmanifest").Code, "the manifest, without the cookie (ADR-0060)")
+	assert.Equal(t, http.StatusOK, get("/icons/icon-192.png").Code, "and its icons")
 }

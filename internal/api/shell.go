@@ -26,9 +26,13 @@ func appShell(static fs.FS, theme string) http.Handler {
 			return
 		}
 		if p != "/" && path.Ext(p) != "" {
-			if p == ServiceWorker {
+			switch {
+			case p == ServiceWorker:
 				// the phone's worker answers for the whole page, not only for /js/phone/ (ADR-0058)
 				w.Header().Set("Service-Worker-Allowed", "/")
+			case path.Ext(p) == ".webmanifest":
+				// the phone's app manifest (ADR-0060): a type Go and Windows may not know
+				w.Header().Set("Content-Type", "application/manifest+json")
 			}
 			files.ServeHTTP(w, r)
 			return

@@ -91,7 +91,7 @@ made when missing; the certificate is made again when it is about to expire or d
 one of the computer's private addresses. Install the authority once on the phone, from
 `/ca.crt` on the phone's address, as a CA certificate: the page then opens with no warning
 and, away from home, shows the lists as last seen at home, with their covers (ADR-0058,
-ADR-0059). **Phone access**, in the
+ADR-0059). Chrome can then install it as an app, from its menu (ADR-0060). **Phone access**, in the
 settings menu (⚙, on the computer only), shows the QR code to scan, the address and the code
 to type instead, the authority's and the certificate's fingerprints and a button for a new
 code. Each phone that

@@ -197,6 +197,17 @@ func TestGuardServesTheAuthorityAndMarksItsOwnPages(t *testing.T) {
 	assert.Equal(t, "code", send(g, http.MethodGet, "/js/phone/look-up.html", "", nil).Header().Get(PageHeader), "not the templates")
 	assert.Equal(t, "code", send(g, http.MethodGet, "/js/core/api.js", "", nil).Header().Get(PageHeader), "nor other scripts")
 
+	// and what the browser fetches to install the page as an app (ADR-0060)
+	for _, p := range []string{"/phone.webmanifest", "/icons/icon-192.png", "/icons/icon-maskable-512.png"} {
+		before := len(*served)
+		assert.Equal(t, http.StatusOK, send(g, http.MethodGet, p, "", nil).Code, p)
+		assert.Equal(t, before+1, len(*served), p)
+	}
+	for _, p := range []string{"/icons/icon.svg", "/icons/../api/schema", "/phone.webmanifest/x"} {
+		assert.Equal(t, "code", send(g, http.MethodGet, p, "", nil).Header().Get(PageHeader), "not "+p)
+	}
+	assert.Equal(t, http.StatusUnauthorized, send(g, http.MethodPost, "/phone.webmanifest", "", nil).Code, "only read")
+
 	code := send(g, http.MethodGet, "/", "", nil)
 	assert.Equal(t, "code", code.Header().Get(PageHeader))
 	require.Nil(t, access.Pause.Set(true))

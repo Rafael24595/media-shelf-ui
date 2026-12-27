@@ -24,6 +24,27 @@ const AuthorityPath = "/ca.crt"
 // served signed in or not.
 const scriptsPath = "/js/phone/"
 
+// The app's manifest and its icons, which the browser fetches without the cookie too to
+// install the page as an app (ADR-0060): served signed in or not, as the scripts.
+const (
+	manifestPath = "/phone.webmanifest"
+	iconsPath    = "/icons/"
+)
+
+// public tells whether a read of path is served signed in or not: code and the app's
+// description, never the data.
+func public(path string) bool {
+	switch {
+	case path == manifestPath:
+		return true
+	case strings.HasPrefix(path, scriptsPath):
+		return pathpkg.Ext(path) == ".js"
+	case strings.HasPrefix(path, iconsPath):
+		return pathpkg.Ext(path) == ".png"
+	}
+	return false
+}
+
 // PageHeader marks the pages that are not the phone's own (the code, the pause), so its
 // offline copy never keeps them in its place (ADR-0058).
 const PageHeader = "X-Media-Shelf-Page"
@@ -109,7 +130,7 @@ func (g *Guard) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write(g.Authority)
 		return
 	}
-	if read && strings.HasPrefix(path, scriptsPath) && pathpkg.Ext(path) == ".js" {
+	if read && public(path) {
 		g.serve(w, r) // marked as the phone's, as every request the guard lets through
 		return
 	}

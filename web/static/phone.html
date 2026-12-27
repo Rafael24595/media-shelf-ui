@@ -6,6 +6,11 @@
   <meta name="color-scheme" content="light dark">
   <title>media-shelf</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <!-- installable as an app (ADR-0060) -->
+  <link rel="manifest" href="/phone.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1f2124" media="(prefers-color-scheme: dark)">
   <link rel="stylesheet" href="/css/phone.css">
   <link rel="stylesheet" href="/css/media-outline.css">
 </head>
@@ -15,6 +20,7 @@
   <header class="bar">
     <a class="back" id="back" href="/" hidden aria-label="Back">‹</a>
     <b id="title">media-shelf</b>
+    <button class="install" id="install" type="button" hidden>Install</button>
   </header>
   <main id="view"></main>
   <nav class="tabs">
