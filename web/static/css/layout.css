@@ -35,6 +35,7 @@
 .nav-menu a.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .count { font-size: 12px; opacity: .75; margin-left: 4px; }
 .status { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; white-space: nowrap; cursor: pointer; }
+.status[hidden] { display: none; }
 .status.ok { background: var(--ok-soft); color: var(--ok); }
 .status.bad { background: var(--err-soft); color: var(--err); }
 /* data sync (components/sync.js): a mark in the bar, its details under it */

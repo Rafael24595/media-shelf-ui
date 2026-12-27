@@ -21,6 +21,8 @@ export async function loadReport(): Promise<Report> {
 export function renderStatus(): void {
   const s = $('#status');
   const r = state.report;
+  // nothing to say before the data has been checked: an empty badge reads as a broken control
+  s.hidden = !r;
   if (!r) { s.textContent = ''; return; }
   const ok = r.errors.length === 0;
   s.className = 'status ' + (ok ? 'ok' : 'bad');
