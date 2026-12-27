@@ -69,13 +69,13 @@ export const PAGE_SIZES = [50, 100, 250, 500];
 
 export const DEFAULT_SIZE = 100;
 
-// fields the search box looks in when none is chosen
-const DEFAULT_SEARCH = ['id', 'original_title', 'printed_title', 'creator', 'actors', 'countries', 'tags', 'genre', 'notes'];
+// fields the search box looks in when none is chosen; the phone's search looks in them too
+export const DEFAULT_SEARCH = ['id', 'original_title', 'printed_title', 'creator', 'actors', 'countries', 'tags', 'genre', 'notes'];
 
 // searchText is a field as the search box sees it: countries also by their names (ADR-0020).
 // the printed title is searched as the titles of the copies, without their prefixes (media-shelf
 // ADR-0030), the countries by their names
-const searchText = (item: Item, field: string): string =>
+export const searchText = (item: Item, field: string): string =>
   field === 'countries' ? countriesText(item[field]) : field === 'printed_title' ? printedTitles(item).join(' ') : item[field] ?? '';
 
 // column types that hold text worth searching (not booleans, numbers or dates)

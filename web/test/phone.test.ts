@@ -27,6 +27,18 @@ describe('browse', () => {
     assert.deepEqual(browse(movies, 'mov-0002').map((i) => i.id), ['MOV-0002']);
     assert.deepEqual(browse(games, 'puentes'), []);
   });
+  it('looks where the computer\'s search looks by default: tags, genre, countries by name, notes', () => {
+    const tagged: Item[] = [
+      { id: 'MOV-0003', original_title: 'Akira', printed_title: 'Akira', creator: 'Katsuhiro Otomo', tags: 'anime|cyberpunk', genre: 'science_fiction', countries: 'JP', notes: 'Steelbook edition' },
+      { id: 'MOV-0004', original_title: 'Heat', printed_title: 'Heat', creator: 'Michael Mann', tags: 'heist', countries: 'US' },
+    ];
+    assert.deepEqual(browse(tagged, 'anime').map((i) => i.id), ['MOV-0003'], 'a tag');
+    assert.deepEqual(browse(tagged, 'heist mann').map((i) => i.id), ['MOV-0004'], 'a tag and the creator');
+    assert.deepEqual(browse(tagged, 'science_fiction').map((i) => i.id), ['MOV-0003'], 'the genre');
+    assert.deepEqual(browse(tagged, 'steelbook').map((i) => i.id), ['MOV-0003'], 'the notes');
+    assert.deepEqual(browse(tagged, 'US').map((i) => i.id), ['MOV-0004'], 'a country code');
+    assert.deepEqual(browse(tagged, 'united states').map((i) => i.id), ['MOV-0004'], 'and its name');
+  });
 });
 
 describe('ordered', () => {

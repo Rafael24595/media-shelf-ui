@@ -5,15 +5,12 @@ import type { Column, Item } from '../core/api-types.js';
 import { copyLabel, heldIn, readCopies, spreadsWhole } from '../core/copies.js';
 import { list } from '../core/dom.js';
 import { valueLabel } from '../core/labels.js';
-import { sortItems } from '../core/listview.js';
+import { DEFAULT_SEARCH, searchText, sortItems } from '../core/listview.js';
 import { copiesBy, copiesByFormats } from '../core/model.js';
-import { differentTitles, printedTitles, shownTitle } from '../core/titles.js';
+import { differentTitles, shownTitle } from '../core/titles.js';
 
 // fold is text as compared when searching: lowercase, without accents.
 export const fold = (text: string): string => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
-
-// SEARCHED are the fields a search looks in.
-const SEARCHED = ['id', 'original_title', 'printed_title', 'creator', 'actors'];
 
 // ORDERS are the phone's orders of a collection: a key of ?order=, the column (as the
 // computer's list sorts it) and the direction. The first is the default: by id, as on the
@@ -33,13 +30,13 @@ export function ordered(rows: Item[], key: string, wishes = false): Item[] {
   return sortItems(rows, wishes && o.column === 'printed_title' ? 'original_title' : o.column, o.dir);
 }
 
-// browse is a collection's rows that hold every word of query in their searched fields, in
-// their order; all of them for an empty query.
+// browse is a collection's rows that hold every word of query, in any order, in the fields
+// the computer's search looks in by default (titles, creator, actors, countries by their
+// names too, tags, genre, notes), seen as it sees them; all of them for an empty query.
 export function browse(items: Item[], query: string): Item[] {
   const words = fold(query).split(/\s+/).filter(Boolean);
   return words.length ? items.filter((item) => {
-    // the printed title as the copies' titles, without their prefixes (media-shelf ADR-0030)
-    const text = fold(SEARCHED.map((f) => (f === 'printed_title' ? printedTitles(item).join(' ') : item[f] || '')).join(' '));
+    const text = fold(DEFAULT_SEARCH.map((f) => searchText(item, f)).join(' '));
     return words.every((w) => text.includes(w));
   }) : [...items];
 }
