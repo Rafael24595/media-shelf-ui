@@ -1,5 +1,5 @@
 <!-- Phone access (views/phone.ts; ADR-0033, ADR-0034): what to open on the phone, as a QR code
-     with the code in it, the address and the code to type, and the certificate's fingerprint;
+     with the code in it, the address and the code to type, the local authority's and the certificate's fingerprints (ADR-0057);
      the pause and the phones signed in. -->
 <section class="phone-panel">
   <h1>Phone access</h1>
@@ -18,9 +18,12 @@
         </dd>
         <dt>Code</dt>
         <dd><span class="code" data-slot="code"></span></dd>
+        <dt>Authority</dt>
+        <dd><code class="fingerprint" data-slot="authority"></code>
+          <p class="muted">Install it once on the phone, from the link on its page or at <code>/ca.crt</code>, as a CA certificate: then the page opens with no warning and works away from home. It must show this fingerprint (SHA-256). It vouches only for this computer on the home network.</p></dd>
         <dt>Certificate</dt>
         <dd><code class="fingerprint" data-slot="fingerprint"></code>
-          <p class="muted">The phone warns about this certificate the first time: its details must show this fingerprint (SHA-256). A new one is made when the computer's address changes.</p></dd>
+          <p class="muted">Signed by the authority above, and renewed by it when the computer's address changes (SHA-256).</p></dd>
       </dl>
     </div>
     <p class="muted">Anyone on your network with the code can sign a phone in. A new code stops the old one from letting new phones in; the phones signed in stay in.</p>

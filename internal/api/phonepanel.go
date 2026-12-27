@@ -17,10 +17,11 @@ import (
 // (ADR-0033, ADR-0034). These routes are the computer's only: the phone never sees its own
 // code nor the other phones.
 type PhoneAccess interface {
-	Addresses() []string // what to open on the phone: https://<private address>:<port>/
-	Code() string        // the current code, without separators
-	Fingerprint() string // the certificate's SHA-256
-	Renew() error        // a new code; the phones signed in stay in
+	Addresses() []string          // what to open on the phone: https://<private address>:<port>/
+	Code() string                 // the current code, without separators
+	Fingerprint() string          // the certificate's SHA-256
+	AuthorityFingerprint() string // the local authority's SHA-256 (ADR-0057)
+	Renew() error                 // a new code; the phones signed in stay in
 	Devices() []phone.Device
 	Rename(id, name string) error
 	SignOut(id string) error
@@ -35,6 +36,7 @@ type phoneResponse struct {
 	Addresses   []string         `json:"addresses"`
 	Code        string           `json:"code,omitempty"`        // in groups: K7M2-P9XQ-4DTR
 	Fingerprint string           `json:"fingerprint,omitempty"` // AB:CD:…
+	Authority   string           `json:"authority,omitempty"`   // the local authority's fingerprint, AB:CD:…
 	Paused      bool             `json:"paused"`
 	Devices     []deviceResponse `json:"devices"` // the last seen first
 }
@@ -63,7 +65,8 @@ func (s *server) phoneStatus() phoneResponse {
 	}
 	return phoneResponse{
 		On: true, Addresses: s.phone.Addresses(), Code: phone.FormatCode(s.phone.Code()), Fingerprint: s.phone.Fingerprint(),
-		Paused: s.phone.Paused(), Devices: devices,
+		Authority: s.phone.AuthorityFingerprint(),
+		Paused:    s.phone.Paused(), Devices: devices,
 	}
 }
 

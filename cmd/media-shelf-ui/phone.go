@@ -32,6 +32,7 @@ type phoneAccess struct {
 func (p *phoneAccess) Addresses() []string          { return p.urls }
 func (p *phoneAccess) Code() string                 { return p.access.Codes.Current() }
 func (p *phoneAccess) Fingerprint() string          { return p.cert.Fingerprint }
+func (p *phoneAccess) AuthorityFingerprint() string { return p.cert.AuthorityFingerprint }
 func (p *phoneAccess) Devices() []phone.Device      { return p.access.Devices.List() }
 func (p *phoneAccess) Rename(id, name string) error { return p.access.Devices.Rename(id, name) }
 func (p *phoneAccess) SignOut(id string) error      { return p.access.Devices.SignOut(id) }
@@ -88,9 +89,11 @@ func preparePhone(c *config.Config) (*phoneAccess, error) {
 // servePhone starts the phone's encrypted listener in front of handler and stops it when
 // ctx ends.
 func servePhone(ctx context.Context, p *phoneAccess, handler http.Handler) error {
+	guard := phone.NewGuard(handler, api.PhoneAllows, p.access, p.hosts, "/phone.html")
+	guard.Authority = p.cert.Authority
 	server := &http.Server{
 		Addr:              p.addr,
-		Handler:           phone.NewGuard(handler, api.PhoneAllows, p.access, p.hosts, "/phone.html"),
+		Handler:           guard,
 		TLSConfig:         &tls.Config{Certificates: []tls.Certificate{p.cert.TLS}, MinVersion: tls.VersionTLS12},
 		ReadHeaderTimeout: 10 * time.Second,
 		ErrorLog:          stdlog.New(phone.NewServerLog(func(line string) { log.Warningf("phone access: %s", line) }), "", 0),
@@ -113,8 +116,11 @@ func servePhone(ctx context.Context, p *phoneAccess, handler http.Handler) error
 			log.Warningf("phone access: keeping when the phones were last seen: %v", err)
 		}
 	}()
-	if p.cert.Renewed {
-		log.Messagef("phone access: new certificate; phones will warn once more about it")
+	switch {
+	case p.cert.NewAuthority:
+		log.Messagef("phone access: new home network authority; install it on the phone from %s (ADR-0057)", phone.AuthorityPath)
+	case p.cert.Renewed:
+		log.Messagef("phone access: new certificate, signed by the home network authority")
 	}
 	if len(p.urls) == 0 {
 		log.Warningf("phone access: no private address found; is the computer on the home network?")
@@ -123,6 +129,7 @@ func servePhone(ctx context.Context, p *phoneAccess, handler http.Handler) error
 		log.Messagef("phone access: %s", u)
 	}
 	log.Messagef("phone access: certificate %s", p.cert.Fingerprint)
+	log.Messagef("phone access: authority %s", p.cert.AuthorityFingerprint)
 	log.Messagef("phone access: the code and its QR are in Phone access, on the computer")
 	if p.access.Pause.Paused() {
 		log.Warningf("phone access: paused; resume it in Phone access, on the computer")

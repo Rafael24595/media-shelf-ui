@@ -37,7 +37,7 @@ export function renderPhone(): void {
     qr.hidden = !chosen;
     const src = `/api/phone/qr?address=${encodeURIComponent(chosen)}&n=${renewals}`;
     if (chosen && qr.getAttribute('src') !== src) qr.src = src; // the same code: no new request
-    page.text('code', now.code || '').text('fingerprint', now.fingerprint || '')
+    page.text('code', now.code || '').text('fingerprint', now.fingerprint || '').text('authority', now.authority || '')
       .prop('paused-note', 'hidden', !now.paused).prop('pause', 'hidden', now.paused)
       .prop('no-devices', 'hidden', now.devices.length > 0).prop('devices-part', 'hidden', now.devices.length === 0);
     page.clear('devices');

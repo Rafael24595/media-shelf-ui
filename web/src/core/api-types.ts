@@ -390,6 +390,7 @@ export interface PhoneStatus {
   addresses: string[];
   code?: string;        // in groups: K7M2-P9XQ-4DTR
   fingerprint?: string; // the certificate's SHA-256, AB:CD:…
+  authority?: string; // the local authority's SHA-256 (ADR-0057)
   paused: boolean;      // ADR-0034
   devices: PhoneDevice[]; // the last seen first
 }

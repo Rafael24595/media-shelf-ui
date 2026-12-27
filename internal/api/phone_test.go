@@ -134,11 +134,12 @@ type fakePhone struct {
 	paused  bool
 }
 
-func (f *fakePhone) Addresses() []string     { return []string{"https://192.168.1.34:8738/"} }
-func (f *fakePhone) Code() string            { return f.code }
-func (f *fakePhone) Fingerprint() string     { return "AB:CD" }
-func (f *fakePhone) Devices() []phone.Device { return f.devices }
-func (f *fakePhone) Paused() bool            { return f.paused }
+func (f *fakePhone) Addresses() []string          { return []string{"https://192.168.1.34:8738/"} }
+func (f *fakePhone) Code() string                 { return f.code }
+func (f *fakePhone) Fingerprint() string          { return "AB:CD" }
+func (f *fakePhone) AuthorityFingerprint() string { return "EF:01" }
+func (f *fakePhone) Devices() []phone.Device      { return f.devices }
+func (f *fakePhone) Paused() bool                 { return f.paused }
 func (f *fakePhone) SetPaused(p bool) error {
 	f.paused = p
 	return nil

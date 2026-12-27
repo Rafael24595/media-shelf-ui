@@ -16,6 +16,18 @@ const CookieName = "media_shelf_phone"
 // codePath is where a phone gives the code.
 const codePath = "/phone/code"
 
+// AuthorityPath is where a phone downloads the local authority to install (ADR-0057).
+const AuthorityPath = "/ca.crt"
+
+// scriptsPath holds the phone page's scripts. They are code, not data, and the browser
+// fetches its service worker and what it imports without the cookie (ADR-0058): they are
+// served signed in or not.
+const scriptsPath = "/js/phone/"
+
+// PageHeader marks the pages that are not the phone's own (the code, the pause), so its
+// offline copy never keeps them in its place (ADR-0058).
+const PageHeader = "X-Media-Shelf-Page"
+
 // Access is what the guard checks a phone against: the code that lets a new phone in, the
 // phones signed in and whether the access is paused (ADR-0034).
 type Access struct {
@@ -37,8 +49,11 @@ type Guard struct {
 	page   string
 	// Wait is how long a wrong code waits before its answer; wrong codes wait one after
 	// another, so guessing in parallel is not faster.
-	Wait     time.Duration
-	failures sync.Mutex
+	Wait time.Duration
+	// Authority is the local authority's certificate (DER), served at AuthorityPath to any
+	// phone, signed in or not: it is public (ADR-0057). Nil serves nothing there.
+	Authority []byte
+	failures  sync.Mutex
 }
 
 // NewGuard returns a guard for next. hosts are the names and addresses the phone may use
@@ -78,6 +93,7 @@ func (g *Guard) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			jsonError(w, http.StatusServiceUnavailable, "the phone access is paused on the computer")
 		} else {
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.Header().Set(PageHeader, "paused")
 			w.WriteHeader(http.StatusServiceUnavailable)
 			_, _ = w.Write([]byte(pausedPage))
 		}
@@ -87,12 +103,23 @@ func (g *Guard) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		g.giveCode(w, r)
 		return
 	}
+	if path == AuthorityPath && read && g.Authority != nil {
+		w.Header().Set("Content-Type", "application/x-x509-ca-cert")
+		w.Header().Set("Content-Disposition", `attachment; filename="media-shelf-ca.crt"`)
+		_, _ = w.Write(g.Authority)
+		return
+	}
+	if read && strings.HasPrefix(path, scriptsPath) && pathpkg.Ext(path) == ".js" {
+		g.serve(w, r) // marked as the phone's, as every request the guard lets through
+		return
+	}
 	if !g.signedIn(r) {
 		switch {
 		case api || !read:
 			jsonError(w, http.StatusUnauthorized, "the phone code is needed")
 		default:
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.Header().Set(PageHeader, "code")
 			_, _ = w.Write([]byte(codePage))
 		}
 		return
@@ -111,6 +138,12 @@ func (g *Guard) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if !api && pathpkg.Ext(path) == "" {
 		r.URL.Path = g.page // the page's own addresses: /, /item/movie/MOV-0001, /photos…
 	}
+	g.serve(w, r)
+}
+
+// serve hands a request to the server, marked as coming from the phone: the server's own
+// checks (localOnly's Host) then leave it to the guard, which has checked it.
+func (g *Guard) serve(w http.ResponseWriter, r *http.Request) {
 	g.next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), phoneKey{}, true)))
 }
 

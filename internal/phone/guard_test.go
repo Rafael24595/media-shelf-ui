@@ -174,3 +174,36 @@ func TestPausedAccess(t *testing.T) {
 	require.Nil(t, access.Pause.Set(false))
 	assert.Equal(t, http.StatusOK, send(g, http.MethodGet, "/api/items/movie", key, nil).Code, "resumed, with no new sign-in")
 }
+
+// The local authority is served to any phone, signed in or not (ADR-0057); the pages that are
+// not the phone's own are marked, so its offline copy never keeps them (ADR-0058).
+func TestGuardServesTheAuthorityAndMarksItsOwnPages(t *testing.T) {
+	g, access, served := newTestGuard(t)
+	none := send(g, http.MethodGet, AuthorityPath, "", nil)
+	assert.NotEqual(t, "application/x-x509-ca-cert", none.Header().Get("Content-Type"), "nothing served while it has none")
+	g.Authority = []byte{0x30, 0x82}
+	ca := send(g, http.MethodGet, AuthorityPath, "", nil)
+	assert.Equal(t, http.StatusOK, ca.Code)
+	assert.Equal(t, "application/x-x509-ca-cert", ca.Header().Get("Content-Type"))
+	assert.Equal(t, "\x30\x82", ca.Body.String())
+	assert.Equal(t, http.StatusUnauthorized, send(g, http.MethodPost, AuthorityPath, "", nil).Code, "only read")
+	assert.Equal(t, 0, len(*served), "never reaches the server")
+
+	// the scripts, which the worker fetches without the cookie, are served signed in or not
+	before := len(*served)
+	assert.Equal(t, http.StatusOK, send(g, http.MethodGet, "/js/phone/sw.js", "", nil).Code)
+	require.Equal(t, before+1, len(*served))
+	assert.True(t, FromPhone((*served)[before]), "marked as the phone's, or the server refuses its Host")
+	assert.Equal(t, "code", send(g, http.MethodGet, "/js/phone/look-up.html", "", nil).Header().Get(PageHeader), "not the templates")
+	assert.Equal(t, "code", send(g, http.MethodGet, "/js/core/api.js", "", nil).Header().Get(PageHeader), "nor other scripts")
+
+	code := send(g, http.MethodGet, "/", "", nil)
+	assert.Equal(t, "code", code.Header().Get(PageHeader))
+	require.Nil(t, access.Pause.Set(true))
+	paused := send(g, http.MethodGet, "/", "", nil)
+	assert.Equal(t, "paused", paused.Header().Get(PageHeader))
+	require.Nil(t, access.Pause.Set(false))
+	key := signIn(t, g, access.Codes)
+	own := send(g, http.MethodGet, "/", key, nil)
+	assert.Equal(t, "", own.Header().Get(PageHeader), "the phone's own page is not marked")
+}
