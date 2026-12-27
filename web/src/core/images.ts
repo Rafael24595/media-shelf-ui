@@ -66,6 +66,9 @@ export const imageCount = (images: unknown[]): string => (images.length ? `Image
 // cover a new address, so the browser can keep each one for good.
 export const thumbURL = (id: string, version: string): string => `/api/thumbs/${encodeURIComponent(id)}?v=${encodeURIComponent(version)}`;
 
+// listThumbURL is the small one, for the phone's list and its copy offline (ADR-0059).
+export const listThumbURL = (id: string, version: string): string => `/api/thumbs/${encodeURIComponent(id)}/small?v=${encodeURIComponent(version)}`;
+
 // PREVIEW_GAP is the space between the title and its cover preview, and the margin kept from
 // the window's edges.
 export const PREVIEW_GAP = 12;

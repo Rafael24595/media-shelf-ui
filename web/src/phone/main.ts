@@ -106,6 +106,7 @@ function go(url: string): void {
 const sends = (path: string): boolean => path.startsWith('/photos') || /^\/review\/[^/]+$/.test(path);
 
 async function start(): Promise<void> {
+  view.replaceChildren(el('p', { class: 'hint loading' }, 'Loading the collection…'));
   try {
     await Promise.all([loadSchema(), loadTemplates('phone/look-up', 'phone/record', 'phone/photos', 'phone/review', 'phone/entry', 'phone/request')]);
     await Promise.all([...mediaKeys().map((m) => loadMedia(m)), loadQueue(), loadWishlist(), loadPhotos(), loadThumbs(), loadRequests()]);

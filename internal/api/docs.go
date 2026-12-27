@@ -447,6 +447,13 @@ var (
 		Query:       docs.DocParameters{"v": "the version from /api/thumbs"},
 		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocText("the thumbnail")}, docs.StatusBadRequest, docs.StatusNotFound),
 	}
+	docListThumb = docs.DocRoute{
+		Description: "The small thumbnail of an item's cover, for the phone's list and its copy offline (ADR-0059): 240 px at most. Asked with ?v=<version> it may be cached for good.",
+		Tags:        docs.DocTags(tagImages),
+		Parameters:  docs.DocOrderParameters{rowParam},
+		Query:       docs.DocParameters{"v": "the version from /api/thumbs"},
+		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocText("the thumbnail")}, docs.StatusBadRequest, docs.StatusNotFound),
+	}
 	docCoverPreview = docs.DocRoute{
 		Description: "A candidate's image, passed on by the server (only the sources' image addresses).",
 		Tags:        docs.DocTags(tagImages),

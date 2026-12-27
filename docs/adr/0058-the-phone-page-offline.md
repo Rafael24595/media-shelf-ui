@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-27
 - **Follows:** ADR-0033 (phone access), ADR-0035, ADR-0057 (a local certificate authority)
+- **Amended by:** ADR-0059 (small cover thumbnails, kept too)
 
 ## Context
 

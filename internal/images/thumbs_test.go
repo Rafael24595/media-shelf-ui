@@ -31,9 +31,12 @@ func poster(t *testing.T, w, h int, c color.RGBA) []byte {
 }
 
 // thumbFiles lists what is under .thumbs, relative to it, with "/".
-func thumbFiles(t *testing.T, root string) []string {
+func thumbFiles(t *testing.T, root string) []string { return filesIn(t, root, thumbs.Folder) }
+
+// filesIn lists what is under root/folder, relative to it, with "/".
+func filesIn(t *testing.T, root, folder string) []string {
 	t.Helper()
-	dir := filepath.Join(root, thumbs.Folder)
+	dir := filepath.Join(root, folder)
 	out := []string{}
 	_ = filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
 		if err == nil && !d.IsDir() {
@@ -192,11 +195,48 @@ func TestWarmingMakesWhatIsMissingAndRemovesTheRest(t *testing.T) {
 	require.Nil(t, os.MkdirAll(filepath.Join(root, ".thumbs"), 0o755))
 	require.Nil(t, os.WriteFile(filepath.Join(root, ".thumbs", "MOV-0001-1a-2b.jpg"), []byte("x"), 0o644))
 
-	assert.Equal(t, 2, g.WarmThumbs())
+	assert.Equal(t, 4, g.WarmThumbs(), "each cover's thumbnail and its small one (ADR-0059)")
 	g.WaitThumbs()
-	files := thumbFiles(t, root)
-	require.Size(t, 2, files)
-	assert.True(t, strings.HasPrefix(files[0], "BOO-0002/cover.png-") && strings.HasPrefix(files[1], "MOV-0001/cover.png-"), "%v", files)
+	for _, folder := range []string{thumbs.Folder, thumbs.ListFolder} {
+		files := filesIn(t, root, folder)
+		require.Size(t, 2, files)
+		assert.True(t, strings.HasPrefix(files[0], "BOO-0002/cover.png-") && strings.HasPrefix(files[1], "MOV-0001/cover.png-"), "%s: %v", folder, files)
+	}
 	assert.Equal(t, 0, g.WarmThumbs(), "nothing left to make")
 	assert.Equal(t, 0, New("").WarmThumbs(), "no images folder")
+}
+
+// The covers' small thumbnails, for the phone's list (ADR-0059): of the cover only, with the
+// cover's version, made again when it changes, the old one removed.
+func TestTheCoverGetsASmallThumbnailToo(t *testing.T) {
+	root := t.TempDir()
+	g := New(root)
+	dir := filepath.Join(root, "MOV-0001")
+	require.Nil(t, os.MkdirAll(dir, 0o755))
+	require.Nil(t, os.WriteFile(filepath.Join(dir, "cover.png"), poster(t, 600, 900, color.RGBA{0, 0, 200, 255}), 0o644))
+	require.Nil(t, os.WriteFile(filepath.Join(dir, "back.png"), poster(t, 600, 900, color.RGBA{0, 200, 0, 255}), 0o644))
+
+	p, version, err := g.ListThumb("MOV-0001")
+	require.Nil(t, err)
+	versions, err := g.Thumbs()
+	require.Nil(t, err)
+	assert.Equal(t, versions["MOV-0001"], version, "the version the page asks with")
+	f, err := os.Open(p)
+	require.Nil(t, err)
+	img, err := jpeg.Decode(f)
+	_ = f.Close()
+	require.Nil(t, err)
+	assert.Equal(t, image.Rect(0, 0, 160, 240), img.Bounds())
+
+	// a new cover: a new small one, the old one gone with the refresh
+	require.Nil(t, os.WriteFile(filepath.Join(dir, "cover.png"), poster(t, 300, 450, color.RGBA{200, 0, 0, 255}), 0o644))
+	g.RefreshThumbs("MOV-0001")
+	g.WaitThumbs()
+	files := filesIn(t, root, thumbs.ListFolder)
+	require.Size(t, 1, files, "only the cover's, and only the current one: %v", files)
+	_, err = os.Stat(p)
+	assert.NotNil(t, err, "the old one removed")
+
+	_, _, err = g.ListThumb("MOV-0404")
+	assert.NotNil(t, err, "no such item")
 }

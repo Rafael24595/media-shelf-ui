@@ -73,6 +73,16 @@ func TestCoverThumbnails(t *testing.T) {
 	assert.Equal(t, image.Rect(0, 0, 3, 2), img.Bounds(), "small covers are not enlarged")
 	assert.Equal(t, "no-cache", get(t, h, "/api/thumbs/MOV-0001?v=old").Header().Get("Cache-Control"))
 
+	// its small one, for the phone's list (ADR-0059): the same version, made in the background too
+	small, _ := filepath.Glob(filepath.Join(dir, ".thumbs-list", "MOV-0001", "cover.png-*.jpg"))
+	assert.Size(t, 1, small, "made when the cover changed")
+	rec = get(t, h, "/api/thumbs/MOV-0001/small?v="+version)
+	require.Equal(t, http.StatusOK, rec.Code)
+	assert.Equal(t, "image/jpeg", rec.Header().Get("Content-Type"))
+	assert.Equal(t, "private, max-age=31536000, immutable", rec.Header().Get("Cache-Control"))
+	assert.Equal(t, http.StatusNotFound, get(t, h, "/api/thumbs/MOV-0002/small").Code, "no cover")
+	assert.Equal(t, http.StatusBadRequest, get(t, h, "/api/thumbs/..%2Fx/small").Code)
+
 	assert.Equal(t, http.StatusNotFound, get(t, h, "/api/thumbs/MOV-0002").Code, "no cover")
 	assert.Equal(t, http.StatusBadRequest, get(t, h, "/api/thumbs/..%2Fx").Code)
 
@@ -81,6 +91,8 @@ func TestCoverThumbnails(t *testing.T) {
 	require.Equal(t, http.StatusOK, code)
 	made, _ = filepath.Glob(filepath.Join(dir, ".thumbs", "MOV-0001", "cover.png-*.jpg"))
 	assert.Size(t, 0, made)
+	small, _ = filepath.Glob(filepath.Join(dir, ".thumbs-list", "MOV-0001", "cover.png-*.jpg"))
+	assert.Size(t, 0, small, "and its small one")
 	_, out = call(t, h, "GET", "/api/thumbs", nil, false)
 	assert.Equal(t, 0, len(out["thumbs"].(map[string]any)))
 	_, err = os.Stat(filepath.Join(dir, ".deleted", "MOV-0001", "cover.png"))

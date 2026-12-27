@@ -193,6 +193,7 @@ func TestOpenAPIDocumentation(t *testing.T) {
 		"/api/covers/preview":                         {"get"},
 		"/api/thumbs":                                 {"get"},
 		"/api/thumbs/{id}":                            {"get"},
+		"/api/thumbs/{id}/small":                      {"get"},
 		"/api/queue":                                  {"get", "post"},
 		"/api/queue/{id}":                             {"patch"},
 		"/api/wishlist":                               {"get", "post"},

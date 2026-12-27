@@ -62,6 +62,7 @@ type Gallery struct {
 	root   string
 	mu     sync.Mutex    // serializes changes
 	thumbs *thumbs.Cache // nil when not configured
+	list   *thumbs.Cache // the covers' small thumbnails, for the phone's list (ADR-0059)
 	sizes  sizes         // the covers' sizes read (sizes.go)
 }
 
@@ -70,6 +71,7 @@ func New(dir string) *Gallery {
 	g := &Gallery{root: dir}
 	if dir != "" {
 		g.thumbs = thumbs.New(dir)
+		g.list = thumbs.NewSized(dir, thumbs.ListFolder, thumbs.ListSize)
 	}
 	return g
 }

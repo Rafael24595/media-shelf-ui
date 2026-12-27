@@ -5,6 +5,8 @@
 
 import { asOf, oldest, type Told } from './offline.js';
 import { el } from '../core/dom.js';
+import { listThumbURL } from '../core/images.js';
+import { state } from '../core/state.js';
 
 const HINT_SEEN = 'media-shelf-authority-hint';
 
@@ -12,9 +14,10 @@ let kept = ''; // the oldest time of the data the copy answered, '' while the se
 
 // startCopy starts the worker; ready runs once the page has loaded what it needs.
 export function startCopy(ready: Promise<unknown>): void {
-  // the images are not kept: one that fails offline leaves the outline of its kind behind
+  // an image that fails (offline, or not kept yet) leaves the outline of its kind behind,
+  // not the browser's broken image
   document.addEventListener('error', (e) => {
-    if (offline() && e.target instanceof HTMLImageElement) e.target.hidden = true;
+    if (e.target instanceof HTMLImageElement) e.target.hidden = true;
   }, true);
   if (!('serviceWorker' in navigator)) return authorityHint();
   navigator.serviceWorker.addEventListener('message', (e: MessageEvent<Told>) => told(e.data));
@@ -24,7 +27,9 @@ export function startCopy(ready: Promise<unknown>): void {
       await ready.catch(() => {});
       // the addresses loaded so far, the page among them: kept unless kept already
       const urls = performance.getEntriesByType('resource').map((r) => r.name).filter((u) => u.startsWith(location.origin));
-      reg.active?.postMessage({ keep: [location.origin + '/', ...urls] });
+      // and the list's every cover, small, so they are there away from home (ADR-0059)
+      const thumbs = Object.entries(state.thumbs || {}).map(([id, version]) => location.origin + listThumbURL(id, version));
+      reg.active?.postMessage({ keep: [location.origin + '/', ...urls], thumbs });
       void navigator.storage?.persist?.();
     },
     () => authorityHint(),
@@ -32,6 +37,7 @@ export function startCopy(ready: Promise<unknown>): void {
 }
 
 function told(t: Told): void {
+  if (t.kind === 'covers') return showCovers(t.done, t.total);
   const before = kept;
   kept = t.kind === 'copy' ? oldest(kept, t.kept || new Date().toISOString()) : '';
   if (kept !== before) showOffline();
@@ -59,6 +65,17 @@ export function showOffline(root: ParentNode = document): void {
     if (offline()) label?.setAttribute('title', 'Sending photos needs the home network');
     else label?.removeAttribute('title');
   }
+}
+
+// showCovers says how the covers are being kept for offline, and goes once they are.
+function showCovers(done: number, total: number): void {
+  let line = document.getElementById('covers');
+  if (done >= total) return line?.remove();
+  if (!line) {
+    line = el('div', { id: 'covers', class: 'covers-note', role: 'status' });
+    document.querySelector('nav.tabs')?.before(line);
+  }
+  line.textContent = `Saving covers for offline · ${done} / ${total}`;
 }
 
 // authorityHint says, once, how to keep the page away from home.

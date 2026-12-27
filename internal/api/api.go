@@ -148,6 +148,7 @@ func (s *server) routes() []route {
 		{http.MethodGet, "/api/stats", s.stats, docStats, closed},
 		{http.MethodGet, "/api/thumbs", s.thumbList, docThumbList, open},
 		{http.MethodGet, "/api/thumbs/{%s}", s.thumb, docThumb, open},
+		{http.MethodGet, "/api/thumbs/{%s}/small", s.listThumb, docListThumb, open},
 		{http.MethodGet, "/api/queue", s.queue, docQueue, open},
 		{http.MethodPost, "/api/queue", s.createQueue, docCreateQueue, closed},
 		{http.MethodPatch, "/api/queue/{%s}", s.updateQueue, docUpdateQueue, closed},

@@ -11,9 +11,16 @@ export const WAIT = 4000;
 // PAGE_KEY is the one page: every page address is answered by it.
 export const PAGE_KEY = '/';
 
-// The data the page reads at start: kept. Not the images, the thumbnails nor the photos:
-// away from home the items show the outline of their kind.
+// The data the page reads at start: kept. Not the images nor the photos; of the thumbnails,
+// only the covers' small ones of the list (ADR-0059), which keepThumbs keeps all of.
 const DATA = /^\/api\/(schema|queue|wishlist|photos|thumbs|requests|items\/[^/]+)$/;
+const LIST_THUMB = /^\/api\/thumbs\/[^/]+\/small$/;
+const THUMBS = '/api/thumbs/';
+// PARALLEL is how many thumbnails are fetched at once to be kept: the server makes the
+// missing ones two at a time, and the page keeps working meanwhile.
+export const PARALLEL = 4;
+// COVERS_TOLD is every how many covers kept the page is told how it goes.
+const COVERS_TOLD = 20;
 
 // keyOf is where the copy of a request is kept, or null when it is not kept: only reads of
 // this origin, its files and its data.
@@ -24,24 +31,28 @@ export function keyOf(req: { method: string; url: string; mode?: string }, origi
   const p = url.pathname;
   // the page's own addresses are the one page; opening a file or the API by hand is not
   if (req.mode === 'navigate') return p.startsWith('/api/') || /\.[^/]*$/.test(p) ? null : PAGE_KEY;
-  if (p.startsWith('/api/')) return DATA.test(p) ? p + url.search : null;
+  if (p.startsWith('/api/')) return DATA.test(p) || LIST_THUMB.test(p) ? p + url.search : null;
   if (p === '/ca.crt' || p.startsWith('/phone/') || p.endsWith('/sw.js')) return null;
   return p + url.search;
 }
 
-// isData tells whether a key is the data's, whose answers the page hears about.
-export const isData = (key: string): boolean => key.startsWith('/api/');
+// isData tells whether a key is the data's, whose answers the page hears about: the note's
+// time is the data's, not a cover's.
+export const isData = (key: string): boolean => key.startsWith('/api/') && !key.startsWith(THUMBS);
 
 // Store is the copy: the browser's Cache in the worker, a Map in the tests.
 export interface Store {
   match(key: string): Promise<Response | undefined>;
   put(key: string, res: Response): Promise<void>;
   clear(): Promise<void>;
+  keys(): Promise<string[]>;
+  delete(key: string): Promise<void>;
 }
 
 // Told is what the worker tells the page about a data answer: from the server, or from the
 // copy and when it was kept.
-export type Told = { kind: 'fresh' } | { kind: 'copy'; kept: string };
+// The worker also tells it how the covers are being kept (keepThumbs), so the page can say so.
+export type Told = { kind: 'fresh' } | { kind: 'copy'; kept: string } | { kind: 'covers'; done: number; total: number };
 
 export interface Answering {
   fetch: (req: Request) => Promise<Response>;
@@ -49,12 +60,19 @@ export interface Answering {
   now: () => Date;
   wait: number;
   tell?: (told: Told) => void;
+  // later keeps the worker alive until work done after answering ends: keeping the copy.
+  later?: (work: Promise<unknown>) => void;
 }
 
 // answer answers a request kept under key: from the server when it answers in time, keeping
-// what it says; otherwise from the copy; with no copy, it waits for the server.
+// what it says afterwards, so the page does not wait for the copy to be written; otherwise
+// from the copy; with no copy, it waits for the server.
 export async function answer(req: Request, key: string, a: Answering): Promise<Response> {
-  const network = a.fetch(req).then((res) => keep(key, res, a));
+  const network = a.fetch(req).then((res) => {
+    const keeping = keep(key, res.clone(), a).catch(() => {}); // not kept: kept next time
+    a.later?.(keeping);
+    return res;
+  });
   network.catch(() => {}); // when the copy answered first, its failure is nobody's
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), a.wait); });
@@ -77,11 +95,10 @@ export async function answer(req: Request, key: string, a: Answering): Promise<R
 
 // keep keeps a good answer of the server, stamped with the time. The page asking for the
 // code means the phone was signed out: the copy goes with it.
-async function keep(key: string, res: Response, a: Answering): Promise<Response> {
+async function keep(key: string, res: Response, a: Answering): Promise<void> {
   const page = res.headers.get(PAGE_HEADER);
   if (page === 'code') await a.store.clear();
-  else if (res.ok && !page) await a.store.put(key, await stamped(res.clone(), a.now()));
-  return res;
+  else if (res.ok && !page) await a.store.put(key, await stamped(res, a.now()));
 }
 
 async function stamped(res: Response, at: Date): Promise<Response> {
@@ -102,6 +119,36 @@ export async function keepAll(urls: string[], origin: string, a: Answering): Pro
       // kept on the next visit
     }
   }));
+}
+
+// keepThumbs keeps the covers' small thumbnails of urls, the list's every one with its
+// version, PARALLEL at a time, fetching only those not kept; and forgets the ones kept that
+// are not in urls: changed or removed covers, so nothing piles up (ADR-0059).
+export async function keepThumbs(urls: string[], origin: string, a: Answering): Promise<void> {
+  const wanted = new Set<string>();
+  for (const url of urls) {
+    const key = keyOf({ method: 'GET', url }, origin);
+    if (key?.startsWith(THUMBS)) wanted.add(key);
+  }
+  const kept = new Set(await a.store.keys());
+  for (const key of kept) if (key.startsWith(THUMBS) && !wanted.has(key)) await a.store.delete(key);
+  const missing = [...wanted].filter((key) => !kept.has(key));
+  const total = missing.length;
+  let done = 0;
+  const next = async (): Promise<void> => {
+    for (let key = missing.shift(); key; key = missing.shift()) {
+      try {
+        await keep(key, await a.fetch(new Request(origin + key)), a);
+      } catch {
+        // kept on the next visit
+      }
+      done++;
+      if (done % COVERS_TOLD === 0 && done < total) a.tell?.({ kind: 'covers', done, total });
+    }
+  };
+  if (total) a.tell?.({ kind: 'covers', done: 0, total });
+  await Promise.all(Array.from({ length: PARALLEL }, next));
+  if (total) a.tell?.({ kind: 'covers', done: total, total });
 }
 
 // asOf is the note's time: 27 Dec, 10:57.

@@ -45,25 +45,24 @@ func (g *Gallery) Thumbs() (map[string]string, error) {
 // made when missing or stale, or the cover itself when it cannot be reduced (WebP, or a file
 // the decoder refuses), which the browser can still show (ADR-0030). Without a cover it
 // returns ErrNoThumb.
-func (g *Gallery) Thumb(id string) (string, string, error) {
+func (g *Gallery) Thumb(id string) (string, string, error) { return g.coverThumb(id, g.thumbs) }
+
+// ListThumb is Thumb's small version, for the phone's list and its copy offline (ADR-0059).
+// Its version is the cover's, as Thumbs gives it.
+func (g *Gallery) ListThumb(id string) (string, string, error) { return g.coverThumb(id, g.list) }
+
+func (g *Gallery) coverThumb(id string, cache *thumbs.Cache) (string, string, error) {
 	if _, err := g.dir(id); err != nil {
 		return "", "", err
 	}
-	list, err := g.List(id)
+	s, err := g.coverSource(id)
 	if err != nil {
 		return "", "", err
 	}
-	if len(list) == 0 || !list[0].Cover {
-		return "", "", ErrNoThumb
-	}
-	s, err := g.source(id, list[0].Name)
-	if err != nil {
-		return "", "", err
-	}
-	if !thumbs.Reducible(list[0].Name) {
+	if !thumbs.Reducible(s.Key) {
 		return s.Path, s.Version(), nil
 	}
-	p, err := g.thumbs.Get(s)
+	p, err := cache.Get(s)
 	if errors.Is(err, thumbs.ErrUnsupported) {
 		return s.Path, s.Version(), nil
 	}
@@ -91,6 +90,7 @@ func (g *Gallery) RefreshThumbs(id string) {
 		return
 	}
 	g.thumbs.Refresh(id, g.sources(id))
+	g.list.Refresh(id, g.coverSources(id))
 }
 
 // WarmThumbs brings every thumbnail in line with the images (at start-up, so the images
@@ -104,21 +104,43 @@ func (g *Gallery) WarmThumbs() int {
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return 0 // unreadable: better to remove nothing
 	}
-	all := []thumbs.Source{}
+	all, covers := []thumbs.Source{}, []thumbs.Source{}
 	for _, e := range entries {
 		if e.IsDir() && idPattern.MatchString(e.Name()) {
 			all = append(all, g.sources(e.Name())...)
+			covers = append(covers, g.coverSources(e.Name())...)
 		}
 	}
 	all = append(all, g.deletedSources()...) // the removed images' too (ADR-0041)
-	return g.thumbs.Refresh("", all)
+	return g.thumbs.Refresh("", all) + g.list.Refresh("", covers)
 }
 
 // WaitThumbs returns once the thumbnails being made in the background are done.
 func (g *Gallery) WaitThumbs() {
 	if g.Configured() {
 		g.thumbs.Wait()
+		g.list.Wait()
 	}
+}
+
+// coverSource is an item's cover as a thumbnail source; ErrNoThumb without one.
+func (g *Gallery) coverSource(id string) (thumbs.Source, error) {
+	list, err := g.List(id)
+	if err != nil {
+		return thumbs.Source{}, err
+	}
+	if len(list) == 0 || !list[0].Cover {
+		return thumbs.Source{}, ErrNoThumb
+	}
+	return g.source(id, list[0].Name)
+}
+
+// coverSources is an item's cover, if it has one, as the sources of the small thumbnails.
+func (g *Gallery) coverSources(id string) []thumbs.Source {
+	if s, err := g.coverSource(id); err == nil {
+		return []thumbs.Source{s}
+	}
+	return nil
 }
 
 // sources are the images of an item as thumbnail sources.

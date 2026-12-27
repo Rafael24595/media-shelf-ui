@@ -41,6 +41,15 @@ func (s *server) coverList(_ http.ResponseWriter, _ *http.Request, _ *router.Con
 // thumb serves the thumbnail of an item's cover, making it when missing or stale. Asked
 // with its current version (?v=), it may be cached for good: a new cover has a new version.
 func (s *server) thumb(w http.ResponseWriter, r *http.Request, _ *router.Context) result.Result {
+	return s.coverThumb(w, r, s.img.Thumb)
+}
+
+// listThumb serves the small thumbnail of an item's cover (ADR-0059), as thumb does.
+func (s *server) listThumb(w http.ResponseWriter, r *http.Request, _ *router.Context) result.Result {
+	return s.coverThumb(w, r, s.img.ListThumb)
+}
+
+func (s *server) coverThumb(w http.ResponseWriter, r *http.Request, of func(id string) (string, string, error)) result.Result {
 	id := r.PathValue("id")
 	if !idOnly.MatchString(id) {
 		return failure(&store.BadRequestError{Msg: "invalid id"})
@@ -48,7 +57,7 @@ func (s *server) thumb(w http.ResponseWriter, r *http.Request, _ *router.Context
 	if !s.img.Configured() {
 		return failure(images.ErrNotConfigured)
 	}
-	path, version, err := s.img.Thumb(id)
+	path, version, err := of(id)
 	if err != nil {
 		return failure(err)
 	}

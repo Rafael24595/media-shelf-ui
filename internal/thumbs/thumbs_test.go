@@ -232,3 +232,23 @@ func TestRefreshWithoutAFolderYet(t *testing.T) {
 	_, err := os.Stat(filepath.Join(root, Folder))
 	assert.True(t, os.IsNotExist(err), "nothing made for nothing")
 }
+
+// The covers' small thumbnails (ADR-0059): their own size, in their own folder, which a
+// cache of another size never prunes.
+func TestASizedCacheKeepsItsOwnSizeAndFolder(t *testing.T) {
+	root := t.TempDir()
+	big, small := New(root), NewSized(root, ListFolder, ListSize)
+	s := picture(t, root, "MOV-0001/cover.png", "MOV-0001/cover.png", 1000, 1500, color.RGBA{0, 0, 200, 255})
+
+	p, err := small.Get(s)
+	require.Nil(t, err)
+	assert.Equal(t, filepath.Join(root, ListFolder, "MOV-0001", "cover.png-"+s.Version()+".jpg"), p)
+	assert.Equal(t, image.Rect(0, 0, 160, 240), size(t, p), "a 2:3 cover in the list's square")
+	q, err := big.Get(s)
+	require.Nil(t, err)
+	assert.Equal(t, image.Rect(0, 0, 360, 540), size(t, q), "the other cache keeps its size")
+
+	big.Refresh("", nil) // every image gone, for the big cache
+	_, err = os.Stat(p)
+	assert.Nil(t, err, "the small one is not the big cache's to prune")
+}

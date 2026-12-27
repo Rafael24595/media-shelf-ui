@@ -41,6 +41,14 @@ const Folder = ".thumbs"
 // covers the largest grid cell twice over.
 const Size = 540
 
+// ListFolder and ListSize are the covers' small thumbnails, for the phone's list and its copy
+// offline (ADR-0059): a 2:3 cover becomes 160×240, about 11 KB, sharp in its 46×66 box on
+// any phone's screen. Their own folder, so each cache prunes only its own files.
+const (
+	ListFolder = ".thumbs-list"
+	ListSize   = 240
+)
+
 // Workers is how many thumbnails may be made at once, the background one included.
 const Workers = 2
 
@@ -91,6 +99,7 @@ func Reducible(name string) bool {
 // Cache is the thumbnails of one root.
 type Cache struct {
 	dir   string
+	size  int           // the square the thumbnails fit in
 	slots chan struct{} // Workers of them: taken while a thumbnail is being made
 
 	mu      sync.Mutex
@@ -108,9 +117,14 @@ type flight struct {
 }
 
 // New returns the cache of the images under root.
-func New(root string) *Cache {
+func New(root string) *Cache { return NewSized(root, Folder, Size) }
+
+// NewSized returns a cache of the images under root whose thumbnails fit in size×size, kept
+// in root/folder.
+func NewSized(root, folder string, size int) *Cache {
 	return &Cache{
-		dir:    filepath.Join(root, Folder),
+		dir:    filepath.Join(root, folder),
+		size:   size,
 		slots:  make(chan struct{}, Workers),
 		making: map[string]*flight{},
 		failed: map[string]bool{},
@@ -199,7 +213,7 @@ func (c *Cache) make(src, dst string) error {
 		return err
 	}
 	defer func() { _ = os.Remove(tmp.Name()) }() // nothing left behind when it fails; a no-op once renamed
-	if err := thumbnail.Make(in, tmp, Size, Size); err != nil {
+	if err := thumbnail.Make(in, tmp, c.size, c.size); err != nil {
 		_ = tmp.Close() // the error of Make is the one reported
 		return err
 	}

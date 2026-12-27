@@ -90,7 +90,8 @@ certificate it signs are kept in the folder `phone-access` next to the configura
 made when missing; the certificate is made again when it is about to expire or does not name
 one of the computer's private addresses. Install the authority once on the phone, from
 `/ca.crt` on the phone's address, as a CA certificate: the page then opens with no warning
-and, away from home, shows the lists as last seen at home (ADR-0058). **Phone access**, in the
+and, away from home, shows the lists as last seen at home, with their covers (ADR-0058,
+ADR-0059). **Phone access**, in the
 settings menu (⚙, on the computer only), shows the QR code to scan, the address and the code
 to type instead, the authority's and the certificate's fingerprints and a button for a new
 code. Each phone that
@@ -155,8 +156,9 @@ they are, and uploading one says so (ADR-0030).
 Every photo and item image has a small copy for the grids, kept in `.thumbs/` inside
 `photos_dir` and `images_dir` and made in the background: at start-up, after an upload and
 whenever a list shows a file copied or changed by hand (ADR-0019). The full-screen viewer
-shows it at once and the original as soon as it has loaded. `.thumbs/` can be deleted at
-any time.
+shows it at once and the original as soon as it has loaded. Each cover also has a smaller
+one for the phone's list, in `.thumbs-list/` inside `images_dir` (ADR-0059). Both folders can
+be deleted at any time.
 
 Optionally, `covers` chooses where covers are looked up for each media type, in the order
 they are shown (ADR-0016). Only the media types listed with at least one source offer the
@@ -288,7 +290,7 @@ running version.
 Endpoints by area: `/api/info`, `/api/schema`, `/api/validate`; `/api/items/{media}` (rows);
 `/api/queue` (review queue); `/api/wishlist` (wishlist, and buying a wish, ADR-0022); `/api/photos` (list, serve by name, upload); `/api/requests`
 (review requests and proposals); `/api/sync` (publishing and downloading the data, ADR-0014); `/api/items/{media}/{id}/images` and
-`/api/items/{media}/{id}/covers` (item images and cover lookup, ADR-0015, ADR-0016); `/api/covers` (every cover with its size, ADR-0039); `/api/deleted-images` (the images removed from the items, ADR-0041); `/api/thumbs` (cover thumbnails, ADR-0017); `…/thumb` after a photo or an item image (its thumbnail, ADR-0019). Uploads and the request endpoints that change something need
+`/api/items/{media}/{id}/covers` (item images and cover lookup, ADR-0015, ADR-0016); `/api/covers` (every cover with its size, ADR-0039); `/api/deleted-images` (the images removed from the items, ADR-0041); `/api/thumbs` (cover thumbnails, ADR-0017, and `/small` after one for the phone's list, ADR-0059); `…/thumb` after a photo or an item image (its thumbnail, ADR-0019). Uploads and the request endpoints that change something need
 the `X-Media-Shelf` header (cross-site protection, ADR-0007, ADR-0008).
 
 `media` is a key of `media_types` in the schema (`movie`, `video_game`, `book`,

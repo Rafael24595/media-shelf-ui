@@ -3,7 +3,7 @@
 // order and the search live in the address (?in=…&order=…&q=…), so Back comes back to them.
 
 import type { Item } from '../core/api-types.js';
-import { thumbURL } from '../core/images.js';
+import { listThumbURL } from '../core/images.js';
 import { MEDIA_LABELS } from '../core/labels.js';
 import { loaded, mediaKeys, wishlistFile } from '../core/model.js';
 import { state } from '../core/state.js';
@@ -54,7 +54,7 @@ export function renderLookUp(view: HTMLElement): void {
           .text('title', title(item)).text('sub', subtitle(item));
         // the box shows what the item is while no cover is seen: none, or none offline (phone.css)
         r.attr('cover-box', 'data-media', shown === 'wish' ? item.media_type || '' : shown);
-        if (version) r.attr('cover', 'src', thumbURL(item.id, version));
+        if (version) r.attr('cover', 'src', listThumbURL(item.id, version));
       });
     }
     const more = page.slot<HTMLButtonElement>('more');
