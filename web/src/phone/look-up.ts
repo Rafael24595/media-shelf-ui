@@ -33,13 +33,20 @@ export function renderLookUp(view: HTMLElement): void {
     if (query) q.set('q', query);
     history.replaceState(history.state, '', `/?${q}`);
   };
+  // the chips are drawn once; choosing one only marks it, so the row keeps where it was
+  // scrolled to and the chip chosen stays in sight
+  const chips = new Map<string, HTMLElement>();
+  const markChips = () => { for (const [key, chip] of chips) chip.classList.toggle('on', shown === key); };
   const drawChips = () => {
     page.clear('chips');
     for (const key of keys) {
       const name = key === 'wish' ? 'Wishlist' : MEDIA_LABELS[key] || key;
-      page.add('chips', 'chip', (c) => c.text('label', `${name} ${rowsOf(key).length}`).toggle('label', 'on', shown === key)
-        .on('label', 'click', () => { shown = key; limit = PAGE; remember(); drawChips(); drawRows(); }));
+      page.add('chips', 'chip', (c) => {
+        c.text('label', `${name} ${rowsOf(key).length}`).on('label', 'click', () => { shown = key; limit = PAGE; remember(); markChips(); drawRows(); });
+        chips.set(key, c.slot('label'));
+      });
     }
+    markChips();
   };
   const drawRows = () => {
     history.replaceState({ ...history.state, rows: limit }, '');

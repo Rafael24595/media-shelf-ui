@@ -3,10 +3,11 @@
 
 import { api } from '../core/api.js';
 import type { Column, ImageList, Item } from '../core/api-types.js';
-import { imageThumbURL, imageURL } from '../core/images.js';
+import { imageThumbURL, imageURL, listThumbURL } from '../core/images.js';
 import { formSections } from '../core/item.js';
 import { label } from '../core/labels.js';
 import { loaded, schema, wishlistFile } from '../core/model.js';
+import { state } from '../core/state.js';
 import { type Fragment, render } from '../core/template.js';
 import { copiesShown, shown, title } from './show.js';
 
@@ -46,7 +47,11 @@ async function drawImages(page: Fragment, media: string, id: string): Promise<vo
   try {
     list = await api<ImageList>('GET', `/api/items/${encodeURIComponent(media)}/${encodeURIComponent(id)}/images`);
   } catch {
-    return; // no images folder, or none: the record stands without them
+    // no images folder; or away from home, where the list of images is not kept: the cover's
+    // small thumbnail is (ADR-0059), shown alone, as it is
+    const version = state.thumbs?.[id];
+    if (version) page.add('images', 'image', (f) => f.attr('img', 'src', listThumbURL(id, version)));
+    return;
   }
   for (const image of list.images) {
     page.add('images', 'image', (f) => f.href('link', imageURL(media, id, image)).attr('img', 'src', image.thumbnail ? imageThumbURL(media, id, image) : imageURL(media, id, image)));
