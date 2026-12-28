@@ -123,11 +123,13 @@ function fromCopy(key: string, kept: Response, a: Answering): Response {
   return kept;
 }
 
-// keep keeps a good answer of the server, stamped with the time. The page asking for the
-// code means the phone was signed out: the copy goes with it.
+// keep keeps a good answer of the server, stamped with the time. The computer no longer
+// knowing the phone's key means it was signed out on the panel: the copy goes with it. Not
+// when the phone sent no key ("code"), as when its cookie was not sent (ADR-0062): the copy
+// stays, the code is asked for.
 async function keep(key: string, res: Response, a: Answering): Promise<void> {
   const page = res.headers.get(PAGE_HEADER);
-  if (page === 'code') await a.store.clear();
+  if (page === 'signed-out') await a.store.clear();
   else if (res.ok && !page) await a.store.put(key, await stamped(res, a.now()));
 }
 

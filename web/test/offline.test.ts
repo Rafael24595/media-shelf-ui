@@ -122,14 +122,24 @@ describe('answer', () => {
     assert.equal(await (await store.match('/'))!.text(), 'page');
     assert.deepEqual(await (await store.match('/api/queue'))!.json(), { version: '1' });
   });
-  it('forgets the copy when the server asks for the code: the phone was signed out', async () => {
+  it('forgets the copy when the computer no longer knows the phone: signed out on the panel', async () => {
     const store = new MapStore();
     await store.put('/api/queue', json({ version: '1' }));
-    const a = answering(store, async () => new Response('code', { headers: { [PAGE_HEADER]: 'code' } }));
+    const a = answering(store, async () => new Response('code', { headers: { [PAGE_HEADER]: 'signed-out' } }));
     const res = await answer(new Request(ORIGIN + '/'), '/', a);
     assert.equal(await res.text(), 'code', 'the page that asks for it is shown');
     await settled(a);
     assert.equal(store.kept.size, 0);
+  });
+  it('keeps the copy when the phone sent no key: its cookie was not sent, it was not signed out', async () => {
+    const store = new MapStore();
+    await store.put('/api/queue', json({ version: '1' }));
+    await store.put('/', new Response('page'));
+    const a = answering(store, async () => new Response('code', { headers: { [PAGE_HEADER]: 'code' } }));
+    const res = await answer(new Request(ORIGIN + '/'), '/', a);
+    assert.equal(await res.text(), 'code', 'the code is asked for');
+    await settled(a);
+    assert.deepEqual([...store.kept.keys()].sort(), ['/', '/api/queue'], 'and nothing is lost, nor the code page kept as the page');
   });
 });
 

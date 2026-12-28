@@ -105,7 +105,7 @@ func TestGivingTheCode(t *testing.T) {
 	assert.Equal(t, 64, len(c.Value), "a key of 256 bits, in hex")
 	assert.NotEqual(t, codes.Current(), c.Value, "the cookie holds a key, not the code")
 	assert.True(t, c.Secure && c.HttpOnly, "Secure and HttpOnly")
-	assert.Equal(t, http.SameSiteStrictMode, c.SameSite)
+	assert.Equal(t, http.SameSiteLaxMode, c.SameSite, "sent when the app is opened from the launcher (ADR-0062)")
 	assert.Equal(t, 365*24*60*60, c.MaxAge)
 
 	list := access.Devices.List()
@@ -154,6 +154,35 @@ func TestSigningAPhoneOut(t *testing.T) {
 	assert.Equal(t, http.StatusOK, send(g, http.MethodGet, "/api/items/movie", second, nil).Code, "the other stays in")
 	require.Nil(t, access.Devices.SignOutAll())
 	assert.Equal(t, http.StatusUnauthorized, send(g, http.MethodGet, "/api/items/movie", second, nil).Code)
+}
+
+// The code page says why it is asked for (ADR-0062): a phone signed out on the panel loses its
+// copy offline; one that only sent no cookie keeps it.
+func TestTheCodePageSaysWhy(t *testing.T) {
+	g, access, _ := newTestGuard(t)
+	key := signIn(t, g, access.Codes)
+	assert.Equal(t, "code", send(g, http.MethodGet, "/", "", nil).Header().Get(PageHeader), "no cookie sent")
+	assert.Equal(t, "", send(g, http.MethodGet, "/", key, nil).Header().Get(PageHeader), "signed in: the page")
+	require.Nil(t, access.Devices.SignOut("DEV-0001"))
+	refused := send(g, http.MethodGet, "/", key, nil)
+	assert.Equal(t, "signed-out", refused.Header().Get(PageHeader), "a key the computer no longer knows")
+	assert.Inside(t, "Scan the code", refused.Body.String())
+}
+
+// A signed-in phone's cookie is given again with each answer, for a year from then: it never
+// runs out while the phone is used, and one kept as Strict becomes Lax (ADR-0062).
+func TestTheCookieIsRenewedWhileUsed(t *testing.T) {
+	g, access, _ := newTestGuard(t)
+	key := signIn(t, g, access.Codes)
+	for _, p := range []string{"/", "/api/items/movie"} {
+		cookies := send(g, http.MethodGet, p, key, nil).Result().Cookies()
+		require.Equal(t, 1, len(cookies), p)
+		assert.Equal(t, key, cookies[0].Value, p+": the same key")
+		assert.Equal(t, http.SameSiteLaxMode, cookies[0].SameSite)
+		assert.Equal(t, 365*24*60*60, cookies[0].MaxAge)
+	}
+	assert.Equal(t, 0, len(send(g, http.MethodGet, "/", "", nil).Result().Cookies()), "none given to a phone not signed in")
+	assert.Equal(t, 0, len(send(g, http.MethodGet, "/", "deadbeef", nil).Result().Cookies()), "nor for a key not known")
 }
 
 func TestPausedAccess(t *testing.T) {

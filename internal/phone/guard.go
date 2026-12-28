@@ -46,7 +46,10 @@ func public(path string) bool {
 }
 
 // PageHeader marks the pages that are not the phone's own (the code, the pause), so its
-// offline copy never keeps them in its place (ADR-0058).
+// offline copy never keeps them in its place (ADR-0058). The code page says why it is asked
+// for: "code" when the phone sent no key, as when its cookie was not sent, which keeps the
+// copy; "signed-out" when it sent one the computer no longer knows, signed out on the panel,
+// which takes the copy away with it (ADR-0062).
 const PageHeader = "X-Media-Shelf-Page"
 
 // Access is what the guard checks a phone against: the code that lets a new phone in, the
@@ -134,17 +137,25 @@ func (g *Guard) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		g.serve(w, r) // marked as the phone's, as every request the guard lets through
 		return
 	}
-	if !g.signedIn(r) {
+	key, sent := g.key(r)
+	if !sent || !g.access.Devices.Seen(key, remoteHost(r)) {
 		switch {
 		case api || !read:
 			jsonError(w, http.StatusUnauthorized, "the phone code is needed")
 		default:
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			w.Header().Set(PageHeader, "code")
+			if sent {
+				w.Header().Set(PageHeader, "signed-out")
+			} else {
+				w.Header().Set(PageHeader, "code")
+			}
 			_, _ = w.Write([]byte(codePage))
 		}
 		return
 	}
+	// the cookie again, for a year from now: it never runs out while the phone is used, and
+	// one kept as SameSite=Strict becomes Lax (ADR-0062)
+	setKey(w, key)
 	switch {
 	case api && !g.allows(r):
 		jsonError(w, http.StatusForbidden, "not open to the phone")
@@ -168,9 +179,24 @@ func (g *Guard) serve(w http.ResponseWriter, r *http.Request) {
 	g.next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), phoneKey{}, true)))
 }
 
-func (g *Guard) signedIn(r *http.Request) bool {
+// key is the key the phone sent in its cookie, if it sent one.
+func (g *Guard) key(r *http.Request) (string, bool) {
 	c, err := r.Cookie(CookieName)
-	return err == nil && g.access.Devices.Seen(c.Value, remoteHost(r))
+	if err != nil || c.Value == "" {
+		return "", false
+	}
+	return c.Value, true
+}
+
+// setKey answers with the cookie that holds a phone's key, for a year. SameSite=Lax, not
+// Strict: an app opened from the launcher, a link or the QR reaches the page as a navigation
+// from outside, which a Strict cookie is not sent with, and the phone was asked for the code
+// again (ADR-0062). Lax is still not sent with another site's writes: only GET navigations.
+func setKey(w http.ResponseWriter, key string) {
+	http.SetCookie(w, &http.Cookie{
+		Name: CookieName, Value: key, Path: "/",
+		MaxAge: 365 * 24 * 60 * 60, Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode,
+	})
 }
 
 func remoteHost(r *http.Request) string {
@@ -201,10 +227,7 @@ func (g *Guard) giveCode(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, http.StatusInternalServerError, "the phone could not be signed in")
 		return
 	}
-	http.SetCookie(w, &http.Cookie{
-		Name: CookieName, Value: key, Path: "/",
-		MaxAge: 365 * 24 * 60 * 60, Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode,
-	})
+	setKey(w, key)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -221,7 +244,7 @@ const pausedPage = `<!DOCTYPE html>
 <meta name="color-scheme" content="light dark">
 <title>media-shelf · paused</title>
 <style>
-  body { font: 16px system-ui, sans-serif; margin: 0; display: grid; place-items: center; min-height: 100vh; }
+  body { font: 16px system-ui, sans-serif; margin: 0; display: grid; place-items: center; min-height: 100vh; min-height: 100dvh; }
   main { width: min(90vw, 340px); display: grid; gap: 12px; }
   h1 { font-size: 20px; margin: 0; }
   p { margin: 0; opacity: .75; font-size: 14px; }
@@ -242,7 +265,7 @@ const codePage = `<!DOCTYPE html>
 <meta name="color-scheme" content="light dark">
 <title>media-shelf · phone access</title>
 <style>
-  body { font: 16px system-ui, sans-serif; margin: 0; display: grid; place-items: center; min-height: 100vh; }
+  body { font: 16px system-ui, sans-serif; margin: 0; display: grid; place-items: center; min-height: 100vh; min-height: 100dvh; }
   form { width: min(90vw, 340px); display: grid; gap: 12px; }
   h1 { font-size: 20px; margin: 0; }
   p { margin: 0; opacity: .75; font-size: 14px; }
