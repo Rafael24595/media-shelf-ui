@@ -43,16 +43,19 @@ function section(page: Fragment, heading: string, media: string, cols: Column[],
 }
 
 async function drawImages(page: Fragment, media: string, id: string): Promise<void> {
+  // the cover's small thumbnail at once, kept away from home (ADR-0059); the images in its
+  // place when their list comes. Away from home that list is not kept and the home address
+  // may not fail but hang: the cover does not wait for it.
+  const version = state.thumbs?.[id];
+  if (version) page.add('images', 'image', (f) => f.attr('img', 'src', listThumbURL(id, version)));
   let list: ImageList;
   try {
     list = await api<ImageList>('GET', `/api/items/${encodeURIComponent(media)}/${encodeURIComponent(id)}/images`);
   } catch {
-    // no images folder; or away from home, where the list of images is not kept: the cover's
-    // small thumbnail is (ADR-0059), shown alone, as it is
-    const version = state.thumbs?.[id];
-    if (version) page.add('images', 'image', (f) => f.attr('img', 'src', listThumbURL(id, version)));
-    return;
+    return; // no images folder, or away: the cover stays
   }
+  if (!list.images.length) return;
+  page.clear('images');
   for (const image of list.images) {
     page.add('images', 'image', (f) => f.href('link', imageURL(media, id, image)).attr('img', 'src', image.thumbnail ? imageThumbURL(media, id, image) : imageURL(media, id, image)));
   }
