@@ -1,6 +1,7 @@
 /* The phone's page (ADR-0033): one column for small screens, light or dark as the phone says. */
 :root {
   --bg: #f6f6f4; --card: #fff; --line: #ddd; --fg: #1f1f1f; --muted: #6b6b6b; --accent: #2f6fdf; --on-accent: #fff; --err: #c33;
+  --fav: #d49b00; /* the favourites' star, as the computer's (ADR-0040) */
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -28,7 +29,11 @@ input[type=search], select { width: 100%; padding: 11px 12px; border: 1px solid 
 .chips button.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .hint { color: var(--muted); font-size: 14px; margin: 10px 0; }
 .hint:empty { display: none; }
-.order { display: flex; align-items: center; gap: 8px; margin: 8px 0 2px; color: var(--muted); font-size: 14px; }
+.tools { display: flex; align-items: center; gap: 8px; margin: 8px 0 2px; }
+.tool { flex: none; width: 38px; height: 36px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--fg); font: 18px system-ui, sans-serif; padding: 0; }
+.tool svg { width: 18px; height: 18px; }
+.tool svg[hidden] { display: none; }
+.order { flex: 1; display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; }
 .order select { width: auto; flex: 1; padding: 7px 10px; font-size: 15px; }
 
 .results { list-style: none; margin: 0; padding: 0; }
@@ -42,6 +47,19 @@ input[type=search], select { width: 100%; padding: 11px 12px; border: 1px solid 
 .results .cover:has(> img[src]:not([hidden]))::before { display: none; } /* the cover, when seen, in place of the outline */
 
 .results .t { font-weight: 600; }
+.star { color: var(--fav); }
+.results[hidden], .tiles[hidden] { display: none; }
+
+/* The grid of covers (ADR-0061): three across, each cover with its title under it */
+.tiles { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 10px; }
+.tiles a { display: block; color: inherit; text-decoration: none; }
+.tiles .cover { position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: 2 / 3; border-radius: 6px; background: var(--line); overflow: hidden; }
+.tiles .cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.tiles .cover img:not([src]) { display: none; }
+.tiles .cover.media-outline::before { width: 34px; height: 34px; }
+.tiles .cover:has(> img[src]:not([hidden]))::before { display: none; }
+.tiles .t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 5px; font-size: 13px; line-height: 1.25; }
+.tiles .badge { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: rgba(0, 0, 0, .55); color: var(--fav); font-size: 14px; line-height: 1; }
 .results .s { color: var(--muted); font-size: 13px; }
 
 .images { display: flex; gap: 8px; overflow-x: auto; margin-bottom: 4px; scrollbar-width: none; }

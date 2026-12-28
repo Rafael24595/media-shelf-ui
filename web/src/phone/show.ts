@@ -4,30 +4,28 @@
 import type { Column, Item } from '../core/api-types.js';
 import { copyLabel, heldIn, readCopies, spreadsWhole } from '../core/copies.js';
 import { list } from '../core/dom.js';
-import { valueLabel } from '../core/labels.js';
-import { DEFAULT_SEARCH, searchText, sortItems } from '../core/listview.js';
+import { label, valueLabel } from '../core/labels.js';
+import { DEFAULT_SEARCH, searchText, sortItems, tableColumns } from '../core/listview.js';
 import { copiesBy, copiesByFormats } from '../core/model.js';
 import { differentTitles, shownTitle } from '../core/titles.js';
 
 // fold is text as compared when searching: lowercase, without accents.
 export const fold = (text: string): string => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 
-// ORDERS are the phone's orders of a collection: a key of ?order=, the column (as the
-// computer's list sorts it) and the direction. The first is the default: by id, as on the
-// computer, which is the order things were catalogued in.
-export const ORDERS: { key: string; name: string; column: string; dir: 1 | -1 }[] = [
-  { key: 'id', name: 'Id', column: 'id', dir: 1 },
-  { key: 'newest', name: 'Last added', column: 'id', dir: -1 },
-  { key: 'title', name: 'Title', column: 'printed_title', dir: 1 },
-  { key: 'year', name: 'Year, newest first', column: 'release_date', dir: -1 },
-  { key: 'creator', name: 'Creator', column: 'creator', dir: 1 },
-];
+// WISH_SORTS are what the wishlist sorts by: a wish has no copies, formats or progress.
+const WISH_SORTS: [column: string, name: string][] = [['id', 'Id'], ['printed_title', 'Title'], ['creator', 'Creator'], ['release_date', 'Year']];
 
-// ordered is rows in one of ORDERS (by its key; the default for an unknown one). Wishes have
-// no title on a copy: they go by their original title.
-export function ordered(rows: Item[], key: string, wishes = false): Item[] {
-  const o = ORDERS.find((x) => x.key === key) ?? ORDERS[0]!;
-  return sortItems(rows, wishes && o.column === 'printed_title' ? 'original_title' : o.column, o.dir);
+// sorts are what a collection sorts by on the phone, as the computer's list (its columns,
+// with the same keys in ?sort=), or the wishlist's; the first, by id, is the default: the
+// order things were catalogued in.
+// The table's narrow Rev. reads in full: a menu has the room.
+export const sorts = (media: string): [column: string, name: string][] =>
+  media === 'wish' ? WISH_SORTS : tableColumns(media).map(([column, name]) => [column, column === 'reviewed' ? label(media, column) : name]);
+
+// ordered is rows sorted by a column, as the computer's list sorts it, in a direction. Wishes
+// have no title on a copy: they go by their original title.
+export function ordered(rows: Item[], column: string, dir: 1 | -1, wishes = false): Item[] {
+  return sortItems(rows, wishes && column === 'printed_title' ? 'original_title' : column, dir);
 }
 
 // browse is a collection's rows that hold every word of query, in any order, in the fields

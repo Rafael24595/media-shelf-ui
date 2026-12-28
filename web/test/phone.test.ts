@@ -6,7 +6,7 @@ import { phoneState, seenWhen } from '../src/core/phone.js';
 import {
   entrySub, entryTitle, entryValue, firstLine, newestFirst, QUEUE_ORDERS, queueOrdered, readyCount, requestStatus, requestSub, requestTitle, requestsShown,
 } from '../src/phone/review-show.js';
-import { browse, copiesShown, fold, opensInPage, ordered, shown, subtitle } from '../src/phone/show.js';
+import { browse, copiesShown, fold, opensInPage, ordered, shown, sorts, subtitle } from '../src/phone/show.js';
 import { resetState } from './fixture.js';
 
 const movies: Item[] = [
@@ -47,20 +47,18 @@ describe('ordered', () => {
     { id: 'MOV-0003', printed_title: 'casablanca', release_date: '1942', creator: 'Michael Curtiz' },
     { id: 'MOV-0001', printed_title: 'Brazil', release_date: '1985', creator: 'Terry Gilliam' },
   ];
-  const ids = (key: string) => ordered(rows, key).map((i) => i.id);
-  it('orders by id by default, as the computer does', () => {
+  const ids = (column: string, dir: 1 | -1 = 1) => ordered(rows, column, dir).map((i) => i.id);
+  it('sorts as the computer\'s list sorts a column, either way', () => {
     assert.deepEqual(ids('id'), ['MOV-0001', 'MOV-0002', 'MOV-0003']);
-    assert.deepEqual(ids('unknown'), ['MOV-0001', 'MOV-0002', 'MOV-0003']);
-  });
-  it('orders by the last added, title, year and creator', () => {
-    assert.deepEqual(ids('newest'), ['MOV-0003', 'MOV-0002', 'MOV-0001']);
-    assert.deepEqual(ids('title'), ['MOV-0002', 'MOV-0001', 'MOV-0003'], 'without case or accents');
-    assert.deepEqual(ids('year'), ['MOV-0002', 'MOV-0001', 'MOV-0003']);
+    assert.deepEqual(ids('id', -1), ['MOV-0003', 'MOV-0002', 'MOV-0001'], 'the last catalogued first');
+    assert.deepEqual(ids('printed_title'), ['MOV-0002', 'MOV-0001', 'MOV-0003'], 'without case or accents');
+    assert.deepEqual(ids('release_date', -1), ['MOV-0002', 'MOV-0001', 'MOV-0003']);
     assert.deepEqual(ids('creator'), ['MOV-0002', 'MOV-0003', 'MOV-0001']);
   });
-  it('orders wishes by their original title', () => {
+  it('sorts wishes by their original title, and by fewer columns', () => {
     const wished: Item[] = [{ id: 'WSH-0001', original_title: 'Zodiac' }, { id: 'WSH-0002', original_title: 'Alien' }];
-    assert.deepEqual(ordered(wished, 'title', true).map((i) => i.id), ['WSH-0002', 'WSH-0001']);
+    assert.deepEqual(ordered(wished, 'printed_title', 1, true).map((i) => i.id), ['WSH-0002', 'WSH-0001']);
+    assert.deepEqual(sorts('wish').map(([c]) => c), ['id', 'printed_title', 'creator', 'release_date']);
   });
 });
 
