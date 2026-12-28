@@ -9,7 +9,7 @@ import { MEDIA_LABELS } from '../core/labels.js';
 import { mediaKeys, schema } from '../core/model.js';
 import { computedText, storageCards, type StatCard } from '../core/stats.js';
 import { type Fragment, render } from '../core/template.js';
-import { itemHref, slugOf } from '../core/urls.js';
+import { detailHref, slugOf } from '../core/urls.js';
 
 export function renderStorage(): void {
   const page = render('views/storage').mount($('#view'));
@@ -28,7 +28,10 @@ async function draw(page: Fragment): Promise<void> {
     return;
   }
   if (!here.isConnected) return;
-  const media = mediaKeys().map((m) => ({ media: m, label: MEDIA_LABELS[m] || m, prefix: schema().media_types[m]!.id_prefix, list: `/${slugOf(m)}`, item: (id: string) => itemHref(m, id) }));
+  // a largest image leads to its item's page, read only (ADR-0054), as any page leads to
+  // another: Back comes back here. Not to its form in the drawer, which opens over the item's
+  // list and, closed by a click on that list, came back here instead.
+  const media = mediaKeys().map((m) => ({ media: m, label: MEDIA_LABELS[m] || m, prefix: schema().media_types[m]!.id_prefix, list: `/${slugOf(m)}`, item: (id: string) => detailHref(m, id) }));
   page.show('spinner', false).text('note', computedText(stats));
   for (const c of storageCards(stats, media)) page.add('cards', 'card', (card) => fillCard(card, c));
 }
@@ -40,7 +43,6 @@ function fillCard(card: Fragment, c: StatCard): void {
     card.add('rows', 'row', (row) => {
       row.text('label', r.label).text('value', r.value);
       if (r.href) row.href('label', r.href);
-      if (r.drawer) row.attr('label', 'data-drawer', '1');
       if (r.note) row.attr('label', 'title', r.note);
     });
   }

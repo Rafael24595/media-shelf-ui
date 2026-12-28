@@ -5,8 +5,8 @@ import type { StatsResponse } from '../src/core/api-types.js';
 import { computedText, storageCards, type MediaRef } from '../src/core/stats.js';
 
 const MEDIA: MediaRef[] = [
-  { media: 'movie', label: 'Movies', prefix: 'MOV', list: '/movies', item: (id) => `/movies/${id}` },
-  { media: 'video_game', label: 'Video games', prefix: 'GAM', list: '/video-games', item: (id) => `/video-games/${id}` },
+  { media: 'movie', label: 'Movies', prefix: 'MOV', list: '/movies', item: (id) => `/movies/${id}/view` },
+  { media: 'video_game', label: 'Video games', prefix: 'GAM', list: '/video-games', item: (id) => `/video-games/${id}/view` },
 ];
 const MB = 1024 * 1024;
 const full: StatsResponse = {
@@ -39,7 +39,7 @@ describe('storageCards', () => {
     assert.match(images!.rows[0]!.note ?? '', /1 image \(4\.0 MB\)/, 'a type with shared images says so');
     assert.equal(images!.rows[1]!.note, undefined);
     assert.equal(images!.rows[0]!.href, '/movies');
-    assert.deepEqual(largest!.rows.map((r) => [r.label, r.href, r.drawer]), [['MOV-0001 · cover.jpg', '/movies/MOV-0001', true], ['XYZ-0001 · a.png', undefined, false]]);
+    assert.deepEqual(largest!.rows.map((r) => [r.label, r.href]), [['MOV-0001 · cover.jpg', '/movies/MOV-0001/view'], ['XYZ-0001 · a.png', undefined]], 'the item\'s page; none for an unknown kind');
     assert.deepEqual(photos!.rows.map((r) => r.label), ['(top folder)', 'pending', 'Thumbnails']);
     assert.equal(free!.big, '6.0 MB', 'only the trash: thumbnails are made again');
     assert.deepEqual(free!.rows.map((r) => [r.label, r.value, r.href]), [['Photo trash', '0 B · 0 files', undefined], ['Image trash', '6.0 MB · 3 files', '/photos#image-trash']],

@@ -5,7 +5,7 @@ import type { StatsResponse, Usage } from './api-types.js';
 import { formatBytes } from './trash.js';
 
 // StatRow is a line of a card: what it counts, its figure, and where it leads (optional).
-export interface StatRow { label: string; value: string; href?: string; drawer?: boolean; note?: string }
+export interface StatRow { label: string; value: string; href?: string; note?: string }
 
 // StatCard is a card of the Storage section: its title, its main figure with what it is, and
 // its lines.
@@ -57,7 +57,7 @@ export function storageCards(s: StatsResponse, media: MediaRef[]): StatCard[] {
         title: 'Largest images', big: formatBytes(g.largest[0]!.bytes), sub: 'the largest image',
         rows: g.largest.map((im) => {
           const m = byPrefix.get(im.id.split('-')[0] ?? '');
-          return { label: `${im.id} · ${im.name}`, value: formatBytes(im.bytes), href: m?.item(im.id), drawer: Boolean(m) };
+          return { label: `${im.id} · ${im.name}`, value: formatBytes(im.bytes), href: m?.item(im.id) };
         }),
       });
     }
