@@ -33,7 +33,9 @@ input[type=search], select { width: 100%; padding: 11px 12px; border: 1px solid 
 .tool { flex: none; width: 38px; height: 36px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--fg); font: 18px system-ui, sans-serif; padding: 0; }
 .tool svg { width: 18px; height: 18px; }
 .tool svg[hidden] { display: none; }
-.order { flex: 1; display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; }
+/* the controls stand 10-12px apart; the list starts 12px below the last (2px and its rows' 10px) */
+.order { flex: 1; display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; margin: 8px 0 2px; }
+.tools .order { margin: 0; } /* the toolbar's own margin, in Look up */
 .order select { width: auto; flex: 1; padding: 7px 10px; font-size: 15px; }
 
 .results { list-style: none; margin: 0; padding: 0; }
@@ -51,7 +53,7 @@ input[type=search], select { width: 100%; padding: 11px 12px; border: 1px solid 
 .results[hidden], .tiles[hidden] { display: none; }
 
 /* The grid of covers (ADR-0061): three across, each cover with its title under it */
-.tiles { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 10px; }
+.tiles { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 10px; }
 .tiles a { display: block; color: inherit; text-decoration: none; }
 .tiles .cover { position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: 2 / 3; border-radius: 6px; background: var(--line); overflow: hidden; }
 .tiles .cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -114,7 +116,7 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .op .why { margin: 0; color: var(--muted); font-size: 14px; font-style: italic; }
 .record .big { margin-top: 18px; text-decoration: none; }
 .sent a { display: block; }
-.pickers { display: flex; gap: 8px; margin: 6px 0 2px; }
+.pickers { display: flex; gap: 8px; margin: 8px 0 2px; }
 .pickers select { flex: 1; min-width: 0; padding: 7px 10px; font-size: 15px; }
 .review .chips { margin-top: 8px; }
 
