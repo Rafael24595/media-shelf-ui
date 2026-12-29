@@ -6,7 +6,10 @@ import { phoneState, seenWhen } from '../src/core/phone.js';
 import {
   entrySub, entryTitle, entryValue, firstLine, newestFirst, QUEUE_ORDERS, queueOrdered, readyCount, requestStatus, requestSub, requestTitle, requestsShown,
 } from '../src/phone/review-show.js';
-import { browse, copiesShown, fold, opensInPage, ordered, shown, sorts, subtitle } from '../src/phone/show.js';
+import { browse, copiesShown, copyName, copyState, fold, opensInPage, ordered, shown, sorts, subtitle } from '../src/phone/show.js';
+
+// clean drops the fields a copy does not have, as copiesShown does.
+const clean = (c: Record<string, unknown>) => Object.fromEntries(Object.entries(c).filter(([, v]) => v !== undefined && v !== '' && v !== false));
 import { resetState } from './fixture.js';
 
 const movies: Item[] = [
@@ -58,7 +61,7 @@ describe('ordered', () => {
   it('sorts wishes by their original title, and by fewer columns', () => {
     const wished: Item[] = [{ id: 'WSH-0001', original_title: 'Zodiac' }, { id: 'WSH-0002', original_title: 'Alien' }];
     assert.deepEqual(ordered(wished, 'printed_title', 1, true).map((i) => i.id), ['WSH-0002', 'WSH-0001']);
-    assert.deepEqual(sorts('wish').map(([c]) => c), ['id', 'printed_title', 'creator', 'release_date']);
+    assert.deepEqual(sorts('wish').map(([c]) => c), ['id', 'printed_title', 'creator', 'release_date', 'created'], 'when it was noted too');
   });
 });
 
@@ -91,27 +94,34 @@ describe('copiesShown', () => {
   const scale = { 3: 'Good (light wear)', 5: 'New / sealed' };
   it('shows one copy for the whole edition', () => {
     assert.deepEqual(copiesShown({ id: 'x', formats: 'DVD|Blu-ray', condition: '3', missing_items: 'slipcover' }, 'movie', scale),
-      [{ name: 'DVD + Blu-ray', state: '3 · Good (light wear) · missing slipcover' }]);
+      [{ name: 'DVD + Blu-ray', kinds: [], held: undefined, condition: '3', conditionName: 'Good (light wear)', missing: ['slipcover'] }].map(clean));
   });
   it('shows each copy with its own state and kinds of edition', () => {
-    assert.deepEqual(copiesShown({ id: 'x', formats: 'DVD|Blu-ray|4K UHD', condition: 'DVD:3|Blu-ray+4K UHD:5', missing_items: 'Blu-ray+4K UHD:cover_art', edition_types: 'Blu-ray+4K UHD:steelbook' }, 'movie', scale), [
-      { name: 'DVD', state: '3 · Good (light wear)' },
-      { name: 'Blu-ray + 4K UHD · Steelbook', state: '5 · New / sealed · missing cover art' },
-    ]);
-    assert.deepEqual(copiesShown({ id: 'x', formats: 'DVD', condition: '', missing_items: '' }, 'movie'), [{ name: 'DVD', state: 'No condition noted' }]);
+    const copies = copiesShown({ id: 'x', formats: 'DVD|Blu-ray|4K UHD', condition: 'DVD:3|Blu-ray+4K UHD:5', missing_items: 'Blu-ray+4K UHD:cover_art', edition_types: 'Blu-ray+4K UHD:steelbook' }, 'movie', scale);
+    assert.deepEqual(copies.map(copyName), ['DVD', 'Blu-ray + 4K UHD · Steelbook']);
+    assert.deepEqual(copies.map(copyState), ['3 · Good (light wear)', '5 · New / sealed · missing cover art']);
+    assert.deepEqual(copies[1]!.kinds, ['Steelbook']);
+    const bare = copiesShown({ id: 'x', formats: 'DVD', condition: '', missing_items: '' }, 'movie');
+    assert.equal(bare[0]!.unnoted, true);
+    assert.deepEqual(bare.map(copyState), ['No condition noted']);
   });
   it("names a game's copies by platform, with what each is held in (media-shelf ADR-0024)", () => {
-    assert.deepEqual(copiesShown({ id: 'x', platform: 'PS3|PS4', formats: 'PS3:Physical|PS4:Digital', condition: 'PS3:5', edition_types: 'PS3:collectors' }, 'video_game', scale), [
-      { name: "PS3 · Collector's", state: 'Physical · 5 · New / sealed' },
-      { name: 'PS4', state: 'Digital · No condition noted' },
-    ]);
+    const copies = copiesShown({ id: 'x', platform: 'PS3|PS4', formats: 'PS3:Physical|PS4:Digital', condition: 'PS3:5', edition_types: 'PS3:collectors' }, 'video_game', scale);
+    assert.deepEqual(copies.map((c) => [c.name, c.kinds, c.held, c.condition]), [['PS3', ["Collector's"], 'Physical', '5'], ['PS4', [], 'Digital', undefined]]);
+    assert.deepEqual(copies.map(copyState), ['Physical · 5 · New / sealed', 'Digital · No condition noted']);
   });
   it('shows a condition noted for the whole edition once, not as each copy\'s', () => {
-    assert.deepEqual(copiesShown({ id: 'x', platform: 'PS3|Xbox 360', formats: 'Physical', condition: '3', edition_types: 'PS3:collectors|Xbox 360:steelbook' }, 'video_game', scale), [
-      { name: "PS3 · Collector's", state: 'Physical' },
-      { name: 'Xbox 360 · Steelbook', state: 'Physical' },
-      { name: 'Whole edition', state: '3 · Good (light wear)', whole: true },
-    ]);
+    const copies = copiesShown({ id: 'x', platform: 'PS3|Xbox 360', formats: 'Physical', condition: '3', edition_types: 'PS3:collectors|Xbox 360:steelbook' }, 'video_game', scale);
+    assert.deepEqual(copies.map(copyName), ["PS3 · Collector's", 'Xbox 360 · Steelbook', 'Whole edition']);
+    assert.deepEqual(copies.map(copyState), ['Physical', 'Physical', '3 · Good (light wear)']);
+    assert.equal(copies[2]!.whole, true);
+    assert.equal(copies[0]!.unnoted, undefined, 'the whole edition has it: not each copy');
+  });
+  it('gives each copy its own printed title when the copies\' differ (media-shelf ADR-0030)', () => {
+    const copies = copiesShown({ id: 'x', original_title: 'The Polar Express', formats: 'Blu-ray', printed_title: 'Blu-ray:Der Polarexpress|Blu-ray#2:Polar Express', condition: 'Blu-ray:4|Blu-ray#2:5' }, 'movie', scale);
+    assert.deepEqual(copies.map((c) => [c.name, c.title]), [['Blu-ray', 'Der Polarexpress'], ['Blu-ray #2', 'Polar Express']]);
+    const same = copiesShown({ id: 'x', formats: 'DVD|Blu-ray', printed_title: 'Heat', condition: 'DVD:3|Blu-ray:5' }, 'movie', scale);
+    assert.deepEqual(same.map((c) => c.title), [undefined, undefined], 'one title for all: none of their own');
   });
 });
 

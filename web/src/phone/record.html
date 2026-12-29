@@ -11,6 +11,12 @@
   </div>
   <section data-slot="copies-section">
     <h3 data-slot="copies-title"></h3>
-    <div data-slot="copies"><template data-slot="copy"><div class="copy"><b data-slot="formats"></b><span data-slot="state"></span></div></template></div>
+    <!-- one card, a row a copy: its name and kinds of edition, then what it is held in, its
+         condition (a dot of its colour), what it misses (ADR-0064) -->
+    <ul class="copies" data-slot="copies">
+      <template data-slot="copy">
+        <li class="copy"><div class="copy-head"><b data-slot="name"></b><span class="kinds" data-slot="kinds"></span></div><div class="copy-sub" data-slot="sub"></div></li>
+      </template>
+    </ul>
   </section>
 </article>

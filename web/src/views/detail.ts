@@ -17,7 +17,7 @@ import { state } from '../core/state.js';
 import { type Fragment, render } from '../core/template.js';
 import { titleBelow } from '../core/titles.js';
 import { detailHref, listHref, navigate, route } from '../core/urls.js';
-import { copiesShown, shown, title } from '../phone/show.js';
+import { copiesShown, copyName, copyState, shown, title } from '../phone/show.js';
 import { openItem } from './item.js';
 
 const scales = (): Record<string, Record<string, string>> => schema().vocabularies as Record<string, Record<string, string>>;
@@ -54,7 +54,7 @@ export function renderDetail(media: string, id: string): void {
   const count = copies.filter((c) => !c.whole).length;
   page.add('sections', 'section', (s) => {
     s.text('title', count > 1 ? `Copies (${count})` : 'Copy');
-    for (const c of copies) s.add('fields', 'field', (f) => f.text('label', c.name).text('value', c.state));
+    for (const c of copies) s.add('fields', 'field', (f) => f.text('label', copyName(c)).text('value', copyState(c)));
   });
   void drawImages(page, media, id);
 }

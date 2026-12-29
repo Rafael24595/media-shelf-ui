@@ -72,8 +72,23 @@ h3 { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: v
 dl { margin: 0; display: grid; grid-template-columns: minmax(96px, 34%) minmax(0, 1fr); gap: 7px 12px; font-size: 15px; }
 dt { color: var(--muted); }
 dd { margin: 0; overflow-wrap: anywhere; }
-.copy { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin: 6px 0; background: var(--card); font-size: 15px; }
-.copy b { margin-right: 6px; }
+/* The copies (ADR-0064): one card, a row a copy */
+.copies { list-style: none; margin: 6px 0 0; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--card); overflow: hidden; }
+.copy { padding: 9px 12px; }
+.copy + .copy { border-top: 1px solid var(--line); }
+.copy-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 15px; }
+.copy-head b.whole { font-weight: 500; color: var(--muted); }
+.kind { font-size: 12px; padding: 1px 7px; border-radius: 9px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.copy-sub { margin-top: 3px; font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 2px 0; }
+.copy-sub > span + span::before { content: '·'; margin: 0 6px; }
+.copy-title { font-style: italic; }
+.cond { display: inline-flex; align-items: center; gap: 5px; }
+.copy-sub > span.cond:not(:first-child)::before { content: none; }
+.copy-sub > span.cond:not(:first-child) { margin-left: 10px; } /* its dot parts it from what goes before */
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: var(--muted); }
+.dot.c5 { background: #2f9e44; } .dot.c4 { background: #74b816; } .dot.c3 { background: #f59f00; } .dot.c2 { background: #f76707; } .dot.c1 { background: #e03131; }
+.unnoted { font-style: italic; }
+.missing { color: var(--err); }
 
 .big { display: block; width: 100%; padding: 16px; border-radius: 12px; border: 0; background: var(--accent); color: var(--on-accent); font: 600 17px system-ui, sans-serif; margin: 8px 0; text-align: center; }
 .big.alt { background: var(--card); color: var(--accent); border: 1px solid var(--accent); }
