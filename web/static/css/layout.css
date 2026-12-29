@@ -71,6 +71,9 @@ main { padding: 20px; max-width: 1500px; margin: 0 auto; outline: none; }
 /* the Storage section of the Summary (ADR-0045) */
 .stat-rows { margin-top: 12px; }
 .storage-note { display: flex; align-items: center; gap: 8px; margin: -4px 0 12px; }
+.storage-note .spinner[hidden] { display: none; }
+/* the last figures, shown while new ones are taken (ADR-0065) */
+.grid.stale { opacity: .55; transition: opacity .2s; }
 /* summary links (each figure opens its view with that filter) */
 .card h3 a, a.big, a.kpi, a.rowlink { color: inherit; }
 a.big { display: inline-block; }
