@@ -12,6 +12,7 @@ import { noThumbnail, plural } from '../core/labels.js';
 import { candidateNote, coverSearchURL, groupNote, searchWindowFeatures, versionQuery, groupTitle, imageCount, imageThumbURL, imageURL, lookupMessage, noCandidates, previewURL } from '../core/images.js';
 import { findItem } from '../core/model.js';
 import { skipReason } from '../core/photos.js';
+import { notUndoneText } from '../core/trash.js';
 import { state } from '../core/state.js';
 import { Fragment, render } from '../core/template.js';
 import { shownTitle } from '../core/titles.js';
@@ -63,7 +64,7 @@ export async function itemImages(media: string, id: string): Promise<HTMLElement
         // each action names the image as listed, with the version it was listed at: the names
         // change as covers do, and the server refuses an image that is not the one shown (ADR-0047)
         .on('cover', 'click', () => change('POST', `${base}/${encodeURIComponent(im.name)}/cover${versionQuery(im.modified)}`, 'Cover changed'))
-        .on('remove', 'click', () => change('DELETE', `${base}/${encodeURIComponent(im.name)}${versionQuery(im.modified)}`, `${im.name} removed: it is in the image trash, at the end of Photos`))
+        .on('remove', 'click', () => change('DELETE', `${base}/${encodeURIComponent(im.name)}${versionQuery(im.modified)}`, `${im.name} removed`, im.name))
         .show('badge', im.cover).show('cover', !im.cover);
     }));
     sec.slot('list').hidden = images.length === 0;
@@ -82,18 +83,30 @@ export async function itemImages(media: string, id: string): Promise<HTMLElement
   // section is busy and ignores the others, which would act on names about to change
   // (ADR-0047). An image that changed meanwhile is refused (409): the list is shown again.
   let busy = false;
-  async function change(method: string, url: string, done: string): Promise<void> {
+  // undo puts a removed image back under the name it had (ADR-0066); if it cannot (a cover
+  // came meanwhile, or an image of that name), it stays in the image trash, and says so.
+  async function undo(path: string, name: string): Promise<void> {
+    const r = await call<Image>('POST', '/api/deleted-images/restore', { path, as: name });
+    if (r.ok) toast(`${name} is back`, 'ok');
+    else toast(notUndoneText(name, r.status === 409 ? (name.startsWith('cover.') ? 'the item has another cover now' : 'the item has an image of that name now') : (r.body.message || r.body.error || 'unknown error'), 'image'), 'err');
+    if (root.isConnected) await reload();
+    else window.dispatchEvent(new Event('covers-changed'));
+  }
+
+  // change runs an action; removed, the name of the image removed, offers to undo it
+  async function change(method: string, url: string, done: string, removed?: string): Promise<void> {
     if (busy) return;
     busy = true;
     root.setAttribute('aria-busy', 'true');
     try {
-      const r = await call<unknown>(method, url);
+      const r = await call<ImageList>(method, url);
       if (!r.ok) {
         toast(r.status === 409 ? (r.body.message || 'The images changed meanwhile') : 'The image could not be changed: ' + (r.body.message || r.body.error), 'err');
         if (r.status === 409) await reload();
         return;
       }
-      toast(done);
+      const at = removed && r.body.deleted;
+      toast(done, '', at ? { label: 'Undo', run: () => undo(at, removed) } : undefined);
       await reload();
     } finally {
       busy = false;

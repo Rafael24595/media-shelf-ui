@@ -290,7 +290,7 @@ var (
 		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocText("the thumbnail")}, docs.StatusNotFound),
 	}
 	docRestoreDeleted = docs.DocRoute{
-		Description: "Puts a removed image back among its item's images, with its name. 409 when the item has an image of that name again, or a cover when it is one." + headerNote,
+		Description: "Puts a removed image back among its item's images, with its name, or as: the name it had, when the trash gave it another (an undo, ADR-0066). 409 when the item has an image of that name again, or a cover when it is one." + headerNote,
 		Tags:        docs.DocTags(tagImages),
 		Request:     docs.DocJsonPayload[trashPathBody](),
 		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[images.Image]()}, docs.StatusBadRequest, docs.StatusNotFound, docs.StatusConflict),
@@ -355,7 +355,7 @@ var (
 		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[images.Image]()}, docs.StatusBadRequest, docs.StatusNotFound, docs.StatusConflict),
 	}
 	docImageRemove = docs.DocRoute{
-		Description: "Removes an image: it is moved to images_dir/.deleted/<id>/, not deleted. 409 when the image of that name is not the one at v (ADR-0047)." + headerNote,
+		Description: "Removes an image: it is moved to images_dir/.deleted/<id>/, not deleted; deleted says where, to undo it. 409 when the image of that name is not the one at v (ADR-0047)." + headerNote,
 		Tags:        docs.DocTags(tagImages),
 		Parameters:  docs.DocOrderParameters{mediaParam, rowParam, imageParam},
 		Query:       docs.DocParameters{"v": versionNote},

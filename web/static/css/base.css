@@ -94,3 +94,6 @@ button.link { border: none; background: none; color: var(--accent); padding: 2px
 button.link:hover { text-decoration: underline; }
 button.link:disabled { text-decoration: none; cursor: default; }
 button.link.danger { color: var(--err); }
+/* a toast with a button, such as Undo (ADR-0066) */
+.toast.with-action { display: flex; align-items: center; gap: 14px; }
+.toast-action { margin-left: auto; border: none; background: none; color: inherit; font-weight: 600; text-decoration: underline; padding: 2px 4px; min-height: 0; cursor: pointer; }

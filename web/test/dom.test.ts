@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { describe, it } from 'node:test';
 
-import { countBy, fold, list, pct, sameSet, year } from '../src/core/dom.js';
+import { countBy, fold, list, pct, sameSet, toastLife, year } from '../src/core/dom.js';
 
 describe('list', () => {
   it('splits a list value on |', () => assert.deepEqual(list('a|b|c'), ['a', 'b', 'c']));
@@ -50,5 +50,14 @@ describe('sameSet', () => {
     assert.ok(!sameSet(new Set(['a', 'b']), new Set(['a'])));
     assert.ok(!sameSet(new Set(['a']), new Set(['b'])));
     assert.ok(sameSet(new Set(), new Set()));
+  });
+});
+
+describe('toastLife', () => {
+  it('keeps an error longer than a note', () => assert.ok(toastLife('err') > toastLife('')));
+  it('keeps one with an action, such as Undo, longest (ADR-0066)', () => {
+    const undo = { label: 'Undo', run: () => {} };
+    assert.equal(toastLife('', undo), 8000);
+    assert.ok(toastLife('ok', undo) > toastLife('err'));
   });
 });

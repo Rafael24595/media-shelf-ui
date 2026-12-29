@@ -3,12 +3,12 @@
 // (ADR-0037). The markup is in photos.html (ADR-0012).
 
 import { dropTarget, openLightbox, uploadButton, uploadPhotos } from '../components/photos.js';
-import type { Request } from '../core/api-types.js';
+import type { Request, TrashResult } from '../core/api-types.js';
 import {
   loadDeletedImages, loadPhotos, loadQueue, loadTrash, photoUses, purgeImages, purgePhotos, restoreImage, restorePhoto, trashPhoto,
 } from '../core/api.js';
 import { $, checkedOf, el, toast } from '../core/dom.js';
-import { blockedText, deletedFrom, deletedThumbURL, deletedURL, deleteQuestion, FOLDER_NAMES, trashText, trashThumbURL, trashURL } from '../core/trash.js';
+import { blockedText, deletedFrom, deletedThumbURL, deletedURL, deleteQuestion, FOLDER_NAMES, notUndoneText, trashText, trashThumbURL, trashURL, undoneText } from '../core/trash.js';
 import { REQ_STATUS } from '../core/labels.js';
 import { canNotify } from '../core/model.js';
 import { chosenPhotos, openCatalogRequests, photosIn, photoThumbURL } from '../core/photos.js';
@@ -66,13 +66,28 @@ export function renderPhotos(): void {
       const done = await trashPhoto(name, uses.queue_version);
       leftOut.delete(name);
       await Promise.all([loadPhotos(), loadTrash(), done.entries.length ? loadQueue() : null]);
-      toast(done.entries.length ? `${name} moved to the trash, and out of ${done.entries.join(', ')}` : `${name} moved to the trash`, 'ok');
+      toast(done.entries.length ? `${name} moved to the trash, and out of ${done.entries.join(', ')}` : `${name} moved to the trash`, 'ok',
+        { label: 'Undo', run: () => undoTrash(done) });
       draw();
       return true;
     } catch (err) {
       toast(`${name} could not be deleted: ${err instanceof Error ? err.message : String(err)}`, 'err');
       return false;
     }
+  }
+
+  // undoTrash puts a photo just deleted back where it was (ADR-0066); the entries it was taken
+  // out of do not get it back, and the toast says so
+  async function undoTrash(done: TrashResult): Promise<void> {
+    const t = done.trashed;
+    try {
+      await restorePhoto(t.path);
+      toast(undoneText(t.name, t.folder, done.entries), done.entries.length ? '' : 'ok');
+    } catch (err) {
+      toast(notUndoneText(t.name, err instanceof Error ? err.message : String(err), 'photo'), 'err');
+    }
+    await Promise.all([loadPhotos(), loadTrash()]);
+    if (deletedBox.isConnected) draw(); // not once the page is left
   }
 
   // lightboxTools offers deleting the photo shown full screen

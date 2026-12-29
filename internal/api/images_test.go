@@ -130,6 +130,14 @@ func TestImagesOfAnItem(t *testing.T) {
 	assert.Equal(t, 1, len(array(t, out, "images")))
 	_, err = os.Stat(filepath.Join(dir, ".deleted", "MOV-0001", "MOV-0001-002.png"))
 	assert.Nil(t, err, "moved aside")
+	assert.DeepEqual(t, "MOV-0001/MOV-0001-002.png", out["deleted"], "where it went, to undo it (ADR-0066)")
+
+	// the undo puts it back under its own name
+	code, out = call(t, h, "POST", "/api/deleted-images/restore", map[string]any{"path": "MOV-0001/MOV-0001-002.png", "as": "MOV-0001-002.png"}, true)
+	require.Equal(t, http.StatusOK, code)
+	assert.DeepEqual(t, "MOV-0001-002.png", out["name"])
+	code, _ = call(t, h, "DELETE", "/api/items/movie/MOV-0001/images/MOV-0001-002.png", nil, true)
+	require.Equal(t, http.StatusOK, code)
 
 	code, _ = call(t, h, "DELETE", "/api/items/movie/MOV-0001/images/missing.png", nil, true)
 	assert.Equal(t, http.StatusNotFound, code)

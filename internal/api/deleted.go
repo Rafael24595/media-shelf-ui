@@ -53,7 +53,7 @@ func (s *server) restoreDeleted(_ http.ResponseWriter, r *http.Request, _ *route
 	if err := decode(r, &body); err != nil {
 		return failure(err)
 	}
-	img, err := s.img.RestoreDeleted(body.Path)
+	img, err := s.img.RestoreDeletedAs(body.Path, body.As)
 	if errors.Is(err, images.ErrTaken) {
 		return result.JsonErr(http.StatusConflict, errorResponse{Error: "taken", Message: err.Error()})
 	}

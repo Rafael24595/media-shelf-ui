@@ -115,12 +115,22 @@ func (g *Gallery) DeletedThumb(rel string) (string, error) {
 
 // RestoreDeleted puts a removed image back among its item's images, with its name. It refuses
 // (ErrTaken) when the item has an image of that name again, or a cover when it is one.
-func (g *Gallery) RestoreDeleted(rel string) (Image, error) {
+func (g *Gallery) RestoreDeleted(rel string) (Image, error) { return g.RestoreDeletedAs(rel, "") }
+
+// RestoreDeletedAs is RestoreDeleted, putting the image back as name: the name it had, when the
+// trash gave it another (an undo, ADR-0066); empty, the trash's.
+func (g *Gallery) RestoreDeletedAs(rel, as string) (Image, error) {
 	src, err := g.DeletedFile(rel)
 	if err != nil {
 		return Image{}, err
 	}
 	id, name, _ := deleted(rel)
+	if as != "" {
+		if !namePattern.MatchString(as) || !strings.EqualFold(filepath.Ext(as), filepath.Ext(name)) {
+			return Image{}, ErrNotFound // not a name of an image, or not of this one's kind
+		}
+		name = as
+	}
 	g.settle()
 	list, err := g.List(id)
 	if err != nil {

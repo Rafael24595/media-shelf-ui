@@ -133,6 +133,9 @@ type trashListResponse struct {
 // trashPathBody names a photo of the trash, or a removed image (ADR-0041).
 type trashPathBody struct {
 	Path string `json:"path"`
+	// As is the name an item's image goes back as, when the trash gave it another (an undo,
+	// ADR-0066); empty, the trash's. The photos go back as theirs anyway.
+	As string `json:"as,omitempty"`
 }
 
 // purgeResponse says how many photos were deleted for good.
@@ -207,6 +210,7 @@ type imageListResponse struct {
 	Images      []images.Image      `json:"images" description:"cover first, then the rest by name; only files that are real images"`
 	CoverLookup bool                `json:"cover_lookup" description:"a cover lookup is configured for the media type (ADR-0016); false: the UI does not offer it"`
 	CoverSearch *config.CoverSearch `json:"cover_search,omitempty" description:"a web search for the cover, opened by hand: its name, its address with {query} and how it opens, in a tab or a window of a size (ADR-0046); absent: no link"`
+	Deleted     string              `json:"deleted,omitempty" description:"after a removal: where the image went in the image trash, to undo it with /api/deleted-images/restore (ADR-0066)"`
 }
 
 // imageUploadResponse lists the images saved and the files rejected.

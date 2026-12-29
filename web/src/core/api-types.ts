@@ -209,6 +209,7 @@ export interface ImageList {
   images: Image[];      // cover first, then the rest by name
   cover_lookup: boolean; // a cover lookup is configured for the media type
   cover_search?: CoverSearch; // a web search for the cover, by hand (ADR-0046); absent: no link
+  deleted?: string;     // after a removal: where it went in the image trash, to undo it (ADR-0066)
 }
 
 export interface ImageUploadResponse {

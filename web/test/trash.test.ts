@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { describe, it } from 'node:test';
 
-import { blockedText, deletedFrom, deleteQuestion, formatBytes, trashSize, trashText } from '../src/core/trash.js';
+import { blockedText, deletedFrom, deleteQuestion, formatBytes, notUndoneText, trashSize, trashText, undoneText } from '../src/core/trash.js';
 import { items, resetState } from './fixture.js';
 
 describe('deleting a photo (ADR-0037)', () => {
@@ -52,4 +52,12 @@ describe('removed item images (ADR-0041)', () => {
     assert.deepEqual(deletedFrom({ ...d, id: 'MOV-0099', path: 'MOV-0099/x.jpg' }), { text: 'From MOV-0099', href: null });
     assert.equal(trashText([d, d], 'image', 'images'), '2 images · 4.0 KB');
   });
+});
+
+describe('undoing a deletion (ADR-0066)', () => {
+  it('says where the photo is back', () => assert.equal(undoneText('IMG_1.jpg', 'pending', []), 'IMG_1.jpg is back in Waiting to be cataloged'));
+  it('says the entries do not get it back', () =>
+    assert.equal(undoneText('box.jpg', 'review', ['REV-0003', 'REV-0004']), 'box.jpg is back in Review, but not in REV-0003, REV-0004: add it there again if it belongs'));
+  it('says why it could not, and where it still is', () =>
+    assert.equal(notUndoneText('cover.jpg', 'the item has another cover now', 'image'), 'cover.jpg could not come back: the item has another cover now. It is still in the image trash, at the end of Photos'));
 });

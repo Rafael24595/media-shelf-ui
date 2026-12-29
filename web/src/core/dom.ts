@@ -67,10 +67,21 @@ export function redrawInPlace(regions: Element[], redraw: () => void): void {
   window.scrollTo(0, y);
 }
 
-export function toast(msg: string, kind: '' | 'ok' | 'err' = ''): void {
+// ToastAction is a button in a toast, such as Undo (ADR-0066): it runs once, and the toast goes.
+export interface ToastAction { label: string; run: () => unknown }
+
+// toastLife is how long a toast stays, in ms: an error, or one with an action, longer, to read
+// it or to get to the button.
+export const toastLife = (kind: '' | 'ok' | 'err', action?: ToastAction): number => (action ? 8000 : kind === 'err' ? 7000 : 3500);
+
+export function toast(msg: string, kind: '' | 'ok' | 'err' = '', action?: ToastAction): void {
   const t = el('div', { class: 'toast ' + kind }, msg);
+  if (action) {
+    t.classList.add('with-action');
+    t.append(el('button', { type: 'button', class: 'toast-action', onclick: () => { t.remove(); void action.run(); } }, action.label));
+  }
   $('#toasts').append(t);
-  setTimeout(() => t.remove(), kind === 'err' ? 7000 : 3500);
+  setTimeout(() => t.remove(), toastLife(kind, action));
 }
 
 // sameSet tells whether two sets hold the same values.

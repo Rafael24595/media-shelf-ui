@@ -367,19 +367,26 @@ func (g *Gallery) setCover(dir, name string) (string, error) {
 
 // Remove moves an image to <root>/.deleted/<id>/.
 func (g *Gallery) Remove(id, name string, expect int64) error {
+	_, err := g.RemoveToTrash(id, name, expect)
+	return err
+}
+
+// RemoveToTrash is Remove, and says where in the trash the image went (<id>/<name>, the key
+// of RestoreDeleted): a free name there when one of its own name is already in (ADR-0066).
+func (g *Gallery) RemoveToTrash(id, name string, expect int64) (string, error) {
 	src, err := g.Path(id, name)
 	if err != nil {
-		return err
+		return "", err
 	}
 	g.settle()
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if err := asSeen(src, expect); err != nil {
-		return err
+		return "", err
 	}
 	bin := filepath.Join(g.root, DeletedFolder, id)
 	if err := os.MkdirAll(bin, 0o755); err != nil {
-		return err
+		return "", err
 	}
 	ext := filepath.Ext(name)
 	base := strings.TrimSuffix(name, ext)
@@ -387,7 +394,10 @@ func (g *Gallery) Remove(id, name string, expect int64) error {
 	for i := 2; exists(filepath.Join(bin, dst)); i++ {
 		dst = fmt.Sprintf("%s-%d%s", base, i, ext)
 	}
-	return os.Rename(src, filepath.Join(bin, dst))
+	if err := os.Rename(src, filepath.Join(bin, dst)); err != nil {
+		return "", err
+	}
+	return id + "/" + dst, nil
 }
 
 // settle waits for the thumbnails being made in the background before an image is renamed,

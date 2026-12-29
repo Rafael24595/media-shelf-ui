@@ -156,11 +156,14 @@ func (s *server) imageRemove(_ http.ResponseWriter, r *http.Request, _ *router.C
 	if err != nil {
 		return failure(err)
 	}
-	if err := s.img.Remove(id, r.PathValue("name"), expect); err != nil {
+	at, err := s.img.RemoveToTrash(id, r.PathValue("name"), expect)
+	if err != nil {
 		return failure(err)
 	}
 	s.refreshThumbs(id) // removing an image removes its thumbnail
-	return result.JsonOk(s.listOf(r, mustImages(s.img, id)))
+	list := s.listOf(r, mustImages(s.img, id))
+	list.Deleted = at // where it went, to undo it (ADR-0066)
+	return result.JsonOk(list)
 }
 
 // listOf answers an item's images, saying whether its media type has a cover lookup and

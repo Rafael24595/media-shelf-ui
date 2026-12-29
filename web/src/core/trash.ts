@@ -75,3 +75,13 @@ export function deletedFrom(d: DeletedImage): { text: string; href: string | nul
   const item = media ? state.data[media]?.items.find((it) => it.id === d.id) : undefined;
   return { text: item ? `From ${d.id} · ${shownTitle(item, media)}` : `From ${d.id}`, href: media && item ? itemHref(media, d.id) : null };
 }
+
+// undoneText tells that an undo put a photo back (ADR-0066): the entries it was taken out of do
+// not get it back, as the question said.
+export const undoneText = (name: string, folder: string, entries: string[]): string =>
+  `${name} is back in ${FOLDER_NAMES[folder] ?? folder}` + (entries.length ? `, but not in ${entries.join(', ')}: add it there again if it belongs` : '');
+
+// notUndoneText tells why an undo failed; the photo or image is still in its trash, where it
+// can be restored by hand (ADR-0066).
+export const notUndoneText = (name: string, why: string, where: 'photo' | 'image'): string =>
+  `${name} could not come back: ${why}. It is still in the ${where} trash, at the end of Photos`;
