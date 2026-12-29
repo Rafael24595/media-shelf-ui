@@ -162,6 +162,19 @@ export function chipEditor(values: string[], opts: ChipOptions, onChange: (value
   return wrap;
 }
 
+// calendarIcon is the calendar button's picture.
+function calendarIcon(): SVGElement {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML = '<rect x="2" y="3" width="12" height="11" rx="1.5"/><path d="M2 6.5h12M5 1.5v3M11 1.5v3"/>';
+  return svg;
+}
+
+// todayISO is today, YYYY-MM-DD, by the local clock.
+export const todayISO = (d: Date = new Date()): string =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
 // CHOSEN_BY_TYPING are the list columns with a vocabulary edited by typing, not ticking.
 const CHOSEN_BY_TYPING = new Set(['platform', 'formats', 'missing_items', 'edition_types']);
 
@@ -169,6 +182,23 @@ const CHOSEN_BY_TYPING = new Set(['platform', 'formats', 'missing_items', 'editi
 export function fieldControl(media: string, col: Column, value: string | undefined, set: (value: string) => void): HTMLElement {
   const v = vocab(col, media);
   if (col.type === 'id') return el('div', { class: 'mono', style: 'padding-top:6px' }, value || '(assigned on save)');
+  // when it was added: set by the server, never changed (ADR-0063)
+  if (col.name === 'created') return el('div', { class: 'mono', style: 'padding-top:6px' }, value || '(set on save)');
+  // when it was last consumed: typed to the year, the month or the day, picked in the
+  // browser's calendar, or today at a click; marked consumed without one, the server dates it
+  // on saving (ADR-0063). Not a date input, which takes whole days only: 2026 stays possible.
+  if (col.name === 'consumed_on') {
+    const input = el('input', { type: 'text', value: value || '', inputmode: 'numeric', placeholder: 'YYYY, YYYY-MM or YYYY-MM-DD', oninput: (e: Event) => set(valueOf(e)) }) as HTMLInputElement;
+    const fill = (day: string) => { input.value = day; set(day); };
+    // the calendar is a date input of its own, out of sight, opened by its button
+    const picker = el('input', { type: 'date', class: 'picker', tabindex: '-1', 'aria-hidden': 'true', onchange: (e: Event) => { if (valueOf(e)) fill(valueOf(e)); } }) as HTMLInputElement;
+    const calendar = el('button', { type: 'button', class: 'icon', title: 'Pick a day', 'aria-label': 'Pick a day', onclick: () => {
+      picker.value = /^\d{4}-\d{2}-\d{2}$/.test(input.value) ? input.value : todayISO();
+      try { picker.showPicker(); } catch { picker.focus(); }
+    } }, calendarIcon());
+    const today = el('button', { type: 'button', onclick: () => fill(todayISO()) }, 'Today');
+    return el('div', { class: 'date-field' }, input, el('span', { class: 'picker-box' }, calendar, picker), today);
+  }
   if (col.type === 'boolean') {
     // an optional one writes true or nothing, which counts as false: a favourite (media-shelf ADR-0028)
     const off = col.required ? 'false' : '';

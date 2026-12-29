@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -87,6 +88,8 @@ type Collection struct {
 type Store struct {
 	DataDir    string
 	SchemaFile string
+	// Now is the clock the dates a save sets are read from (ADR-0063); time.Now when nil.
+	Now func() time.Time
 
 	mu         sync.Mutex
 	held       bool // writes are refused (HoldWrites)
@@ -247,6 +250,42 @@ func checkFields(header []string, fields map[string]string, readOnly ...string) 
 	return nil
 }
 
+// today is the day the store's clock says, YYYY-MM-DD, local time.
+func (s *Store) today() string {
+	now := time.Now
+	if s.Now != nil {
+		now = s.Now
+	}
+	return now().Format("2006-01-02")
+}
+
+// dates sets what a save dates by itself, whatever saves the row (the form, a bulk edit, an
+// applied proposal; ADR-0063, media-shelf ADR-0032): created on a new row without one, kept
+// on an existing one; consumed_on, today when consumed turns true without one, cleared when it
+// turns false. before is the row as it was, nil for a new one. Columns the schema lacks are
+// left alone.
+func (s *Store) dates(header []string, before, row Item) {
+	has := func(c string) bool { return slices.Contains(header, c) }
+	if has("created") {
+		if before == nil {
+			if row["created"] == "" {
+				row["created"] = s.today()
+			}
+		} else if before["created"] != "" {
+			row["created"] = before["created"] // never changed afterwards
+		}
+	}
+	if has("consumed_on") {
+		was := before != nil && before["consumed"] == "true"
+		switch {
+		case row["consumed"] == "true" && !was && row["consumed_on"] == "":
+			row["consumed_on"] = s.today()
+		case row["consumed"] != "true" && was:
+			row["consumed_on"] = ""
+		}
+	}
+}
+
 // nextID returns the next id of a file (max + 1).
 func nextID(items []Item, prefix string) string {
 	max := 0
@@ -304,6 +343,7 @@ func (s *Store) Update(media, id, version string, changes map[string]string) (It
 	for k, v := range changes {
 		updated[k] = strings.TrimSpace(v)
 	}
+	s.dates(header, items[idx], updated)
 	if issues := errorsOnly(validate.CheckRow(sch, media, updated, filepath.Base(path), idx+2)); len(issues) > 0 {
 		return nil, "", &ValidationError{issues}
 	}
@@ -375,6 +415,7 @@ func (s *Store) prepareCreate(sch *schema.Schema, media, version string, fields 
 	if item["reviewed"] == "" {
 		item["reviewed"] = "false"
 	}
+	s.dates(header, nil, item)
 	// one row per title: refuse an exact duplicate (same original title and year)
 	if it := DuplicateOf(items, item); it != nil {
 		return nil, &ValidationError{[]validate.Issue{{Severity: validate.Error, Field: "original_title", Message: DuplicateMessage(it)}}}

@@ -25,8 +25,9 @@ type Column struct {
 	Synonyms      string `json:"synonyms,omitempty"`  // vocabulary key of a synonym map
 	Forbidden     string `json:"forbidden,omitempty"` // vocabulary key of forbidden values
 	AllowYearOnly bool   `json:"allow_year_only,omitempty"`
-	References    string `json:"references,omitempty"` // "data_ids"
-	Format        string `json:"format,omitempty"`     // "url": list items are absolute http(s) URLs
+	AllowPartial  bool   `json:"allow_partial,omitempty"` // YYYY, YYYY-MM or YYYY-MM-DD (media-shelf ADR-0032)
+	References    string `json:"references,omitempty"`    // "data_ids"
+	Format        string `json:"format,omitempty"`        // "url": list items are absolute http(s) URLs
 	Scale         string `json:"scale,omitempty"`
 }
 

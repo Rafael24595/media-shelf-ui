@@ -8,7 +8,7 @@ export const FIELD_LABELS: Record<string, string> = {
   consumed: 'Consumed', condition: 'Condition', missing_items: 'Missing', rating: 'Rating', tags: 'Tags',
   notes: 'Notes', reviewed: 'Reviewed', platform: 'Platform', isbn: 'ISBN', publisher: 'Publisher',
   pages: 'Pages', series_type: 'Type', seasons: 'Seasons', actors: 'Actors', countries: 'Countries',
-  edition_types: 'Edition type', favorite: 'Favourite',
+  edition_types: 'Edition type', favorite: 'Favourite', consumed_on: 'Consumed on', created: 'Added',
 };
 
 export const CREATOR_LABEL: Record<string, string> = {
@@ -53,11 +53,13 @@ export const valueLabel = (field: string, value: string): string =>
     : field === 'countries' ? countryName(value)
       : value;
 
-// label is how a column is called: creator and consumed depend on the media type.
+// label is how a column is called: creator and consumed, and when it was, depend on the
+// media type (Watched on, Played on, Read on; media-shelf ADR-0032).
 export const label = (media: string | undefined, field: string): string =>
   field === 'creator' ? (media && CREATOR_LABEL[media]) || FIELD_LABELS.creator || field
     : field === 'consumed' ? (media && CONSUMED_LABEL[media]) || FIELD_LABELS.consumed || field
-      : FIELD_LABELS[field] || field;
+      : field === 'consumed_on' && media && CONSUMED_LABEL[media] ? `${CONSUMED_LABEL[media]} on`
+        : FIELD_LABELS[field] || field;
 
 // plural is a count with its noun: plural(1, 'error', 'errors') → "1 error".
 export const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;

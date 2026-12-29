@@ -383,3 +383,38 @@ func TestPrintedTitles(t *testing.T) {
 	assert.DeepEqual(t, []string{"Rocky"}, titles("DVD|Blu-ray", "DVD:Rocky|Blu-ray:Rocky"), "each once")
 	assert.Empty(t, titles("DVD", ""))
 }
+
+// When it was last consumed and when it was added warn, never err (media-shelf ADR-0032).
+func TestTheDatesWarnOnly(t *testing.T) {
+	s := loadSchema(t)
+	check := func(fields map[string]string) []string {
+		row := map[string]string{"id": "MOV-0001", "original_title": "X", "printed_title": "X", "formats": "DVD", "consumed": "true", "reviewed": "false"}
+		for k, v := range fields {
+			row[k] = v
+		}
+		var got []string
+		for _, i := range CheckRow(s, "movie", row, "movies.csv", 2) {
+			got = append(got, i.Severity+" "+i.Message)
+		}
+		return got
+	}
+	for _, ok := range []string{"2026", "2026-03", "2026-03-12"} {
+		assert.Empty(t, check(map[string]string{"consumed_on": ok}), ok)
+	}
+	assert.Empty(t, check(map[string]string{"created": "2026-11-16"}))
+	assert.Empty(t, check(map[string]string{"consumed_on": ""}), "consumed without a date: valid")
+	for bad, msg := range map[string]string{
+		"2026-13":     "warning consumed_on: '2026-13' is not YYYY, YYYY-MM or YYYY-MM-DD",
+		"2026-02-30":  "warning consumed_on: '2026-02-30' is not YYYY, YYYY-MM or YYYY-MM-DD",
+		"2026-12-03":  "", // a real day
+		"2026-03-12x": "warning consumed_on: '2026-03-12x' is not YYYY, YYYY-MM or YYYY-MM-DD",
+	} {
+		if msg == "" {
+			assert.Empty(t, check(map[string]string{"consumed_on": bad}))
+			continue
+		}
+		assert.DeepEqual(t, []string{msg}, check(map[string]string{"consumed_on": bad}))
+	}
+	assert.DeepEqual(t, []string{"warning consumed_on: set on an item that is not consumed"}, check(map[string]string{"consumed": "false", "consumed_on": "2026"}))
+	assert.DeepEqual(t, []string{"warning created: '2026-11' is not a YYYY-MM-DD date"}, check(map[string]string{"created": "2026-11"}))
+}

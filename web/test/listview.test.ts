@@ -218,6 +218,13 @@ describe('sortItems', () => {
     const dated: Item[] = [{ id: '1', release_date: '2001-05-01' }, { id: '2' }, { id: '3', release_date: '1999' }];
     assert.deepEqual(sortItems(dated, 'release_date', 1).map((r) => r.id), ['2', '3', '1']);
   });
+  it('sorts when an item was added or consumed, the undated last either way (ADR-0063)', () => {
+    const dated: Item[] = [{ id: '1', consumed_on: '2025-06' }, { id: '2' }, { id: '3', consumed_on: '2026' }, { id: '4', consumed_on: '2025-06-14' }];
+    assert.deepEqual(sortItems(dated, 'consumed_on', 1).map((r) => r.id), ['1', '4', '3', '2']);
+    assert.deepEqual(sortItems(dated, 'consumed_on', -1).map((r) => r.id), ['3', '4', '1', '2'], 'the last consumed first, the undated still last');
+    const added: Item[] = [{ id: '1', created: '2026-11-16' }, { id: '2' }, { id: '3', created: '2026-12-09' }];
+    assert.deepEqual(sortItems(added, 'created', -1).map((r) => r.id), ['3', '1', '2']);
+  });
   it('keeps the order of equal values and does not change the input', () => {
     const same = [{ id: '1', t: 'x' }, { id: '2', t: 'X' }];
     assert.deepEqual(sortItems(same, 't', 1).map((r) => r.id), ['1', '2']);

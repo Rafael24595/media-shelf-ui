@@ -84,7 +84,10 @@ func (r *Report) add(is []Issue) {
 var (
 	dateRe     = regexp.MustCompile(`^\d{4}(-\d{2}-\d{2})?$`)
 	fullDateRe = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
-	isbnRe     = regexp.MustCompile(`^(\d{9}[\dX]|\d{13})$`)
+	// partialRe is a date to the year, the month or the day, the parts in that order only
+	// (media-shelf ADR-0032)
+	partialRe = regexp.MustCompile(`^\d{4}(-(0[1-9]|1[0-2])(-\d{2})?)?$`)
+	isbnRe    = regexp.MustCompile(`^(\d{9}[\dX]|\d{13})$`)
 )
 
 // pyList formats a sorted list like Python's repr of a list of strings.
@@ -125,6 +128,11 @@ func splitList(v string) []string {
 func validDate(v string) bool {
 	_, err := time.Parse("2006-01-02", v)
 	return err == nil
+}
+
+// partialDate tells whether v is YYYY, YYYY-MM or a real YYYY-MM-DD.
+func partialDate(v string) bool {
+	return partialRe.MatchString(v) && (len(v) < 10 || validDate(v))
 }
 
 // CheckRow validates one data row (a map column -> value) of a media type. It covers every
@@ -207,6 +215,19 @@ func CheckRow(s *schema.Schema, media string, r map[string]string, file string, 
 	// a favourite is true; any other row is false or empty, which counts as false (media-shelf ADR-0028)
 	if fv := r["favorite"]; fv != "" && fv != "true" && fv != "false" {
 		add(Error, "favorite", fmt.Sprintf("favorite: '%s' must be 'true', 'false' or empty", fv))
+	}
+
+	// when it was last consumed and when it was added: marks to sort and filter by, so their
+	// checks warn and never keep a row from being saved (media-shelf ADR-0032)
+	if d := r["consumed_on"]; d != "" {
+		if !partialDate(d) {
+			add(Warning, "consumed_on", fmt.Sprintf("consumed_on: '%s' is not YYYY, YYYY-MM or YYYY-MM-DD", d))
+		} else if consumed != "true" {
+			add(Warning, "consumed_on", "consumed_on: set on an item that is not consumed")
+		}
+	}
+	if d := r["created"]; d != "" && (!fullDateRe.MatchString(d) || !validDate(d)) {
+		add(Warning, "created", fmt.Sprintf("created: '%s' is not a YYYY-MM-DD date", d))
 	}
 
 	// condition, missing_items and edition_types, with or without copies, and the formats of each

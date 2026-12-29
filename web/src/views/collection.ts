@@ -14,7 +14,7 @@ import { countryOption } from '../core/countries.js';
 import { CONSUMED_LABEL, FIELD_LABELS, label, MEDIA_LABELS, plural, valueLabel } from '../core/labels.js';
 import {
   activeFilters, clearFilters, coverClass, coverSize, filtered, hasFavorites, IN_PANEL, titleHead, titleLast, listFields, moreInUse, pageOf, pageSizes, paging,
-  parseView, searchedFields, searchFields, searchPlaceholder, selection, tableColumns, viewQuery, viewState, type CoverClass, type Layout, type ListFilter,
+  parseView, searchedFields, searchFields, searchPlaceholder, selection, sortColumns, tableColumns, viewQuery, viewState, type CoverClass, type Layout, type ListFilter,
 } from '../core/listview.js';
 import { thumbURL } from '../core/images.js';
 import { formatField, loaded, openEntriesFor } from '../core/model.js';
@@ -38,9 +38,9 @@ export function renderCollection(media: string, focusId: string | null = null): 
   const items = loaded(media).items;
   const format = formatField(media);
   const page = render('views/collection').mount($('#view'));
-  // the grid's order offers the table's columns, by their full names where a head is cut short
-  // ("Rev.") (ADR-0050)
-  page.slot<HTMLSelectElement>('sort-by').replaceChildren(...tableColumns(media).map(([key, title]) => new Option(title.endsWith('.') ? FIELD_LABELS[key] ?? title : title, key)));
+  // the order offers the table's columns, by their full names where a head is cut short
+  // ("Rev.") (ADR-0050), and the dates, which have no head (ADR-0063)
+  page.slot<HTMLSelectElement>('sort-by').replaceChildren(...sortColumns(media).map(([key, title]) => new Option(title.endsWith('.') ? FIELD_LABELS[key] ?? title : title, key)));
   let pages = 1;
 
   // apply re-renders the whole view from the URL (used when the controls must reflect a change
@@ -291,7 +291,7 @@ export function renderCollection(media: string, focusId: string | null = null): 
   function drawLayout(): void {
     page.attr('as-list', 'aria-pressed', String(vs.layout === 'list')).attr('as-covers', 'aria-pressed', String(vs.layout === 'covers'))
       .attr('open-edit', 'aria-pressed', String(open === 'edit')).attr('open-view', 'aria-pressed', String(open === 'view'))
-      .prop('grid-sort', 'hidden', vs.layout !== 'covers');
+      .prop('grid-sort', 'hidden', false); // the list too: its dates have no head (ADR-0063)
     const by = page.slot<HTMLSelectElement>('sort-by');
     by.value = vs.sort;
     const down = vs.dir < 0;

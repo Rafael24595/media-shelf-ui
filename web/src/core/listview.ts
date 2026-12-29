@@ -109,6 +109,18 @@ export function tableColumns(media: string): [key: string, title: string][] {
   ];
 }
 
+// DATED are the columns sorted by that are not the table's (media-shelf ADR-0032, ADR-0063):
+// when an item was added and when it was last consumed; an item without one goes last.
+const DATED = ['created', 'consumed_on'];
+
+// sortColumns are what a media type's list sorts by: the table's columns, by a click on their
+// heads, and the dates, by the order menu only, so the table is no wider; data at an older
+// schema have no dates.
+export function sortColumns(media: string): [key: string, title: string][] {
+  const has = new Set(columns(media).map((c) => c.name));
+  return [...tableColumns(media), ...DATED.filter((c) => has.has(c)).map((c): [string, string] => [c, label(media, c)])];
+}
+
 // hasFavorites tells whether a media type's rows can be favourites (media-shelf ADR-0028):
 // data at an older schema have no such column.
 export const hasFavorites = (media: string): boolean => columns(media).some((c) => c.name === 'favorite');
@@ -155,7 +167,7 @@ export function parseView(media: string, params: URLSearchParams): ListView {
     vs.lists[field] = { values: new Set(params.getAll(field).filter(Boolean)), all: params.get(field + '_match') === 'all' };
   }
   const sort = params.get('sort');
-  if (sort && tableColumns(media).some(([k]) => k === sort)) vs.sort = sort;
+  if (sort && sortColumns(media).some(([k]) => k === sort)) vs.sort = sort;
   return vs;
 }
 
@@ -226,8 +238,10 @@ export function matches(item: Item, vs: ListView, searched: string[], inQueue: (
 export function sortItems(items: Item[], key: string, dir: 1 | -1): Item[] {
   const value = key === 'release_date' ? (it: Item) => it[key] || ''
     : key === 'printed_title' ? (it: Item) => fold(shownTitle(it)) : (it: Item) => fold(it[key]);
+  const last = DATED.includes(key); // undated last, either way
   return items.slice().sort((a, b) => {
     const x = value(a), y = value(b);
+    if (last && !x !== !y) return x ? -1 : 1;
     return (x < y ? -1 : x > y ? 1 : 0) * dir;
   });
 }

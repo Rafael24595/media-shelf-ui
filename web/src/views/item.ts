@@ -126,6 +126,12 @@ export function openItem(media: string, id: string | null, opts: ItemOptions = {
     if (reviewed) draft.reviewed = 'true';
     const fields = changedItemFields(media, draft, original);
     if (original && Object.keys(fields).length === 0) { closeDrawer(); return; }
+    // unmarked, the date it was consumed goes with it: said first (ADR-0063)
+    if (original?.consumed === 'true' && draft.consumed !== 'true' && original.consumed_on
+      && !confirm(`${label(media, 'consumed_on')} ${original.consumed_on} will be cleared.`)) {
+      if (reviewed) draft.reviewed = wasReviewed ?? '';
+      return;
+    }
     const buttons = [saveBtn, reviewedBtn, againBtn].filter((b): b is HTMLButtonElement => b !== null);
     buttons.forEach((b) => (b.disabled = true));
     try {
