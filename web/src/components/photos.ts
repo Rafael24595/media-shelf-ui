@@ -83,7 +83,7 @@ export function openLightbox(names: string[], index = 0, shownOf: (name: string)
   const setHint = () => {
     img.classList.toggle('nozoom', !canZoom());
     lb.text('hint', loading ? 'Loading full size…'
-      : box.classList.contains('zoom') ? 'Click to fit the screen'
+      : box.classList.contains('zoom') ? 'Click the photo to fit the screen, outside it to close'
         : canZoom() ? 'Click the photo to zoom in, outside it to close' : 'Click outside the photo to close');
   };
   function show(n: number): void {
@@ -167,13 +167,11 @@ export function openLightbox(names: string[], index = 0, shownOf: (name: string)
   }
   lb.on('close', 'click', close)
     .on('prev', 'click', () => show(i - 1)).on('next', 'click', () => show(i + 1))
-    // fitted, the picture's element fills the stage and a click beside the picture closes;
-    // zoomed, a click on the stage around a picture smaller than the window fits it again
+    // a click on the dark space around the picture closes, zoomed or not (ADR-0006): fitted,
+    // that space is the picture's own element, beside the picture (below); zoomed, it is the
+    // stage around a picture smaller than the window. A click on the zoomed picture fits it.
     .on('stage', 'click', (event) => {
-      if (event.target !== stage) return;
-      if (!box.classList.contains('zoom')) { close(); return; }
-      box.classList.remove('zoom');
-      setHint();
+      if (event.target === stage) close();
     })
     .on('img', 'mousemove', (event) => {
       const e = event as MouseEvent;
