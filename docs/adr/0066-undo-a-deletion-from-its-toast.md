@@ -27,6 +27,9 @@ often right away, while the form is still open.
    toast to end before deleting would lose the deletion if the page is closed meanwhile, and
    tell the other pages a state that is not the server's.
 
+7. **While a form is open, the toasts do not cover its buttons**: they are centred in the space
+   left of it or, on a narrow window where it takes nearly all the width, shown above its footer.
+
 ## Consequences
 
 - A removal by mistake is fixed with one click, without leaving the form.
