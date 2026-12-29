@@ -364,12 +364,13 @@ export function renderCollection(media: string, focusId: string | null = null): 
   }
   // the cover icons need the covers' list and the previews the thumbnails' one, each loaded
   // once and kept up to date
-  if (state.thumbs === null) loadThumbs().then(() => { if (vs.layout === 'covers') drawTable(); else { markCovers(); drawCoversLoading(); } });
+  // either may arrive once the page was left: then nothing is drawn
+  const wrap = page.slot('table-wrap');
+  if (state.thumbs === null) loadThumbs().then(() => { if (!wrap.isConnected) return; if (vs.layout === 'covers') drawTable(); else { markCovers(); drawCoversLoading(); } });
   // with a cover filter the rows themselves depend on the covers, and the grid shows them:
   // drawn again
-  const followCovers = () => { if (vs.cover || vs.layout === 'covers') drawTable(); else { markCovers(); drawCoversLoading(); } };
-  const wrap = page.slot('table-wrap');
-  coversChanged = () => { if (wrap.isConnected) followCovers(); };
+  const followCovers = () => { if (!wrap.isConnected) return; if (vs.cover || vs.layout === 'covers') drawTable(); else { markCovers(); drawCoversLoading(); } };
+  coversChanged = followCovers;
   if (state.covers === null) loadCovers().then(followCovers);
   drawTable();
   if (focusId) page.slot('table-wrap').querySelector(`tr[data-id="${CSS.escape(focusId)}"]`)?.scrollIntoView({ block: 'center' });
