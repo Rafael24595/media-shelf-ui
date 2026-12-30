@@ -47,4 +47,6 @@
 [data-theme="gameboy"] .drawer { border-left: 4px solid #0f380f; }
 [data-theme="gameboy"] .drawer header { background: #306230; color: #9bbc0f; }
 [data-theme="gameboy"] .bar { background: #9bbc0f; border: 2px solid #0f380f; height: 12px; }
+/* the bars of the Summary's months (ADR-0068), as its progress bars, upright */
+[data-theme="gameboy"] .month-bar { border-radius: 0; border: 2px solid #0f380f; border-bottom: 0; }
 [data-theme="gameboy"] .toast { background: #0f380f; color: #9bbc0f; }

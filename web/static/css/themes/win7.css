@@ -178,6 +178,8 @@
 [data-theme="win7"] .pager { background: linear-gradient(#f5f8fb, #e6edf5); color: #333333; }
 [data-theme="win7"] .bar { background: linear-gradient(#f3f3f3, #dcdcdc); border: 1px solid #b2b2b2; border-radius: 2px; }
 [data-theme="win7"] .bar > span { background: linear-gradient(#b9f5b1 0%, #57d54c 45%, #10b024 50%, #19a52e 100%); }
+/* the bars of the Summary's months (ADR-0068), as its progress bars, upright */
+[data-theme="win7"] .month-bar { border: 1px solid #b2b2b2; border-bottom: 0; border-radius: 2px 2px 0 0; background: linear-gradient(90deg, #b9f5b1 0%, #57d54c 45%, #10b024 50%, #19a52e 100%); }
 [data-theme="win7"] .toast { background: rgba(16, 38, 66, .88); color: #ffffff; backdrop-filter: var(--glass); }
 
 /* the More menu: a light menu with a blue rounded selection */

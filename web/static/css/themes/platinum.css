@@ -52,6 +52,8 @@
 [data-theme="platinum"] .tablewrap th { background: linear-gradient(#f4f4f4, #dadada); }
 [data-theme="platinum"] .bar { background: #ffffff; border: 1px solid #555555; height: 10px; }
 [data-theme="platinum"] .bar > span { background: repeating-linear-gradient(135deg, #6b6bd6 0 6px, #9a9ae6 6px 12px); }
+/* the bars of the Summary's months (ADR-0068), as its progress bars, upright */
+[data-theme="platinum"] .month-bar { border: 1px solid #555555; border-bottom: 0; border-radius: 0; background: repeating-linear-gradient(135deg, #6b6bd6 0 6px, #9a9ae6 6px 12px); }
 
 /* a closed photo section is only its title bar */
 [data-theme="platinum"] .psection:not([open]) { padding-bottom: 0; }

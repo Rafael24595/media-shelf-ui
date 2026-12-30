@@ -57,4 +57,6 @@
 [data-theme="dos"] #lightbox .pchoices .pchoice:is(:hover, :focus-visible) * { color: #000000; }
 [data-theme="dos"] .bar { background: #000088; border-radius: 0; }
 [data-theme="dos"] .bar > span { background: repeating-linear-gradient(90deg, #55ffff 0 6px, #00aaaa 6px 8px); }
+/* the bars of the Summary's months (ADR-0068), as its progress bars, upright */
+[data-theme="dos"] .month-bar { border-radius: 0; background: repeating-linear-gradient(0deg, #55ffff 0 6px, #00aaaa 6px 8px); }
 [data-theme="dos"] .toast { background: #aaaaaa; color: #000000; box-shadow: 6px 6px 0 #000000; }

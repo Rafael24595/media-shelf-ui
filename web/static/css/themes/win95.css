@@ -66,6 +66,8 @@
 [data-theme="win95"] .section-title { color: var(--text); border-bottom: 2px groove #ffffff; }
 [data-theme="win95"] .bar { background: #ffffff; box-shadow: var(--sunken); border-radius: 0; height: 12px; }
 [data-theme="win95"] .bar > span { background: repeating-linear-gradient(90deg, var(--accent) 0 8px, transparent 8px 10px); }
+/* the bars of the Summary's months (ADR-0068), as its progress bars, upright */
+[data-theme="win95"] .month-bar { border-radius: 0; background: repeating-linear-gradient(0deg, var(--accent) 0 8px, transparent 8px 10px); }
 [data-theme="win95"] .drawer { border: none; box-shadow: var(--raised), var(--shadow); }
 [data-theme="win95"] .drawer header { background: var(--title); color: #ffffff; margin: 3px 3px 0; padding: 4px 8px; border: none; }
 [data-theme="win95"] .drawer header button { min-height: 22px; padding: 0 6px; }

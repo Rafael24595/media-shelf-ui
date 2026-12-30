@@ -55,4 +55,6 @@
 /* the pager sticks over the rows: it must hide them */
 [data-theme="aero"] .pager { background: #eef4fa; }
 [data-theme="aero"] .bar > span { background: linear-gradient(#7fd06f, #2ea12a); }
+/* the bars of the Summary's months (ADR-0068), as its progress bars, upright */
+[data-theme="aero"] .month-bar { background: linear-gradient(90deg, #7fd06f, #2ea12a); }
 [data-theme="aero"] .toast { background: rgba(16, 35, 54, .88); color: #ffffff; backdrop-filter: var(--glass); }
