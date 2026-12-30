@@ -32,6 +32,7 @@ describe('keyOf', () => {
   it('keeps every page address as the one page', () => {
     assert.equal(keyOf(get('/item/movie/MOV-0001', 'navigate'), ORIGIN), '/');
     assert.equal(keyOf(get('/', 'navigate'), ORIGIN), '/');
+    assert.equal(keyOf(get('/summary', 'navigate'), ORIGIN), '/', 'the Summary too (ADR-0069)');
   });
   it('does not keep as the page an address of the API or a file opened by hand', () => {
     assert.equal(keyOf(get('/api/schema', 'navigate'), ORIGIN), null);

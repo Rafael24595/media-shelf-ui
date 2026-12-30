@@ -132,3 +132,38 @@ export function ago(date: string, today: string): string {
 export const since = (date: string): string => (date.length >= 7 ? `since ${monthName(date.slice(0, 7))}` : `since ${date}`);
 
 const monthName = (month: string): string => `${MONTH_NAMES[Number(month.slice(5, 7)) - 1] ?? ''} ${month.slice(0, 4)}`;
+
+// YearFigure is how a year's figure reads, on the computer and the phone alike.
+export interface YearFigure {
+  label: string;  // Movies watched in 2027
+  count: number;
+  before: string; // by year only · 2026: 42, by year only
+  note: string;   // why a rough figure is no count of its year; empty when it is
+}
+
+const inYear = (y: YearCount): string => (y.count ? (y.rough ? `${y.count}, by year only` : String(y.count)) : '—');
+
+// consumedFigure is a media type's consumed this year, against the last.
+export function consumedFigure({ media, current, previous }: MediaYears, name: string, verb: string): YearFigure {
+  return {
+    label: `${name} ${verb.toLowerCase()} in ${current.year}`,
+    count: current.count,
+    before: (current.rough ? 'by year only · ' : '') + `${previous.year}: ${inYear(previous)}`,
+    note: current.rough ? `Most dated by year only: not a count of ${current.year}` : '',
+  };
+}
+
+// addedFigure is what was added this year, against the last.
+export function addedFigure(added: Timeline['added'], today: string): YearFigure {
+  const year = Number(today.slice(0, 4));
+  return { label: `Added in ${year}`, count: added.current, before: `${year - 1}: ${added.previous || '—'}`, note: '' };
+}
+
+// barHeights are the months' bars, in % of the highest.
+export const barHeights = (months: MonthCount[]): number[] => {
+  const top = Math.max(1, ...months.map((m) => m.count));
+  return months.map((m) => Math.round((m.count / top) * 100));
+};
+
+// yearOnlyText says how many dates are in no month; empty when none.
+export const yearOnlyText = (n: number): string => (n ? `${n} dated by year only: in the years, not in the months` : '');

@@ -3,7 +3,7 @@
 // filters.
 
 import type { Column } from '../core/api-types.js';
-import { checkedOf, el, fold, list, sameSet, valueOf } from '../core/dom.js';
+import { checkedOf, el, fold, list, sameSet, todayISO, valueOf } from '../core/dom.js';
 import { countryName, countryOptions, parseCountry } from '../core/countries.js';
 import { label, valueLabel } from '../core/labels.js';
 import type { ListFilter } from '../core/listview.js';
@@ -171,9 +171,6 @@ function calendarIcon(): SVGElement {
   return svg;
 }
 
-// todayISO is today, YYYY-MM-DD, by the local clock.
-export const todayISO = (d: Date = new Date()): string =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 // CHOSEN_BY_TYPING are the list columns with a vocabulary edited by typing, not ticking.
 const CHOSEN_BY_TYPING = new Set(['platform', 'formats', 'missing_items', 'edition_types']);

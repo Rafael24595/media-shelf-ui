@@ -1,6 +1,6 @@
 // The phone's page (ADR-0033, ADR-0035): loads the schema and the data the phone may read, and
-// draws Look up, a record, Review (the queue, an entry, the proposals, a request) or Photos
-// from the address. Served by the phone's listener for every page address; the desktop's entry
+// draws Look up, a record, the Summary (ADR-0069), Review (the queue, an entry, the proposals,
+// a request) or Photos from the address. Served by the phone's listener for every page address; the desktop's entry
 // point is main.ts.
 
 import { loadMedia, loadPhotos, loadQueue, loadRequests, loadSchema, loadThumbs, loadWishlist } from '../core/api.js';
@@ -15,6 +15,7 @@ import { renderPhotos } from './photos.js';
 import { renderRecord } from './record.js';
 import { renderRequest } from './request.js';
 import { renderReview } from './review.js';
+import { renderSummary } from './summary.js';
 import { readyCount } from './review-show.js';
 import { opensInPage } from './show.js';
 import { queueFile } from '../core/model.js';
@@ -29,7 +30,11 @@ function draw(scroll = 0): void {
   let heading = 'media-shelf';
   let tab = 'look-up';
   let back = false;
-  if (parts[0] === 'photos') {
+  if (parts[0] === 'summary' && parts.length === 1) {
+    tab = 'summary';
+    heading = 'Summary';
+    renderSummary(view);
+  } else if (parts[0] === 'photos') {
     tab = 'photos';
     heading = 'Photos';
     renderPhotos(view);
@@ -109,7 +114,7 @@ const sends = (path: string): boolean => path.startsWith('/photos') || /^\/revie
 async function start(): Promise<void> {
   view.replaceChildren(el('p', { class: 'hint loading' }, 'Loading the collection…'));
   try {
-    await Promise.all([loadSchema(), loadTemplates('phone/look-up', 'phone/record', 'phone/photos', 'phone/review', 'phone/entry', 'phone/request')]);
+    await Promise.all([loadSchema(), loadTemplates('phone/look-up', 'phone/record', 'phone/photos', 'phone/review', 'phone/entry', 'phone/request', 'phone/summary')]);
     await Promise.all([...mediaKeys().map((m) => loadMedia(m)), loadQueue(), loadWishlist(), loadPhotos(), loadThumbs(), loadRequests()]);
   } catch (err) {
     view.replaceChildren(el('p', { class: 'notice err' }, 'The data could not be loaded: ' + (err instanceof Error ? err.message : String(err))));

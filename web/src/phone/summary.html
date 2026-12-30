@@ -1,0 +1,68 @@
+<!-- Summary (phone/summary.ts, ADR-0069): the computer's figures (core/summary.ts,
+     core/timeline.ts) in one column; what the phone can open is a link, the rest a number. -->
+<div class="summary">
+  <p class="hint"><span data-slot="total"></span> items · <span data-slot="reviewed"></span> reviewed</p>
+  <div data-slot="collections">
+    <template data-slot="collection">
+      <section class="sum">
+        <h3><a data-slot="name"></a> <a class="sum-n" data-slot="count"></a></h3>
+        <div class="sum-rows">
+          <a data-slot="consumed"><span data-slot="consumed-label"></span></a><span data-slot="consumed-value"></span>
+          <span>Reviewed</span><span data-slot="reviewed-value"></span>
+          <span>Incomplete</span><span data-slot="incomplete-value"></span>
+        </div>
+        <div class="sum-rows sum-sub" data-slot="formats"><template data-slot="format"><span data-slot="label"></span><span data-slot="count"></span></template></div>
+      </section>
+    </template>
+  </div>
+
+  <section class="sum">
+    <h3>Over time</h3>
+    <div class="sum-years" data-slot="years">
+      <template data-slot="year"><a data-slot="link"><small data-slot="label"></small><b data-slot="count"></b><small data-slot="before"></small></a></template>
+      <div><small data-slot="added-label"></small><b data-slot="added"></b><small data-slot="added-before"></small></div>
+    </div>
+    <p class="hint">Consumed, the last 12 months</p>
+    <div class="sum-months" data-slot="months">
+      <template data-slot="month"><div data-slot="month"><i data-slot="bar"></i><small data-slot="count"></small><small data-slot="label"></small></div></template>
+    </div>
+    <p class="hint" data-slot="year-only"></p>
+    <h4>Latest</h4>
+    <div class="sum-rows" data-slot="latest"><template data-slot="row"><a data-slot="title"></a><span data-slot="when"></span></template></div>
+    <p class="hint" data-slot="latest-empty">Nothing dated by month yet.</p>
+    <h4>Waiting longest</h4>
+    <div class="sum-rows" data-slot="waiting"><template data-slot="row"><a data-slot="title"></a><span data-slot="when"></span></template></div>
+    <p class="hint" data-slot="waiting-empty">Everything consumed.</p>
+  </section>
+
+  <section class="sum" data-slot="proposals">
+    <h3><a href="/proposals">Proposals</a> <a class="sum-n" href="/proposals" data-slot="proposals-count"></a></h3>
+    <p class="hint">awaiting your approval on the computer</p>
+  </section>
+
+  <section class="sum">
+    <h3><a href="/review">Review queue</a> <a class="sum-n" href="/review" data-slot="queue-count"></a></h3>
+    <div class="sum-rows" data-slot="reasons"><template data-slot="reason"><a data-slot="label"></a><span data-slot="count"></span></template></div>
+  </section>
+
+  <section class="sum">
+    <h3><a href="/?in=wish">Wishlist</a> <a class="sum-n" href="/?in=wish" data-slot="wishlist-count"></a></h3>
+    <div class="sum-rows" data-slot="priorities"><template data-slot="priority"><span data-slot="label"></span><span data-slot="count"></span></template></div>
+  </section>
+
+  <section class="sum">
+    <h3>Missing pieces</h3>
+    <div class="sum-rows" data-slot="missing"><template data-slot="value"><span data-slot="label"></span><span data-slot="count"></span></template></div>
+    <p class="hint" data-slot="missing-empty">No copy marked as incomplete yet.</p>
+  </section>
+
+  <section class="sum">
+    <h3>Most common genres</h3>
+    <div class="sum-rows" data-slot="genres"><template data-slot="value"><span data-slot="label"></span><span data-slot="count"></span></template></div>
+  </section>
+
+  <section class="sum" data-slot="photos">
+    <h3><a href="/photos">Photos</a> <a class="sum-n" href="/photos" data-slot="photos-pending"></a></h3>
+    <div class="sum-rows"><span>Waiting to be cataloged</span><span data-slot="photos-pending-2"></span><a href="/review">In review</a><span data-slot="photos-review"></span></div>
+  </section>
+</div>

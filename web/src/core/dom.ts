@@ -47,6 +47,10 @@ export const fold = (s: string | null | undefined): string => (s || '').normaliz
 
 export const year = (d: string | undefined): string => (d || '').slice(0, 4);
 
+// todayISO is today, YYYY-MM-DD, by the local clock.
+export const todayISO = (d: Date = new Date()): string =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
 export const pct = (a: number, b: number): number => (b ? Math.round((a / b) * 100) : 0);
 
 // redrawInPlace runs redraw, which replaces what the regions hold, keeping the reader's place:
