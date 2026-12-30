@@ -90,3 +90,15 @@ a.kpi[href]:hover { background: var(--accent-soft); }
 .rows .mono { text-align: right; word-break: break-all; }
 /* the theme selector (ADR-0024) */
 .theme-picker { min-height: 28px; padding: 2px 6px; font-size: 12px; max-width: 160px; }
+/* the Over time card of the Summary (ADR-0068): a row of its own */
+.card.over-time { grid-column: 1 / -1; }
+.year-kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 16px; margin: 8px 0 16px; }
+.year-kpis .kpi { display: flex; flex-direction: column; margin: 0; padding: 6px 8px; }
+.year-n { font-size: 22px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.months { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px; height: 110px; margin: 6px 0 4px; }
+.month { display: grid; grid-template-rows: 1fr auto auto; align-items: end; justify-items: center; min-width: 0; }
+.month-bar { width: 100%; max-width: 44px; min-height: 2px; background: var(--accent); border-radius: 3px 3px 0 0; align-self: end; }
+.month-n { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; min-height: 14px; }
+.month-label { font-size: 11px; color: var(--muted); border-top: 1px solid var(--line); width: 100%; text-align: center; }
+.over-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px 32px; margin-top: 14px; }
+.over-lists .rows { margin-top: 4px; }

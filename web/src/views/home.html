@@ -32,6 +32,39 @@
 
 <h2 class="section-title">Across the collection</h2>
 <div class="grid">
+  <div class="card over-time">
+    <h3>Over time</h3>
+    <div class="year-kpis" data-slot="years">
+      <template data-slot="year">
+        <a class="kpi" data-slot="link"><span class="sub" data-slot="label"></span><span class="year-n" data-slot="count"></span><span class="sub" data-slot="before"></span></a>
+      </template>
+      <div class="kpi"><span class="sub" data-slot="added-label"></span><span class="year-n" data-slot="added"></span><span class="sub" data-slot="added-before"></span></div>
+    </div>
+    <div class="sub">Consumed, the last 12 months</div>
+    <div class="months" data-slot="months">
+      <template data-slot="month">
+        <div class="month" data-slot="month"><span class="month-bar" data-slot="bar"></span><span class="month-n" data-slot="count"></span><span class="month-label" data-slot="label"></span></div>
+      </template>
+    </div>
+    <div class="sub" data-slot="year-only"></div>
+    <div class="over-lists">
+      <div>
+        <div class="sub">Latest</div>
+        <div class="rows" data-slot="latest">
+          <template data-slot="row"><a class="rowlink" data-slot="title"></a><span class="n" data-slot="when"></span></template>
+        </div>
+        <div class="sub" data-slot="latest-empty">Nothing dated by month yet.</div>
+      </div>
+      <div>
+        <div class="sub">Waiting longest</div>
+        <div class="rows" data-slot="waiting">
+          <template data-slot="row"><a class="rowlink" data-slot="title"></a><span class="n" data-slot="when"></span></template>
+        </div>
+        <div class="sub" data-slot="waiting-empty">Everything consumed.</div>
+      </div>
+    </div>
+  </div>
+
   <div class="card" data-slot="proposals">
     <h3><a href="/proposals">Proposals</a></h3>
     <a class="big" href="/proposals" data-slot="proposals-count"></a>
