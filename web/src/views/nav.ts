@@ -1,7 +1,7 @@
 // The navigation bar (collections with counts, wishlist, queue, photos, proposals). The links
-// that do not fit in the bar go to the menu of a More button at its end (ADR-0025). A rule
-// parts what is owned or wanted from the tools that feed it, from the review queue on
-// (ADR-0052).
+// that do not fit in the bar go to the menu of a More button at its end (ADR-0025). Rules part
+// the summary, what is owned or wanted, and the tools that feed it (ADR-0052, ADR-0067): the
+// link a part starts with has the class parted.
 
 import { $, el } from '../core/dom.js';
 import { MEDIA_LABELS } from '../core/labels.js';
@@ -25,13 +25,13 @@ export function renderNav(active: string): void {
   const link = (href: string, text: string, key: string, count?: number, group = '') =>
     el('a', { href, class: [active === key ? 'active' : '', group].filter(Boolean).join(' ') }, text, count !== undefined ? el('span', { class: 'count' }, count) : null);
   links.push(link('/', 'Summary', 'home'));
-  for (const m of mediaKeys()) {
-    links.push(link(listHref(m), MEDIA_LABELS[m] || schema().media_types[m]?.label || m, m, state.data[m]?.items.length));
-  }
+  mediaKeys().forEach((m, i) => {
+    links.push(link(listHref(m), MEDIA_LABELS[m] || schema().media_types[m]?.label || m, m, state.data[m]?.items.length, i === 0 ? 'parted' : ''));
+  });
   const wanted = (state.wishlist?.items || []).filter((w) => w.status === 'wanted').length;
   links.push(link('/wishlist', 'Wishlist', 'wishlist', wanted));
   const open = (state.queue?.items || []).filter((e) => e.status === 'open').length;
-  links.push(link('/queue', 'Review queue', 'queue', open, 'tools'));
+  links.push(link('/queue', 'Review queue', 'queue', open, 'parted'));
   if (state.photos?.configured) {
     links.push(link('/photos', 'Photos', 'photos', state.photos.list.filter((p) => p.folder === 'pending').length));
   }
@@ -55,7 +55,7 @@ function layoutNav(): void {
   menu.replaceChildren();
   more.hidden = true;
   nav.replaceChildren(...links, more, menu);
-  // with its margin: the room left for the rule before the tools
+  // with its margin: the room left for the rules before the parts
   const widths = links.map((a) => a.getBoundingClientRect().width + (parseFloat(getComputedStyle(a).marginLeft) || 0));
   more.hidden = false;
   const fit = fitLinks(widths, nav.clientWidth, more.getBoundingClientRect().width, parseFloat(getComputedStyle(nav).columnGap) || 0);
