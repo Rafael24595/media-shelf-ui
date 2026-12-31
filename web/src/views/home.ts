@@ -4,7 +4,7 @@
 
 import { $, pct, todayISO } from '../core/dom.js';
 import { CONSUMED_LABEL, MEDIA_LABELS, MISSING_LABELS, REASON_LABELS } from '../core/labels.js';
-import { addedFigure, ago, barHeights, consumedFigure, roughNote, kindsShown, segments, since, timeline, yearOnlyText, yearsHeading, type Dated, type MonthCount } from '../core/timeline.js';
+import { addedFigure, ago, barHeights, consumedFigure, kindsShown, segments, since, timeline, undatedNote, yearOnlyText, yearsHeading, type Dated, type MonthCount } from '../core/timeline.js';
 import { parseView, viewQuery, type ListView } from '../core/listview.js';
 import { summary, type CollectionSummary, type CrossCount } from '../core/summary.js';
 import { render, type Fragment } from '../core/template.js';
@@ -90,8 +90,8 @@ function crossRows(page: Fragment, list: string, field: string, values: CrossCou
 }
 
 // fillOverTime fills the Over time card (ADR-0068): each year's figure opens its collection's
-// consumed, the latest first; each title its page. A rough year's figure says it is by year
-// only, not a count of that year.
+// consumed, the latest first; each title its page. What was consumed before the migration is
+// said once, apart (media-shelf ADR-0034).
 function fillOverTime(page: Fragment): void {
   const today = todayISO();
   const t = timeline(today);
@@ -100,7 +100,7 @@ function fillOverTime(page: Fragment): void {
     page.add('years', 'year', (k) => k.href('link', to(years.media, { consumed: 'true', sort: 'consumed_on', dir: -1 }))
       .text('label', f.label).text('count', f.count).text('before', f.before));
   }
-  page.text('years-head', yearsHeading(today)).text('rough', roughNote(t.consumed));
+  page.text('years-head', yearsHeading(today)).text('undated', undatedNote(t.undated));
   const added = addedFigure(t.added, today);
   page.text('added-label', added.label).text('added', added.count).text('added-before', added.before);
   const heights = barHeights(t.months);

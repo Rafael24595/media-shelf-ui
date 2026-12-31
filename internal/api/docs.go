@@ -133,6 +133,11 @@ var (
 		Tags:        docs.DocTags(tagInstance),
 		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[json.RawMessage]("the schema")}, docs.StatusPreconditionFailed),
 	}
+	docManifest = docs.DocRoute{
+		Description: "What the data folder's manifest says (shelf.json): its schema version, and what a migration made up (migrated, media-shelf ADR-0034), when well formed.",
+		Tags:        docs.DocTags(tagInstance),
+		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[validate.Manifest]("the manifest")}, docs.StatusPreconditionFailed),
+	}
 	docValidate = docs.DocRoute{
 		Description: "Full validation report of the data folder.",
 		Tags:        docs.DocTags(tagInstance),

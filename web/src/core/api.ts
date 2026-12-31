@@ -1,6 +1,6 @@
 // HTTP access to the server (/api/...) and the loaders that fill state from it.
 
-import type { Collection, CoverList, DeletedImage, ErrorResponse, PhoneStatus, Photo, PhotoList, PhotoUses, RequestList, Schema, ThumbList, Trashed, TrashResult, WishlistResponse } from './api-types.js';
+import type { Collection, CoverList, DeletedImage, ErrorResponse, Manifest, PhoneStatus, Photo, PhotoList, PhotoUses, RequestList, Schema, ThumbList, Trashed, TrashResult, WishlistResponse } from './api-types.js';
 import { mediaKeys } from './model.js';
 import { state, type Loaded, type Photos, type Requests, type Wishlist } from './state.js';
 
@@ -40,6 +40,12 @@ export async function api<T>(method: string, url: string, body?: unknown, versio
 
 export async function loadSchema(): Promise<void> {
   state.schema = await api<Schema>('GET', '/api/schema');
+}
+
+// loadManifest loads what the data's manifest says (media-shelf ADR-0034); without it (an
+// older server, no copy offline) the figures take every date as a date.
+export async function loadManifest(): Promise<void> {
+  try { state.manifest = await api<Manifest>('GET', '/api/manifest'); } catch { state.manifest = null; }
 }
 
 // Load options. keep: when the file is still at the version loaded, keep what is loaded instead

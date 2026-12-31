@@ -24,6 +24,13 @@ export interface Column {
 }
 
 // MediaType is one kind of item and its file (schema.MediaType).
+// Manifest is what the data folder's manifest says (GET /api/manifest): its schema version,
+// and what a migration made up (media-shelf ADR-0034).
+export interface Manifest {
+  schema_version: string;
+  migrated?: { consumed_on?: { value: string; on: string } };
+}
+
 export interface MediaType {
   label: string;
   file: string;

@@ -1,7 +1,8 @@
 import { strict as assert } from 'node:assert';
 import { beforeEach, describe, it } from 'node:test';
 
-import { addedFigure, ago, consumedFigure, kindsShown, lastMonths, roughNote, segments, since, timeline, yearsHeading } from '../src/core/timeline.js';
+import { addedFigure, ago, consumedFigure, kindsShown, lastMonths, segments, since, timeline, undatedNote, yearsHeading } from '../src/core/timeline.js';
+import { state } from '../src/core/state.js';
 import { items, resetState } from './fixture.js';
 
 const TODAY = '2027-06-15';
@@ -36,8 +37,9 @@ describe('timeline (ADR-0068)', () => {
   it('counts what was consumed this year and the last, by media type', () => {
     const [movies, ...rest] = timeline(TODAY).consumed;
     assert.equal(rest.length, 0, 'nothing consumed: not listed');
-    assert.deepEqual(movies?.current, { year: '2027', count: 2, rough: false });
-    assert.deepEqual(movies?.previous, { year: '2026', count: 3, rough: true }, 'most by year only: rough');
+    assert.deepEqual(movies?.current, { year: '2027', count: 2 });
+    assert.equal(movies?.undated, 0, 'nothing undated without the manifest\'s word');
+    assert.deepEqual(movies?.previous, { year: '2026', count: 3 }, 'a date by year only counts in its year');
   });
   it('counts what was added each year', () => assert.deepEqual(timeline(TODAY).added, { current: 1, previous: 6 }));
   it('puts the dates with a month in their month, those by year only in none', () => {
@@ -77,10 +79,7 @@ describe('the year figures read once per row (ADR-0068)', () => {
   });
   it('says what was added, against last year', () =>
     assert.deepEqual(addedFigure({ current: 4, previous: 0 }, TODAY), { label: 'Added', count: 4, before: '2026: —' }));
-  it('says once which years are by year only', () => {
-    assert.equal(roughNote(timeline(TODAY).consumed), '2026: most dates by year only, so not counts of that year');
-    assert.equal(roughNote([]), '');
-  });
+  it('says nothing undated without what the migration made up', () => assert.equal(undatedNote(timeline(TODAY).undated), ''));
 });
 
 describe('the months by media type (ADR-0070)', () => {
@@ -92,4 +91,29 @@ describe('the months by media type (ADR-0070)', () => {
   });
   it('splits nothing for a month with nothing', () => assert.deepEqual(segments(timeline(TODAY).months[1]!), []));
   it('keys only the media types the months have', () => assert.deepEqual(kindsShown(timeline(TODAY).months), ['movie']));
+});
+
+describe('what the migration made up (media-shelf ADR-0034)', () => {
+  beforeEach(() => { state.manifest = { schema_version: 'ADR-0034', migrated: { consumed_on: { value: '2026', on: '2026-12-29' } } }; });
+  it('counts it apart, in no year', () => {
+    const t = timeline(TODAY);
+    const [movies] = t.consumed;
+    assert.deepEqual(movies?.previous, { year: '2026', count: 1 }, 'only the real one of 2026');
+    assert.equal(movies?.undated, 2);
+    assert.equal(consumedFigure(movies!, 'Movies', 'Watched').before, 'watched · 2026: 1 · 2 undated');
+    assert.deepEqual(t.undated, [{ media: 'movie', count: 2 }]);
+    assert.equal(t.yearOnly, 0, 'and in no month');
+  });
+  it('says once what undated means', () =>
+    assert.equal(undatedNote(timeline(TODAY).undated), 'Undated: consumed before 29 Dec 2026, when is not known'));
+  it('shows a type with nothing but undated', () => {
+    resetState({ data: { ...data(), video_game: items({ id: 'VID-0009', original_title: 'Okami', consumed: 'true', consumed_on: '2026', created: '2026-11-16' }) } });
+    state.manifest = { schema_version: 'ADR-0034', migrated: { consumed_on: { value: '2026', on: '2026-12-29' } } };
+    const games = timeline(TODAY).consumed.find((m) => m.media === 'video_game');
+    assert.deepEqual(games, { media: 'video_game', current: { year: '2027', count: 0 }, previous: { year: '2026', count: 0 }, undated: 1 });
+  });
+  it('takes a real year as a date', () => {
+    state.manifest = { schema_version: 'ADR-0034', migrated: { consumed_on: { value: '2025', on: '2025-12-29' } } };
+    assert.deepEqual(timeline(TODAY).undated, []);
+  });
 });

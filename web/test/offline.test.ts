@@ -40,7 +40,7 @@ describe('keyOf', () => {
     assert.equal(keyOf(get('/css/phone.css', 'navigate'), ORIGIN), null);
   });
   it('keeps the files and the data the page reads at start', () => {
-    for (const p of ['/js/phone/main.js', '/css/phone.css', '/js/phone/look-up.html', '/api/schema', '/api/items/movie', '/api/queue',
+    for (const p of ['/js/phone/main.js', '/css/phone.css', '/js/phone/look-up.html', '/api/schema', '/api/manifest', '/api/items/movie', '/api/queue',
       '/api/wishlist', '/api/photos', '/api/thumbs', '/api/requests']) assert.equal(keyOf(get(p), ORIGIN), p, p);
   });
   it('keeps the covers\' small thumbnails of the list, with their version (ADR-0059)', () => {

@@ -7,6 +7,7 @@ package validate
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -451,25 +452,90 @@ func checkFileBasics(path string, header []string, rep *Report) *csvio.File {
 	return f
 }
 
-// CheckManifest reads the data folder's manifest and checks that it declares the schema
-// version in use. It returns the declared version (if readable) and the issues found. A
-// schema without a manifest section needs no manifest.
+// Manifest is what a data folder's manifest says (shelf.json, media-shelf ADR-0008).
+type Manifest struct {
+	SchemaVersion string    `json:"schema_version"`
+	Migrated      *Migrated `json:"migrated,omitempty"`
+}
+
+// Migrated is what a migration wrote in place of what the data did not know (media-shelf
+// ADR-0034): the value the ADR-0032 migration gave the consumed rows, and the day it ran.
+type Migrated struct {
+	ConsumedOn *MadeUp `json:"consumed_on,omitempty"`
+}
+
+// MadeUp is a value a migration wrote, and the day it ran.
+type MadeUp struct {
+	Value string `json:"value"`
+	On    string `json:"on"`
+}
+
+var yearRe = regexp.MustCompile(`^\d{4}$`)
+
+// readManifest reads the manifest of dataDir: what it says, with only a well-formed migrated,
+// the warnings of a malformed one, and an error when it cannot be read as one.
+func readManifest(path string) (Manifest, []Issue, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return Manifest{}, nil, err
+	}
+	var m struct {
+		SchemaVersion string          `json:"schema_version"`
+		Migrated      json.RawMessage `json:"migrated"`
+	}
+	if err := json.Unmarshal(raw, &m); err != nil {
+		return Manifest{}, nil, err
+	}
+	out := Manifest{SchemaVersion: m.SchemaVersion}
+	if len(m.Migrated) == 0 || string(m.Migrated) == "null" {
+		return out, nil, nil
+	}
+	file := filepath.Base(path)
+	warn := func(msg string) []Issue {
+		return []Issue{{Severity: Warning, File: file, Field: "migrated", Message: "migrated: " + msg + "; it is not taken into account (media-shelf ADR-0034)"}}
+	}
+	var mig Migrated
+	if err := json.Unmarshal(m.Migrated, &mig); err != nil {
+		return out, warn("not an object of {consumed_on: {value, on}}"), nil
+	}
+	if c := mig.ConsumedOn; c != nil {
+		if !yearRe.MatchString(c.Value) {
+			return out, warn(fmt.Sprintf("consumed_on.value '%s' is no year (YYYY)", c.Value)), nil
+		}
+		if !fullDateRe.MatchString(c.On) || !validDate(c.On) {
+			return out, warn(fmt.Sprintf("consumed_on.on '%s' is no day (YYYY-MM-DD)", c.On)), nil
+		}
+	}
+	out.Migrated = &mig
+	return out, nil, nil
+}
+
+// ReadManifest is what the manifest of dataDir says, as the tools take it: a malformed
+// migrated left out. A schema without a manifest section has none.
+func ReadManifest(s *schema.Schema, dataDir string) (Manifest, error) {
+	if s.Manifest == nil {
+		return Manifest{}, nil
+	}
+	m, _, err := readManifest(filepath.Join(dataDir, s.Manifest.File))
+	return m, err
+}
+
+// CheckManifest checks that the data folder declares the schema version in use, and what it
+// says a migration made up. It returns the declared version (if readable) and the issues
+// found. A schema without a manifest section needs no manifest.
 func CheckManifest(s *schema.Schema, dataDir string) (string, []Issue) {
 	if s.Manifest == nil {
 		return "", nil
 	}
 	name := s.Manifest.File
-	raw, err := os.ReadFile(filepath.Join(dataDir, name))
-	if err != nil {
+	m, warnings, err := readManifest(filepath.Join(dataDir, name))
+	if errors.Is(err, os.ErrNotExist) {
 		if s.Manifest.Required {
 			return "", []Issue{fileIssue(name, 0, "file not found (the data folder must declare its schema version)")}
 		}
 		return "", nil
 	}
-	var m struct {
-		SchemaVersion string `json:"schema_version"`
-	}
-	if err := json.Unmarshal(raw, &m); err != nil {
+	if err != nil {
 		return "", []Issue{fileIssue(name, 0, "invalid JSON: "+err.Error())}
 	}
 	if m.SchemaVersion == "" {
@@ -479,7 +545,7 @@ func CheckManifest(s *schema.Schema, dataDir string) (string, []Issue) {
 		return m.SchemaVersion, []Issue{{Severity: Error, File: name, Field: "schema_version",
 			Message: fmt.Sprintf("schema_version: data declares '%s' but the schema is '%s'; migrate the data before using it", m.SchemaVersion, s.Version)}}
 	}
-	return m.SchemaVersion, nil
+	return m.SchemaVersion, warnings
 }
 
 // CheckColors warns of the media types' colours the schema gets wrong (media-shelf ADR-0033):

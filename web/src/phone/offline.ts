@@ -22,7 +22,7 @@ export const PAGE_KEY = '/';
 
 // The data the page reads at start: kept. Not the images nor the photos; of the thumbnails,
 // only the covers' small ones of the list (ADR-0059), which keepThumbs keeps all of.
-const DATA = /^\/api\/(schema|queue|wishlist|photos|thumbs|requests|items\/[^/]+)$/;
+const DATA = /^\/api\/(schema|manifest|queue|wishlist|photos|thumbs|requests|items\/[^/]+)$/;
 const LIST_THUMB = /^\/api\/thumbs\/[^/]+\/small$/;
 const THUMBS = '/api/thumbs/';
 // PARALLEL is how many thumbnails are fetched at once to be kept: the server makes the

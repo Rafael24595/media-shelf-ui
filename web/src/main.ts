@@ -7,7 +7,7 @@ import { closeDrawer } from './components/drawer.js';
 import { loadReport } from './components/status.js';
 import { drawSettings, startSettings } from './components/settings.js';
 import { startSync } from './components/sync.js';
-import { loadAll, loadPhone, loadSchema } from './core/api.js';
+import { loadAll, loadPhone, loadManifest, loadSchema } from './core/api.js';
 import { $, el } from './core/dom.js';
 import { UNSAVED } from './core/labels.js';
 import { dataSignature } from './core/model.js';
@@ -39,7 +39,7 @@ async function start(): Promise<void> {
   startSettings();
   try {
     loadingStep('Loading the app…');
-    await Promise.all([loadSchema().then(() => applyKinds()), loadTemplates(
+    await Promise.all([loadSchema().then(() => applyKinds()), loadManifest(), loadTemplates(
       'views/home',
       'views/collection',
       'views/queue',

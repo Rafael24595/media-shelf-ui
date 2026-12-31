@@ -4,7 +4,7 @@
 // point is main.ts.
 
 import { applyKinds } from '../core/kinds.js';
-import { loadMedia, loadPhotos, loadQueue, loadRequests, loadSchema, loadThumbs, loadWishlist } from '../core/api.js';
+import { loadMedia, loadPhotos, loadQueue, loadRequests, loadManifest, loadSchema, loadThumbs, loadWishlist } from '../core/api.js';
 import { $, el } from '../core/dom.js';
 import { mediaKeys } from '../core/model.js';
 import { loadTemplates } from '../core/template.js';
@@ -116,7 +116,7 @@ const sends = (path: string): boolean => path.startsWith('/photos') || /^\/revie
 async function start(): Promise<void> {
   view.replaceChildren(el('p', { class: 'hint loading' }, 'Loading the collection…'));
   try {
-    await Promise.all([loadSchema().then(() => applyKinds()), loadTemplates('phone/look-up', 'phone/record', 'phone/photos', 'phone/review', 'phone/entry', 'phone/request', 'phone/summary')]);
+    await Promise.all([loadSchema().then(() => applyKinds()), loadManifest(), loadTemplates('phone/look-up', 'phone/record', 'phone/photos', 'phone/review', 'phone/entry', 'phone/request', 'phone/summary')]);
     await Promise.all([...mediaKeys().map((m) => loadMedia(m)), loadQueue(), loadWishlist(), loadPhotos(), loadThumbs(), loadRequests()]);
   } catch (err) {
     view.replaceChildren(el('p', { class: 'notice err' }, 'The data could not be loaded: ' + (err instanceof Error ? err.message : String(err))));

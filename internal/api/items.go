@@ -66,6 +66,14 @@ func (s *server) reviewed(w http.ResponseWriter, r *http.Request, _ *router.Cont
 	return result.JsonOk(reviewedResponse{Changed: n, Version: v})
 }
 
+func (s *server) manifest(_ http.ResponseWriter, _ *http.Request, _ *router.Context) result.Result {
+	m, err := s.st.Manifest()
+	if err != nil {
+		return failure(err)
+	}
+	return result.JsonOk(m)
+}
+
 func (s *server) validate(_ http.ResponseWriter, _ *http.Request, _ *router.Context) result.Result {
 	rep, err := s.st.Validate()
 	if err != nil {

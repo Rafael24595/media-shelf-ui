@@ -28,6 +28,7 @@ func TestRoutesOpenToThePhone(t *testing.T) {
 		"GET /api/items/{%s}/{%s}/images",
 		"GET /api/items/{%s}/{%s}/images/{%s}",
 		"GET /api/items/{%s}/{%s}/images/{%s}/thumb",
+		"GET /api/manifest",
 		"GET /api/photos",
 		"GET /api/photos/{%s}",
 		"GET /api/photos/{%s}/thumb",

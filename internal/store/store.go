@@ -222,6 +222,16 @@ func (s *Store) Validate() (*validate.Report, error) {
 	return validate.Dir(sch, s.DataDir), nil
 }
 
+// Manifest is what the data folder's manifest says, as the tools take it: what a migration made
+// up, when well formed (media-shelf ADR-0034).
+func (s *Store) Manifest() (validate.Manifest, error) {
+	sch, err := s.Schema()
+	if err != nil {
+		return validate.Manifest{}, err
+	}
+	return validate.ReadManifest(sch, s.DataDir)
+}
+
 func errorsOnly(issues []validate.Issue) []validate.Issue {
 	var out []validate.Issue
 	for _, i := range issues {

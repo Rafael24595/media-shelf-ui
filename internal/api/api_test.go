@@ -181,6 +181,7 @@ func TestOpenAPIDocumentation(t *testing.T) {
 	routes := map[string][]string{
 		"/api/info":                                   {"get"},
 		"/api/schema":                                 {"get"},
+		"/api/manifest":                               {"get"},
 		"/api/validate":                               {"get"},
 		"/api/items/{media}":                          {"get", "post"},
 		"/api/items/{media}/reviewed":                 {"post"},

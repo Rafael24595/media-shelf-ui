@@ -130,6 +130,7 @@ func (s *server) routes() []route {
 	return []route{
 		{http.MethodGet, "/api/info", s.infoGet, docInfo, closed},
 		{http.MethodGet, "/api/schema", s.schema, docSchema, open},
+		{http.MethodGet, "/api/manifest", s.manifest, docManifest, open},
 		{http.MethodGet, "/api/validate", s.validate, docValidate, closed},
 		{http.MethodGet, "/api/items/{%s}", s.list, docList, open},
 		{http.MethodPost, "/api/items/{%s}", s.create, docCreate, closed},

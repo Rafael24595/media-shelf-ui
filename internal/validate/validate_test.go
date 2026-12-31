@@ -439,3 +439,34 @@ func TestColorsOfTheSchema(t *testing.T) {
 		"media type series has the color of movie, 'petrol'",
 	}, got)
 }
+
+// What a migration made up (media-shelf ADR-0034): read when well formed, a warning when not.
+func TestManifestMigrated(t *testing.T) {
+	s := &schema.Schema{Version: "ADR-0034", Manifest: &schema.Manifest{File: "shelf.json", Required: true}}
+	write := func(body string) string {
+		dir := t.TempDir()
+		require.Nil(t, os.WriteFile(filepath.Join(dir, "shelf.json"), []byte(body), 0o644))
+		return dir
+	}
+	dir := write(`{"schema_version": "ADR-0034", "migrated": {"consumed_on": {"value": "2026", "on": "2026-12-29"}}}`)
+	_, issues := CheckManifest(s, dir)
+	assert.Equal(t, 0, len(issues))
+	m, err := ReadManifest(s, dir)
+	require.Nil(t, err)
+	require.NotNil(t, m.Migrated)
+	assert.DeepEqual(t, MadeUp{Value: "2026", On: "2026-12-29"}, *m.Migrated.ConsumedOn)
+
+	m, err = ReadManifest(s, write(`{"schema_version": "ADR-0034"}`))
+	require.Nil(t, err)
+	assert.Nil(t, m.Migrated, "none: a folder without rows when migrated")
+
+	for _, bad := range []string{`"x"`, `{"consumed_on": {"value": "26", "on": "2026-12-29"}}`, `{"consumed_on": {"value": "2026", "on": "2026-02-30"}}`} {
+		dir := write(`{"schema_version": "ADR-0034", "migrated": ` + bad + `}`)
+		_, issues := CheckManifest(s, dir)
+		require.Equal(t, 1, len(issues), bad)
+		assert.Equal(t, Warning, issues[0].Severity, bad)
+		m, err := ReadManifest(s, dir)
+		require.Nil(t, err)
+		assert.Nil(t, m.Migrated, "a malformed one is left out: "+bad)
+	}
+}

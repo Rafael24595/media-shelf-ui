@@ -1,7 +1,7 @@
 // The single mutable state of the page. Data comes from the API; what is shown comes from
 // the URL (see router.ts); nothing here is persisted.
 
-import type { CoverList, DeletedImage, Item, Photo, PhoneStatus, Report, Request, RequestList, Schema, Trashed } from './api-types.js';
+import type { CoverList, DeletedImage, Item, Manifest, Photo, PhoneStatus, Report, Request, RequestList, Schema, Trashed } from './api-types.js';
 import type { ListView } from './listview.js';
 
 // Requests is GET /api/requests as the page keeps it: list is its requests (empty when they
@@ -33,6 +33,7 @@ export interface Photos {
 // says so if it is not. What else is null has not been loaded yet.
 export interface State {
   schema: Schema | null;
+  manifest: Manifest | null; // the data's manifest (media-shelf ADR-0034); null until loaded
   data: Record<string, Loaded>; // media -> its file, once loaded
   queue: Loaded | null;         // the review queue
   wishlist: Wishlist | null;    // the wishlist (ADR-0022)
@@ -59,6 +60,7 @@ export interface State {
 
 export const state: State = {
   schema: null,
+  manifest: null,
   data: {},
   queue: null,
   wishlist: null,
