@@ -9,8 +9,20 @@
   <!-- installable as an app (ADR-0060) -->
   <link rel="manifest" href="/phone.webmanifest">
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
-  <meta name="theme-color" content="#fffdfa" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#211d1a" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#fffdfa">
+  <script>
+    // Light or dark before the page is drawn (ADR-0071): the choice kept on the phone, or
+    // automatic, as the phone says; the same rule as phone/scheme.ts, which does the rest.
+    (function () {
+      var root = document.documentElement, choice = null;
+      try { choice = localStorage.getItem('media-shelf.phone-scheme'); } catch (e) { /* storage blocked */ }
+      if (choice !== 'light' && choice !== 'dark') choice = 'auto';
+      var scheme = choice === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : choice;
+      root.setAttribute('data-scheme', scheme);
+      root.setAttribute('data-scheme-choice', choice);
+      document.querySelector('meta[name="theme-color"]').setAttribute('content', scheme === 'dark' ? '#211d1a' : '#fffdfa');
+    })();
+  </script>
   <link rel="stylesheet" href="/css/phone.css">
   <link rel="stylesheet" href="/css/media-outline.css">
 </head>
@@ -22,6 +34,12 @@
     <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><use href="/logo.svg#mark"/></svg>
     <b id="title">media-shelf</b>
     <button class="install" id="install" type="button" hidden>Install</button>
+    <button class="scheme" id="scheme" type="button" aria-label="Light or dark">
+      <!-- the choice shown (phone.css, by data-scheme-choice): automatic, light, dark -->
+      <svg class="auto" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg>
+      <svg class="light" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <svg class="dark" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" fill="currentColor"/></svg>
+    </button>
   </header>
   <main id="view"></main>
   <nav class="tabs">

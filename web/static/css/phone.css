@@ -1,4 +1,5 @@
-/* The phone's page (ADR-0033): one column for small screens, light or dark as the phone says. */
+/* The phone's page (ADR-0033): one column for small screens, light or dark as chosen, or as
+   the phone says (data-scheme, ADR-0071). */
 :root {
   --bg: #f7f3ee; --card: #fffdfa; --line: #e8dfd4; --fg: #2a211b; --muted: #7a6a5d; --accent: #b5502c; --on-accent: #fff; --err: #c33;
   --fav: #d49b00; /* the favourites' star, as the computer's (ADR-0040) */
@@ -7,12 +8,13 @@
   --warn: #9a6a00; --warn-soft: #fbf0d6; --warn-line: #e6cf96;
   --type-show: inline-flex;
   --mark-book: #b5502c; --mark-box: #e0a526; --mark-case: #0e6b6b; --mark-shelf: #3a2a1c;
-  color-scheme: light dark;
+  color-scheme: light;
 }
-@media (prefers-color-scheme: dark) {
-  :root { --bg: #171412; --card: #211d1a; --line: #342e29; --fg: #ece6e0; --muted: #a89c91; --accent: #e8865f; --on-accent: #1f0e06; --warn: #d9a93c; --warn-soft: #2f2814; --warn-line: #5a4a1f;
+:root[data-scheme="dark"] {
+  color-scheme: dark;
+  --bg: #171412; --card: #211d1a; --line: #342e29; --fg: #ece6e0; --muted: #a89c91; --accent: #e8865f; --on-accent: #1f0e06; --warn: #d9a93c; --warn-soft: #2f2814; --warn-line: #5a4a1f;
     --kind-petrol: #2aa198; --kind-ochre: #e9b543; --kind-terracotta: #e0744a; --kind-plum: #b07cc6; --kind-slate: #7fa3d1; --kind-olive: #9bbf4a; --kind-rose: #e08aa6; --kind-sand: #cdb185;
-    --mark-book: #e0744a; --mark-box: #e9b543; --mark-case: #2aa198; --mark-shelf: #cbbfb3; --err: #ff7b7b; }
+    --mark-book: #e0744a; --mark-box: #e9b543; --mark-case: #2aa198; --mark-shelf: #cbbfb3; --err: #ff7b7b;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; } /* over classes that set display (.big) */
@@ -22,6 +24,11 @@ a { color: var(--accent); }
 .bar { display: flex; align-items: center; gap: 10px; padding: calc(10px + env(safe-area-inset-top)) 14px 10px; background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 2; }
 .bar b { font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar .install { margin-left: auto; flex: none; border: 1px solid var(--accent); border-radius: 14px; padding: 4px 12px; font: inherit; font-size: 14px; background: none; color: var(--accent); }
+/* light or dark (phone/scheme.ts, ADR-0071): at the end of the bar, after Install when shown */
+.bar .scheme { margin-left: auto; flex: none; width: 34px; height: 34px; border: 0; border-radius: 50%; background: none; color: var(--fg); padding: 0; display: flex; }
+.bar .install:not([hidden]) + .scheme { margin-left: 4px; }
+.bar .scheme svg { display: none; width: 22px; height: 22px; margin: auto; }
+:root[data-scheme-choice="auto"] .scheme .auto, :root[data-scheme-choice="light"] .scheme .light, :root[data-scheme-choice="dark"] .scheme .dark { display: block; }
 .bar .install[hidden] { display: none; }
 .bar .back { font-size: 26px; line-height: 1; text-decoration: none; padding: 0 6px 2px 0; }
 main { flex: 1; overflow-y: auto; padding: 12px 14px 20px; -webkit-overflow-scrolling: touch; }

@@ -16,6 +16,7 @@ import { renderPhotos } from './photos.js';
 import { renderRecord } from './record.js';
 import { renderRequest } from './request.js';
 import { renderReview } from './review.js';
+import { setUpScheme } from './scheme.js';
 import { renderSummary } from './summary.js';
 import { readyCount } from './review-show.js';
 import { opensInPage } from './show.js';
@@ -137,4 +138,5 @@ async function start(): Promise<void> {
 }
 
 offerInstall($('#install') as HTMLButtonElement); // before the browser can say it may (ADR-0060)
+setUpScheme($('#scheme') as HTMLButtonElement); // light or dark (ADR-0071)
 startCopy(start());
