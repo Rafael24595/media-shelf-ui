@@ -92,7 +92,11 @@ a.kpi[href]:hover { background: var(--accent-soft); }
 .theme-picker { min-height: 28px; padding: 2px 6px; font-size: 12px; max-width: 160px; }
 /* the Over time card of the Summary (ADR-0068): a row of its own */
 .card.over-time { grid-column: 1 / -1; }
-.year-kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 16px; margin: 8px 0 16px; }
+.year-head { display: flex; flex-wrap: wrap; gap: 4px 16px; justify-content: space-between; margin-top: 8px; }
+.year-row { display: flex; gap: 16px; margin: 4px 0 16px; }
+.year-kpis { flex: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px 16px; }
+.year-row > .kpi.added { flex: none; display: flex; flex-direction: column; margin: 0; padding: 6px 8px 6px 16px; border-left: 1px solid var(--line); }
+.year-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .year-kpis .kpi { display: flex; flex-direction: column; margin: 0; padding: 6px 8px; }
 .year-n { font-size: 22px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .months { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px; height: 110px; margin: 6px 0 4px; }

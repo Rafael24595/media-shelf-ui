@@ -8,7 +8,7 @@ import { pct, todayISO } from '../core/dom.js';
 import { CONSUMED_LABEL, MEDIA_LABELS, MISSING_LABELS, REASON_LABELS } from '../core/labels.js';
 import { summary, type CollectionSummary, type CrossCount } from '../core/summary.js';
 import { render, type Fragment } from '../core/template.js';
-import { addedFigure, ago, barHeights, consumedFigure, since, timeline, yearOnlyText, type Dated } from '../core/timeline.js';
+import { addedFigure, ago, barHeights, consumedFigure, roughNote, since, timeline, yearOnlyText, yearsHeading, type Dated } from '../core/timeline.js';
 import { PRIORITY_LABELS, wishSummary } from '../core/wishlist.js';
 
 // listOf is a collection's list on the phone, sorted as asked
@@ -69,6 +69,7 @@ function fillOverTime(page: Fragment): void {
     page.add('years', 'year', (k) => k.href('link', listOf(years.media, 'consumed_on'))
       .text('label', f.label).text('count', f.count).text('before', f.before));
   }
+  page.text('years-head', yearsHeading(today)).text('rough', roughNote(t.consumed));
   const added = addedFigure(t.added, today);
   page.text('added-label', added.label).text('added', added.count).text('added-before', added.before);
   const heights = barHeights(t.months);

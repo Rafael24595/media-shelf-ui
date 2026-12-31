@@ -4,7 +4,7 @@
 
 import { $, pct, todayISO } from '../core/dom.js';
 import { CONSUMED_LABEL, MEDIA_LABELS, MISSING_LABELS, REASON_LABELS } from '../core/labels.js';
-import { addedFigure, ago, barHeights, consumedFigure, since, timeline, yearOnlyText, type Dated } from '../core/timeline.js';
+import { addedFigure, ago, barHeights, consumedFigure, roughNote, since, timeline, yearOnlyText, yearsHeading, type Dated } from '../core/timeline.js';
 import { parseView, viewQuery, type ListView } from '../core/listview.js';
 import { summary, type CollectionSummary, type CrossCount } from '../core/summary.js';
 import { render, type Fragment } from '../core/template.js';
@@ -97,8 +97,9 @@ function fillOverTime(page: Fragment): void {
   for (const years of t.consumed) {
     const f = consumedFigure(years, MEDIA_LABELS[years.media] || years.media, CONSUMED_LABEL[years.media] || 'Consumed');
     page.add('years', 'year', (k) => k.href('link', to(years.media, { consumed: 'true', sort: 'consumed_on', dir: -1 }))
-      .text('label', f.label).text('count', f.count).text('before', f.before).attr('link', 'title', f.note));
+      .text('label', f.label).text('count', f.count).text('before', f.before));
   }
+  page.text('years-head', yearsHeading(today)).text('rough', roughNote(t.consumed));
   const added = addedFigure(t.added, today);
   page.text('added-label', added.label).text('added', added.count).text('added-before', added.before);
   const heights = barHeights(t.months);

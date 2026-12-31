@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { beforeEach, describe, it } from 'node:test';
 
-import { ago, lastMonths, since, timeline } from '../src/core/timeline.js';
+import { addedFigure, ago, consumedFigure, lastMonths, roughNote, since, timeline, yearsHeading } from '../src/core/timeline.js';
 import { items, resetState } from './fixture.js';
 
 const TODAY = '2027-06-15';
@@ -67,4 +67,18 @@ describe('ago and since', () => {
   });
   it('tells the month of a date by month', () => assert.equal(ago('2027-05', TODAY), 'in May 2027'));
   it('tells since when by month', () => assert.equal(since('2026-11-16'), 'since Nov 2026'));
+});
+
+describe('the year figures read once per row (ADR-0068)', () => {
+  it('heads the row with the year', () => assert.equal(yearsHeading(TODAY), 'Consumed in 2027'));
+  it('labels a figure by its type, its verb and last year below', () => {
+    const [movies] = timeline(TODAY).consumed;
+    assert.deepEqual(consumedFigure(movies!, 'Movies', 'Watched'), { label: 'Movies', count: 2, before: 'watched · 2026: 3' });
+  });
+  it('says what was added, against last year', () =>
+    assert.deepEqual(addedFigure({ current: 4, previous: 0 }, TODAY), { label: 'Added', count: 4, before: '2026: —' }));
+  it('says once which years are by year only', () => {
+    assert.equal(roughNote(timeline(TODAY).consumed), '2026: most dates by year only, so not counts of that year');
+    assert.equal(roughNote([]), '');
+  });
 });

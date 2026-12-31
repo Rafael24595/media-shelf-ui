@@ -133,30 +133,32 @@ export const since = (date: string): string => (date.length >= 7 ? `since ${mont
 
 const monthName = (month: string): string => `${MONTH_NAMES[Number(month.slice(5, 7)) - 1] ?? ''} ${month.slice(0, 4)}`;
 
-// YearFigure is how a year's figure reads, on the computer and the phone alike.
+// YearFigure is how a year's figure reads, on the computer and the phone alike: the row says
+// the year once (yearsHeading), and whether its figures are by year only once (roughNote).
 export interface YearFigure {
-  label: string;  // Movies watched in 2027
+  label: string;  // Movies
   count: number;
-  before: string; // by year only · 2026: 42, by year only
-  note: string;   // why a rough figure is no count of its year; empty when it is
+  before: string; // watched · 2026: 42
 }
 
-const inYear = (y: YearCount): string => (y.count ? (y.rough ? `${y.count}, by year only` : String(y.count)) : '—');
+// yearsHeading heads the row of this year's figures.
+export const yearsHeading = (today: string): string => `Consumed in ${today.slice(0, 4)}`;
 
 // consumedFigure is a media type's consumed this year, against the last.
-export function consumedFigure({ media, current, previous }: MediaYears, name: string, verb: string): YearFigure {
-  return {
-    label: `${name} ${verb.toLowerCase()} in ${current.year}`,
-    count: current.count,
-    before: (current.rough ? 'by year only · ' : '') + `${previous.year}: ${inYear(previous)}`,
-    note: current.rough ? `Most dated by year only: not a count of ${current.year}` : '',
-  };
-}
+export const consumedFigure = ({ current, previous }: MediaYears, name: string, verb: string): YearFigure =>
+  ({ label: name, count: current.count, before: `${verb.toLowerCase()} · ${previous.year}: ${previous.count || '—'}` });
 
 // addedFigure is what was added this year, against the last.
 export function addedFigure(added: Timeline['added'], today: string): YearFigure {
-  const year = Number(today.slice(0, 4));
-  return { label: `Added in ${year}`, count: added.current, before: `${year - 1}: ${added.previous || '—'}`, note: '' };
+  return { label: 'Added', count: added.current, before: `${Number(today.slice(0, 4)) - 1}: ${added.previous || '—'}` };
+}
+
+// roughNote says, once for the row, which years' figures are mostly by year only, and so not
+// counts of those years; empty when none.
+export function roughNote(consumed: MediaYears[]): string {
+  const years = [...new Set(consumed.flatMap((m) => [m.current, m.previous].filter((y) => y.rough).map((y) => y.year)))].sort();
+  if (!years.length) return '';
+  return `${years.join(' and ')}: most dates by year only, so not counts of ${years.length > 1 ? 'those years' : 'that year'}`;
 }
 
 // barHeights are the months' bars, in % of the highest.
