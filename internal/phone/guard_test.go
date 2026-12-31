@@ -227,7 +227,7 @@ func TestGuardServesTheAuthorityAndMarksItsOwnPages(t *testing.T) {
 	assert.Equal(t, "code", send(g, http.MethodGet, "/js/core/api.js", "", nil).Header().Get(PageHeader), "nor other scripts")
 
 	// and what the browser fetches to install the page as an app (ADR-0060)
-	for _, p := range []string{"/phone.webmanifest", "/icons/icon-192.png", "/icons/icon-maskable-512.png"} {
+	for _, p := range []string{"/phone.webmanifest", "/icons/icon-192.png", "/icons/icon-maskable-512.png", "/icons/icon-512.png?v=2"} {
 		before := len(*served)
 		assert.Equal(t, http.StatusOK, send(g, http.MethodGet, p, "", nil).Code, p)
 		assert.Equal(t, before+1, len(*served), p)
