@@ -186,3 +186,21 @@ export const segments = (m: MonthCount): { media: string; share: number }[] =>
 
 // kindsShown are the media types the last twelve months have, for the key.
 export const kindsShown = (months: MonthCount[]): string[] => mediaKeys().filter((k) => months.some((m) => m.byMedia[k]));
+
+const MONTH_FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+// LegendKey is a media type's part of what the key reads: its count and its share, in whole %.
+export interface LegendKey { media: string; count: number; share: number }
+
+// legend is what the bars' key reads (ADR-0074): the twelve months' totals by media type, or one
+// month's when one is pointed at (index); the types in the schema's order, the shares summing
+// to 100 as far as rounding lets them.
+export function legend(months: MonthCount[], index: number | null): { title: string; total: number; keys: LegendKey[] } {
+  const picked = index === null ? null : months[index];
+  const counts: Record<string, number> = {};
+  for (const m of picked ? [picked] : months) for (const [media, n] of Object.entries(m.byMedia)) counts[media] = (counts[media] ?? 0) + n;
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  const keys = mediaKeys().filter((k) => counts[k]).map((media) => ({ media, count: counts[media]!, share: Math.round((counts[media]! / total) * 100) }));
+  const title = picked ? `${MONTH_FULL[Number(picked.month.slice(5, 7)) - 1]} ${picked.month.slice(0, 4)}` : 'The last 12 months';
+  return { title, total, keys };
+}

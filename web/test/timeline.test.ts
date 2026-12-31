@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { beforeEach, describe, it } from 'node:test';
 
-import { addedFigure, ago, consumedFigure, kindsShown, lastMonths, segments, since, timeline, undatedNote, yearsHeading } from '../src/core/timeline.js';
+import { addedFigure, ago, consumedFigure, kindsShown, lastMonths, legend, segments, since, timeline, undatedNote, yearsHeading } from '../src/core/timeline.js';
 import { state } from '../src/core/state.js';
 import { items, resetState } from './fixture.js';
 
@@ -116,4 +116,20 @@ describe('what the migration made up (media-shelf ADR-0034)', () => {
     state.manifest = { schema_version: 'ADR-0034', migrated: { consumed_on: { value: '2025', on: '2025-12-29' } } };
     assert.deepEqual(timeline(TODAY).undated, []);
   });
+});
+
+describe('the bars\' key (ADR-0074)', () => {
+  beforeEach(() => resetState({ data: { ...data(), video_game: items(
+    { id: 'VID-0002', original_title: 'Okami', consumed: 'true', consumed_on: '2027-06-02', created: '2027-01-01' },
+    { id: 'VID-0003', original_title: 'Ico', consumed: 'true', consumed_on: '2027-05-20', created: '2027-01-01' },
+  ) } }));
+  it('reads the twelve months by type, with their shares', () =>
+    assert.deepEqual(legend(timeline(TODAY).months, null), { title: 'The last 12 months', total: 5, keys: [
+      { media: 'movie', count: 3, share: 60 }, { media: 'video_game', count: 2, share: 40 }] }));
+  it('reads one month when it is pointed at', () => {
+    const months = timeline(TODAY).months;
+    assert.deepEqual(legend(months, months.length - 1), { title: 'June 2027', total: 2, keys: [
+      { media: 'movie', count: 1, share: 50 }, { media: 'video_game', count: 1, share: 50 }] });
+  });
+  it('reads nothing of a month with nothing', () => assert.deepEqual(legend(timeline(TODAY).months, 1), { title: 'August 2026', total: 0, keys: [] }));
 });

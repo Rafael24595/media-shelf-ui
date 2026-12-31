@@ -110,7 +110,11 @@ a.kpi[href]:hover { background: var(--accent-soft); }
 /* the media types' colours (core/kinds.ts, ADR-0070): a month's bar in parts, its key and a
    collection's dot; clear or hidden in the themes that do not set them, which keep their bars */
 .month-seg { display: block; width: 100%; flex: none; background: var(--type, transparent); }
-.month-legend { display: var(--type-show, none); flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); margin: 6px 0 2px; }
-.month-legend .key { display: inline-flex; align-items: center; gap: 5px; }
-.month-legend .month-seg { width: 10px; height: 10px; border-radius: 2px; }
+.month-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 12px; color: var(--muted); margin: 6px 0 2px; min-height: 18px; }
+.month-legend .key { display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
+.month-legend .key-title { font-weight: 600; color: var(--text, var(--fg)); }
+.month-legend .month-seg { display: var(--type-show, none); width: 10px; height: 10px; border-radius: 2px; }
+/* a month pointed at (core/monthkey.ts, ADR-0074): it stands out, the others step back */
+.month { cursor: pointer; border-radius: 4px; outline-offset: 2px; transition: opacity .15s; }
+.picking > [data-item="month"]:not(.on) { opacity: .4; }
 .type-dot { display: var(--type-show, none); width: 8px; height: 8px; border-radius: 50%; background: var(--type, transparent); margin-right: 8px; vertical-align: middle; flex: none; }

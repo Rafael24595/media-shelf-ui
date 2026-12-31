@@ -4,7 +4,8 @@
 
 import { $, pct, todayISO } from '../core/dom.js';
 import { CONSUMED_LABEL, MEDIA_LABELS, MISSING_LABELS, REASON_LABELS } from '../core/labels.js';
-import { addedFigure, ago, barHeights, consumedFigure, kindsShown, segments, since, timeline, undatedNote, yearOnlyText, yearsHeading, type Dated, type MonthCount } from '../core/timeline.js';
+import { wireMonthKey } from '../core/monthkey.js';
+import { addedFigure, ago, barHeights, consumedFigure, segments, since, timeline, undatedNote, yearOnlyText, yearsHeading, type Dated, type MonthCount } from '../core/timeline.js';
 import { parseView, viewQuery, type ListView } from '../core/listview.js';
 import { summary, type CollectionSummary, type CrossCount } from '../core/summary.js';
 import { render, type Fragment } from '../core/template.js';
@@ -109,7 +110,7 @@ function fillOverTime(page: Fragment): void {
     b.text('label', m.label).text('count', m.count || '')
       .attr('bar', 'style', `height:${heights[i]}%`).attr('month', 'title', `${m.month}: ${m.count}`);
   }));
-  for (const media of kindsShown(t.months)) page.add('legend', 'key', (k) => k.attr('dot', 'data-media', media).text('label', MEDIA_LABELS[media] || media));
+  wireMonthKey({ months: t.months, bars: page.slot('months'), key: page.slot('legend'), name: (m) => MEDIA_LABELS[m] || m });
   page.text('year-only', yearOnlyText(t.yearOnly));
   const rows = (slot: string, list: Dated[], when: (d: Dated) => string) => {
     for (const d of list) page.add(slot, 'row', (r) => r.text('title', d.title).href('title', detailHref(d.media, d.id)).text('when', when(d)));
