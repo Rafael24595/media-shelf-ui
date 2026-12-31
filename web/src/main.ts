@@ -2,6 +2,7 @@
 // (links, Back/Forward, unsaved changes, Esc), the theme selector and the top bar's More menu,
 // and renders the first view.
 
+import { applyKinds } from './core/kinds.js';
 import { closeDrawer } from './components/drawer.js';
 import { loadReport } from './components/status.js';
 import { drawSettings, startSettings } from './components/settings.js';
@@ -38,7 +39,7 @@ async function start(): Promise<void> {
   startSettings();
   try {
     loadingStep('Loading the app…');
-    await Promise.all([loadSchema(), loadTemplates(
+    await Promise.all([loadSchema().then(() => applyKinds()), loadTemplates(
       'views/home',
       'views/collection',
       'views/queue',

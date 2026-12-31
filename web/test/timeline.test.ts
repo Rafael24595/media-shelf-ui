@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { beforeEach, describe, it } from 'node:test';
 
-import { addedFigure, ago, consumedFigure, lastMonths, roughNote, since, timeline, yearsHeading } from '../src/core/timeline.js';
+import { addedFigure, ago, consumedFigure, kindsShown, lastMonths, roughNote, segments, since, timeline, yearsHeading } from '../src/core/timeline.js';
 import { items, resetState } from './fixture.js';
 
 const TODAY = '2027-06-15';
@@ -81,4 +81,15 @@ describe('the year figures read once per row (ADR-0068)', () => {
     assert.equal(roughNote(timeline(TODAY).consumed), '2026: most dates by year only, so not counts of that year');
     assert.equal(roughNote([]), '');
   });
+});
+
+describe('the months by media type (ADR-0070)', () => {
+  it('counts each month by media type', () => {
+    resetState({ data: { ...data(), video_game: items({ id: 'VID-0002', original_title: 'Okami', consumed: 'true', consumed_on: '2027-06-02', created: '2027-01-01' }) } });
+    const june = timeline(TODAY).months.at(-1)!;
+    assert.deepEqual(june.byMedia, { movie: 1, video_game: 1 });
+    assert.deepEqual(segments(june), [{ media: 'movie', share: 50 }, { media: 'video_game', share: 50 }]);
+  });
+  it('splits nothing for a month with nothing', () => assert.deepEqual(segments(timeline(TODAY).months[1]!), []));
+  it('keys only the media types the months have', () => assert.deepEqual(kindsShown(timeline(TODAY).months), ['movie']));
 });

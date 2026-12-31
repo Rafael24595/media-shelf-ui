@@ -4,7 +4,7 @@
 
 import { $, pct, todayISO } from '../core/dom.js';
 import { CONSUMED_LABEL, MEDIA_LABELS, MISSING_LABELS, REASON_LABELS } from '../core/labels.js';
-import { addedFigure, ago, barHeights, consumedFigure, roughNote, since, timeline, yearOnlyText, yearsHeading, type Dated } from '../core/timeline.js';
+import { addedFigure, ago, barHeights, consumedFigure, roughNote, kindsShown, segments, since, timeline, yearOnlyText, yearsHeading, type Dated, type MonthCount } from '../core/timeline.js';
 import { parseView, viewQuery, type ListView } from '../core/listview.js';
 import { summary, type CollectionSummary, type CrossCount } from '../core/summary.js';
 import { render, type Fragment } from '../core/template.js';
@@ -52,6 +52,7 @@ export function renderHome(): void {
 }
 
 function fillCollection(card: Fragment, c: CollectionSummary): void {
+  card.attr('dot', 'data-media', c.media); // its colour, the key of the bars (ADR-0070)
   const m = c.media;
   card.text('name', MEDIA_LABELS[m] || m).href('name', to(m))
     .text('count', c.total).href('count', to(m))
@@ -103,8 +104,12 @@ function fillOverTime(page: Fragment): void {
   const added = addedFigure(t.added, today);
   page.text('added-label', added.label).text('added', added.count).text('added-before', added.before);
   const heights = barHeights(t.months);
-  t.months.forEach((m, i) => page.add('months', 'month', (b) => b.text('label', m.label).text('count', m.count || '')
-    .attr('bar', 'style', `height:${heights[i]}%`).attr('month', 'title', `${m.month}: ${m.count}`)));
+  t.months.forEach((m, i) => page.add('months', 'month', (b) => {
+    fillBar(b.slot('bar'), m);
+    b.text('label', m.label).text('count', m.count || '')
+      .attr('bar', 'style', `height:${heights[i]}%`).attr('month', 'title', `${m.month}: ${m.count}`);
+  }));
+  for (const media of kindsShown(t.months)) page.add('legend', 'key', (k) => k.attr('dot', 'data-media', media).text('label', MEDIA_LABELS[media] || media));
   page.text('year-only', yearOnlyText(t.yearOnly));
   const rows = (slot: string, list: Dated[], when: (d: Dated) => string) => {
     for (const d of list) page.add(slot, 'row', (r) => r.text('title', d.title).href('title', detailHref(d.media, d.id)).text('when', when(d)));
@@ -112,4 +117,17 @@ function fillOverTime(page: Fragment): void {
   rows('latest', t.latest, (d) => ago(d.date, today));
   rows('waiting', t.waiting, (d) => since(d.date));
   page.show('latest-empty', t.latest.length === 0).show('waiting-empty', t.waiting.length === 0);
+}
+
+// fillBar splits a month's bar by media type (ADR-0070): in the themes without the
+// kinds' colours the parts are clear, and the bar shows as the theme draws it
+function fillBar(bar: HTMLElement, month: MonthCount | undefined): void {
+  if (!month) return;
+  for (const { media, share } of segments(month)) {
+    const seg = document.createElement('i');
+    seg.className = 'month-seg';
+    seg.dataset.media = media; // its colour (core/kinds.ts)
+    seg.style.height = `${share}%`;
+    bar.append(seg);
+  }
 }

@@ -1,14 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <!-- The installed app's maskable icon (ADR-0060): the accent to the edges, the mark inside
-       the safe circle (the middle 80%), as Android crops it to its own shape.
+  <!-- The installed app's maskable icon (ADR-0060, ADR-0070): cream to the edges, the mark
+       inside the safe circle (the middle 80%), as Android crops it to its own shape.
        icon-maskable-512.png is this, rendered. -->
-  <rect width="32" height="32" fill="#3b5bdb"/>
-  <g transform="translate(7.2 6.9) scale(.55)" color="#ffffff">
-  <g fill="currentColor" fill-rule="evenodd">
-    <rect x="2.5" y="27" width="27" height="2.5" rx="1"/>
-    <path d="M6 5h6.5v21H6zM6 9h6.5v1.8H6zM6 20.5h6.5v1.8H6z"/>
-    <path d="M13.8 13h4.4v13h-4.4z"/>
-    <path d="M19.5 5H26v21h-6.5zM22.75 18.2a1.9 1.9 0 1 0 0.01 0z"/>
-  </g>
+  <rect width="32" height="32" fill="#f4ead8"/>
+  <g transform="translate(7.2 6.9) scale(.55)" fill-rule="evenodd">
+    <rect x="2.5" y="27" width="27" height="2.5" rx="1" fill="#3a2a1c"/>
+    <path d="M6 5h6.5v21H6zM6 9h6.5v1.8H6zM6 20.5h6.5v1.8H6z" fill="#b5502c"/>
+    <path d="M13.8 13h4.4v13h-4.4z" fill="#e0a526"/>
+    <path d="M19.5 5H26v21h-6.5zM22.75 18.2a1.9 1.9 0 1 0 0.01 0z" fill="#0e6b6b"/>
   </g>
 </svg>

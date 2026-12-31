@@ -33,6 +33,7 @@ export interface MonthCount {
   month: string; // YYYY-MM
   label: string; // Jan…
   count: number;
+  byMedia: Record<string, number>; // the count, by media type (ADR-0070)
 }
 
 export interface Dated {
@@ -67,7 +68,7 @@ export function lastMonths(today: string): MonthCount[] {
   let m = Number(today.slice(5, 7));
   const out: MonthCount[] = [];
   for (let i = 0; i < MONTHS; i++) {
-    out.unshift({ month: `${y}-${String(m).padStart(2, '0')}`, label: MONTH_NAMES[m - 1] ?? '', count: 0 });
+    out.unshift({ month: `${y}-${String(m).padStart(2, '0')}`, label: MONTH_NAMES[m - 1] ?? '', count: 0, byMedia: {} });
     if (--m === 0) { m = 12; y--; }
   }
   return out;
@@ -104,7 +105,7 @@ export function timeline(today: string): Timeline {
       if (on.length === 4) {
         if (on === current || on === previous) yearOnly++;
       } else {
-        if (month) month.count++;
+        if (month) { month.count++; month.byMedia[media] = (month.byMedia[media] ?? 0) + 1; }
         latest.push(dated(it, on));
       }
     }
@@ -169,3 +170,11 @@ export const barHeights = (months: MonthCount[]): number[] => {
 
 // yearOnlyText says how many dates are in no month; empty when none.
 export const yearOnlyText = (n: number): string => (n ? `${n} dated by year only: in the years, not in the months` : '');
+
+// segments are a month's bar by media type, each in % of the month's own count, in the
+// schema's order; none for a month with nothing.
+export const segments = (m: MonthCount): { media: string; share: number }[] =>
+  m.count ? mediaKeys().filter((k) => m.byMedia[k]).map((media) => ({ media, share: ((m.byMedia[media] ?? 0) / m.count) * 100 })) : [];
+
+// kindsShown are the media types the last twelve months have, for the key.
+export const kindsShown = (months: MonthCount[]): string[] => mediaKeys().filter((k) => months.some((m) => m.byMedia[k]));

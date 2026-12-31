@@ -12,7 +12,7 @@
 <div class="grid" data-slot="collections">
   <template data-slot="collection">
     <div class="card">
-      <h3><a data-slot="name"></a></h3>
+      <h3><span class="type-dot" data-slot="dot"></span><a data-slot="name"></a></h3>
       <a class="big" data-slot="count"></a>
       <div class="kpis">
         <a class="kpi" data-slot="consumed"><div class="sub" data-slot="consumed-label"></div><span data-slot="consumed-value"></span></a>
@@ -48,6 +48,9 @@
       <template data-slot="month">
         <div class="month" data-slot="month"><span class="month-bar" data-slot="bar"></span><span class="month-n" data-slot="count"></span><span class="month-label" data-slot="label"></span></div>
       </template>
+    </div>
+    <div class="month-legend" data-slot="legend">
+      <template data-slot="key"><span class="key"><i class="month-seg" data-slot="dot"></i><span data-slot="label"></span></span></template>
     </div>
     <div class="sub" data-slot="year-only"></div>
     <div class="over-lists">

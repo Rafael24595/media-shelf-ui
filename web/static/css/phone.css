@@ -1,11 +1,18 @@
 /* The phone's page (ADR-0033): one column for small screens, light or dark as the phone says. */
 :root {
-  --bg: #f6f6f4; --card: #fff; --line: #ddd; --fg: #1f1f1f; --muted: #6b6b6b; --accent: #2f6fdf; --on-accent: #fff; --err: #c33;
+  --bg: #f7f3ee; --card: #fffdfa; --line: #e8dfd4; --fg: #2a211b; --muted: #7a6a5d; --accent: #b5502c; --on-accent: #fff; --err: #c33;
   --fav: #d49b00; /* the favourites' star, as the computer's (ADR-0040) */
+  /* each media type's colour, as the computer's (core/kinds.ts, ADR-0070) */
+  --kind-1: #0e6b6b; --kind-2: #d39a1c; --kind-3: #b5502c; --kind-4: #7a4b8c; --kind-5: #4f7cac; --kind-6: #6b8e23; --kind-7: #c25b7a; --kind-8: #a88b5f;
+  --warn: #9a6a00; --warn-soft: #fbf0d6; --warn-line: #e6cf96;
+  --type-show: inline-flex;
+  --mark-book: #b5502c; --mark-box: #e0a526; --mark-case: #0e6b6b; --mark-shelf: #3a2a1c;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #151618; --card: #1f2124; --line: #34373b; --fg: #e8e8e8; --muted: #9a9ea4; --accent: #6b9bff; --on-accent: #0b1020; --err: #ff7b7b; }
+  :root { --bg: #171412; --card: #211d1a; --line: #342e29; --fg: #ece6e0; --muted: #a89c91; --accent: #e8865f; --on-accent: #1f0e06; --warn: #d9a93c; --warn-soft: #2f2814; --warn-line: #5a4a1f;
+    --kind-1: #2aa198; --kind-2: #e9b543; --kind-3: #e0744a; --kind-4: #b07cc6; --kind-5: #7fa3d1; --kind-6: #9bbf4a; --kind-7: #e08aa6; --kind-8: #cdb185;
+    --mark-book: #e0744a; --mark-box: #e9b543; --mark-case: #2aa198; --mark-shelf: #cbbfb3; --err: #ff7b7b; }
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; } /* over classes that set display (.big) */
@@ -116,7 +123,7 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .check input { width: 18px; height: 18px; }
 .results a.closed { opacity: .6; }
 .chip { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 8px; border: 1px solid var(--line); color: var(--muted); vertical-align: 2px; }
-.chip.warn { color: #b26b00; border-color: #e0a030; }
+.chip.warn { color: var(--warn); border-color: var(--warn-line); }
 .chip.ok { color: #2f8a3e; border-color: #5bb46a; }
 .chip.err { color: var(--err); border-color: var(--err); }
 .text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; }
@@ -136,17 +143,14 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .review .chips { margin-top: 8px; }
 
 /* The copy answering away from home, or how to have it (ADR-0058) */
-.offline-note { display: flex; align-items: center; gap: 8px; padding: 7px 14px; background: #fff3cd; color: #5c4400; font-size: 13px; border-bottom: 1px solid #ecd892; }
+.offline-note { display: flex; align-items: center; gap: 8px; padding: 7px 14px; background: var(--warn-soft); color: var(--warn); font-size: 13px; border-bottom: 1px solid var(--warn-line); }
 .offline-note a { color: inherit; font-weight: 600; }
 .offline-note .close { margin-left: auto; border: 0; background: none; color: inherit; font-size: 20px; line-height: 1; padding: 0 2px; }
-@media (prefers-color-scheme: dark) {
-  .offline-note { background: #3a3014; color: #f3dd9b; border-color: #5a4a1c; }
-}
 .covers-note { padding: 5px 14px; font-size: 12px; color: var(--muted); background: var(--card); border-top: 1px solid var(--line); text-align: center; }
 .loading { padding: 24px 16px; text-align: center; }
 
 /* Summary (ADR-0069): the computer's figures in one column */
-.summary h3 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 6px; font-size: 16px; }
+.summary h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 16px; }
 .summary h3 a { color: inherit; text-decoration: none; }
 .summary h4 { margin: 14px 0 4px; font-size: 14px; color: var(--muted); font-weight: 600; }
 .sum { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 10px 0; }
@@ -162,5 +166,16 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .sum-years b { font-size: 22px; font-variant-numeric: tabular-nums; }
 .sum-months { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px; height: 96px; }
 .sum-months > div { display: grid; grid-template-rows: 1fr auto auto; align-items: end; justify-items: center; min-width: 0; }
-.sum-months i { width: 100%; min-height: 2px; background: var(--accent); border-radius: 3px 3px 0 0; align-self: end; }
+.sum-months i:not(.month-seg) { width: 100%; min-height: 2px; background: var(--accent); border-radius: 3px 3px 0 0; align-self: end; display: flex; flex-direction: column-reverse; overflow: hidden; }
 .sum-months small { font-size: 11px; color: var(--muted); min-height: 14px; font-variant-numeric: tabular-nums; }
+
+/* the media types' colours (core/kinds.ts, ADR-0070): a month's bar in parts, its key and a
+   collection's dot; clear or hidden in the themes that do not set them, which keep their bars */
+.month-seg { display: block; width: 100%; flex: none; background: var(--type, transparent); }
+.month-legend { display: var(--type-show, none); flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); margin: 6px 0 2px; }
+.month-legend .key { display: inline-flex; align-items: center; gap: 5px; }
+.month-legend .month-seg { width: 10px; height: 10px; border-radius: 2px; }
+.type-dot { display: var(--type-show, none); width: 8px; height: 8px; border-radius: 50%; background: var(--type, transparent); margin-right: 8px; vertical-align: middle; flex: none; }
+
+/* the mark, by the page's title (logo.svg, ADR-0070) */
+.bar .logo { width: 22px; height: 22px; flex: none; color: var(--fg); }

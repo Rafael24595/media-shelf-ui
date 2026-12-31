@@ -4,21 +4,42 @@
 [hidden] { display: none !important; }
 :root {
   /* palette: every theme sets all of these (css/themes/, ADR-0024) */
-  --bg: #f6f7f9;
-  --panel: #ffffff;
-  --text: #1d2330;
-  --muted: #667085;
-  --line: #e3e6eb;
-  --accent: #3b5bdb;
-  --accent-soft: #e8edfd;
+  --bg: #f7f3ee;      /* warm, the brand's (ADR-0070) */
+  --panel: #fffdfa;
+  --text: #2a211b;
+  --muted: #7a6a5d;
+  --line: #e8dfd4;
+  --accent: #b5502c;  /* terracotta */
+  --accent-soft: #f8e7de;
   --ok: #2b8a3e;
   --ok-soft: #e6f4ea;
-  --warn: #b35c00;
+  --warn: #9a6a00;    /* amber, apart from the terracotta (ADR-0070) */
   --fav: #d49b00; /* the favourites' star (ADR-0040); themes of few colours set their own */
-  --warn-soft: #fff1e0;
+  --warn-soft: #fbf0d6;
   --err: #c92a2a;
   --err-soft: #fdeaea;
-  --shadow: 0 6px 24px rgba(16, 24, 40, .12);
+  --shadow: 0 6px 24px rgba(42, 33, 27, .12);
+}
+:root[data-theme="light"], :root:not([data-theme]) {
+  /* the mark's spines, in the brand's colours (logo.svg, ADR-0070): only the light and dark
+     themes set them; any other draws the mark in one ink */
+  --mark-book: #b5502c;
+  --mark-box: #e0a526;
+  --mark-case: #0e6b6b;
+  --mark-shelf: #3a2a1c;
+  /* each media type's colour, by its place in the schema (core/kinds.ts, ADR-0070): petrol,
+     ochre and terracotta, the mark's, then plum, slate, olive, rose and sand. Marks only: the
+     outline of a missing cover, a collection's dot, the parts of the summary's bars; never
+     text nor what is pressed (that is the accent) */
+  --kind-1: #0e6b6b;
+  --kind-2: #d39a1c;
+  --kind-3: #b5502c;
+  --kind-4: #7a4b8c;
+  --kind-5: #4f7cac;
+  --kind-6: #6b8e23;
+  --kind-7: #c25b7a;
+  --kind-8: #a88b5f;
+  --type-show: inline-flex; /* the kinds' key and dots show (layout.css) */
 }
 :root {
   /* shape and type: a theme may change them */

@@ -101,8 +101,16 @@ a.kpi[href]:hover { background: var(--accent-soft); }
 .year-n { font-size: 22px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .months { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px; height: 110px; margin: 6px 0 4px; }
 .month { display: grid; grid-template-rows: 1fr auto auto; align-items: end; justify-items: center; min-width: 0; }
-.month-bar { width: 100%; max-width: 44px; min-height: 2px; background: var(--accent); border-radius: 3px 3px 0 0; align-self: end; }
+.month-bar { width: 100%; max-width: 44px; min-height: 2px; background: var(--accent); border-radius: 3px 3px 0 0; align-self: end; display: flex; flex-direction: column-reverse; overflow: hidden; }
 .month-n { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; min-height: 14px; }
 .month-label { font-size: 11px; color: var(--muted); border-top: 1px solid var(--line); width: 100%; text-align: center; }
 .over-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px 32px; margin-top: 14px; }
 .over-lists .rows { margin-top: 4px; }
+
+/* the media types' colours (core/kinds.ts, ADR-0070): a month's bar in parts, its key and a
+   collection's dot; clear or hidden in the themes that do not set them, which keep their bars */
+.month-seg { display: block; width: 100%; flex: none; background: var(--type, transparent); }
+.month-legend { display: var(--type-show, none); flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); margin: 6px 0 2px; }
+.month-legend .key { display: inline-flex; align-items: center; gap: 5px; }
+.month-legend .month-seg { width: 10px; height: 10px; border-radius: 2px; }
+.type-dot { display: var(--type-show, none); width: 8px; height: 8px; border-radius: 50%; background: var(--type, transparent); margin-right: 8px; vertical-align: middle; flex: none; }
