@@ -482,12 +482,40 @@ func CheckManifest(s *schema.Schema, dataDir string) (string, []Issue) {
 	return m.SchemaVersion, nil
 }
 
+// CheckColors warns of the media types' colours the schema gets wrong (media-shelf ADR-0033):
+// none, a name outside the colors vocabulary, or the colour of another type. They are no
+// errors: the data is not wrong, and the UI draws such a type in a neutral colour.
+func CheckColors(s *schema.Schema) []Issue {
+	var out []Issue
+	taken := map[string]string{}
+	warn := func(key, msg string) {
+		out = append(out, Issue{Severity: Warning, File: "schema.json", Field: "media_types." + key + ".color", Message: msg})
+	}
+	order := keys(s.MediaTypes)
+	sort.Strings(order) // the same warnings in the same order
+	for _, key := range order {
+		mt := s.MediaTypes[key]
+		switch {
+		case mt.Color == "":
+			warn(mt.Key, fmt.Sprintf("media type %s has no color", mt.Key))
+		case !contains(s.Vocabularies.Colors, mt.Color):
+			warn(mt.Key, fmt.Sprintf("media type %s: color '%s' is not in the colors vocabulary %s", mt.Key, mt.Color, pyList(s.Vocabularies.Colors)))
+		case taken[mt.Color] != "":
+			warn(mt.Key, fmt.Sprintf("media type %s has the color of %s, '%s'", mt.Key, taken[mt.Color], mt.Color))
+		default:
+			taken[mt.Color] = mt.Key
+		}
+	}
+	return out
+}
+
 // Dir validates every file of a media-shelf data folder.
 func Dir(s *schema.Schema, dataDir string) *Report {
 	rep := &Report{SchemaVersion: s.Version, Errors: []Issue{}, Warnings: []Issue{}}
 	dv, mIssues := CheckManifest(s, dataDir)
 	rep.DataVersion = dv
 	rep.add(mIssues)
+	rep.add(CheckColors(s))
 
 	// unexpected CSV files
 	entries, _ := os.ReadDir(dataDir)

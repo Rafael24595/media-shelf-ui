@@ -3,7 +3,7 @@
   --bg: #f7f3ee; --card: #fffdfa; --line: #e8dfd4; --fg: #2a211b; --muted: #7a6a5d; --accent: #b5502c; --on-accent: #fff; --err: #c33;
   --fav: #d49b00; /* the favourites' star, as the computer's (ADR-0040) */
   /* each media type's colour, as the computer's (core/kinds.ts, ADR-0070) */
-  --kind-1: #0e6b6b; --kind-2: #d39a1c; --kind-3: #b5502c; --kind-4: #7a4b8c; --kind-5: #4f7cac; --kind-6: #6b8e23; --kind-7: #c25b7a; --kind-8: #a88b5f;
+  --kind-petrol: #0e6b6b; --kind-ochre: #d39a1c; --kind-terracotta: #b5502c; --kind-plum: #7a4b8c; --kind-slate: #4f7cac; --kind-olive: #6b8e23; --kind-rose: #c25b7a; --kind-sand: #a88b5f;
   --warn: #9a6a00; --warn-soft: #fbf0d6; --warn-line: #e6cf96;
   --type-show: inline-flex;
   --mark-book: #b5502c; --mark-box: #e0a526; --mark-case: #0e6b6b; --mark-shelf: #3a2a1c;
@@ -11,7 +11,7 @@
 }
 @media (prefers-color-scheme: dark) {
   :root { --bg: #171412; --card: #211d1a; --line: #342e29; --fg: #ece6e0; --muted: #a89c91; --accent: #e8865f; --on-accent: #1f0e06; --warn: #d9a93c; --warn-soft: #2f2814; --warn-line: #5a4a1f;
-    --kind-1: #2aa198; --kind-2: #e9b543; --kind-3: #e0744a; --kind-4: #b07cc6; --kind-5: #7fa3d1; --kind-6: #9bbf4a; --kind-7: #e08aa6; --kind-8: #cdb185;
+    --kind-petrol: #2aa198; --kind-ochre: #e9b543; --kind-terracotta: #e0744a; --kind-plum: #b07cc6; --kind-slate: #7fa3d1; --kind-olive: #9bbf4a; --kind-rose: #e08aa6; --kind-sand: #cdb185;
     --mark-book: #e0744a; --mark-box: #e9b543; --mark-case: #2aa198; --mark-shelf: #cbbfb3; --err: #ff7b7b; }
 }
 * { box-sizing: border-box; }

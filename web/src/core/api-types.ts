@@ -30,6 +30,7 @@ export interface MediaType {
   id_prefix: string;
   formats: string[];
   copies_by?: string; // the column naming its copies: formats, or platform (media-shelf ADR-0024)
+  color?: string;      // its colour, a name of the colors vocabulary (media-shelf ADR-0033)
   extra_columns: Column[];
 }
 

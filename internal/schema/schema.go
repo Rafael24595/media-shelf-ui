@@ -39,6 +39,7 @@ type MediaType struct {
 	IDPrefix     string   `json:"id_prefix"`
 	Formats      []string `json:"formats"`
 	CopiesBy     string   `json:"copies_by"` // the column whose values name the copies (media-shelf ADR-0024)
+	Color        string   `json:"color"`     // its colour, a name of the colors vocabulary (media-shelf ADR-0033)
 	ExtraColumns []Column `json:"extra_columns"`
 }
 
@@ -75,6 +76,7 @@ func (s *Schema) CopyValues(mt *MediaType) []string {
 
 // Vocabularies holds the controlled vocabularies.
 type Vocabularies struct {
+	Colors         []string            `json:"colors"` // the media types' colours (media-shelf ADR-0033)
 	DigitalFormats []string            `json:"digital_formats"`
 	MissingItems   map[string][]string `json:"missing_items"` // value -> media types it applies to
 	EditionTypes   map[string][]string `json:"edition_types"` // value -> media types it applies to (media-shelf ADR-0024)

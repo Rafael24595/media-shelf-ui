@@ -23,13 +23,13 @@
   --mark-box: #e9b543;
   --mark-case: #2aa198;
   --mark-shelf: #cbbfb3;
-  --kind-1: #2aa198;
-  --kind-2: #e9b543;
-  --kind-3: #e0744a;
-  --kind-4: #b07cc6;
-  --kind-5: #7fa3d1;
-  --kind-6: #9bbf4a;
-  --kind-7: #e08aa6;
-  --kind-8: #cdb185;
+  --kind-petrol: #2aa198;
+  --kind-ochre: #e9b543;
+  --kind-terracotta: #e0744a;
+  --kind-plum: #b07cc6;
+  --kind-slate: #7fa3d1;
+  --kind-olive: #9bbf4a;
+  --kind-rose: #e08aa6;
+  --kind-sand: #cdb185;
   --type-show: inline-flex;
 }

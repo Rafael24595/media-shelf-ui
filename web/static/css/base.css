@@ -27,18 +27,18 @@
   --mark-box: #e0a526;
   --mark-case: #0e6b6b;
   --mark-shelf: #3a2a1c;
-  /* each media type's colour, by its place in the schema (core/kinds.ts, ADR-0070): petrol,
-     ochre and terracotta, the mark's, then plum, slate, olive, rose and sand. Marks only: the
-     outline of a missing cover, a collection's dot, the parts of the summary's bars; never
-     text nor what is pressed (that is the accent) */
-  --kind-1: #0e6b6b;
-  --kind-2: #d39a1c;
-  --kind-3: #b5502c;
-  --kind-4: #7a4b8c;
-  --kind-5: #4f7cac;
-  --kind-6: #6b8e23;
-  --kind-7: #c25b7a;
-  --kind-8: #a88b5f;
+  /* each media type's colour, as the schema names it (core/kinds.ts, ADR-0070, media-shelf
+     ADR-0033): petrol, ochre and terracotta, the mark's, then plum, slate, olive, rose and
+     sand. Marks only: the outline of a missing cover, a collection's dot, the parts of the
+     summary's bars; never text nor what is pressed (that is the accent) */
+  --kind-petrol: #0e6b6b;
+  --kind-ochre: #d39a1c;
+  --kind-terracotta: #b5502c;
+  --kind-plum: #7a4b8c;
+  --kind-slate: #4f7cac;
+  --kind-olive: #6b8e23;
+  --kind-rose: #c25b7a;
+  --kind-sand: #a88b5f;
   --type-show: inline-flex; /* the kinds' key and dots show (layout.css) */
 }
 :root {

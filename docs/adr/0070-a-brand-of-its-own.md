@@ -23,15 +23,16 @@ computer's.
    cream (the tab's, the installed app's and its maskable one); the bar's logo too, on the
    computer and the phone, in the light and dark themes. The other themes keep the mark in one ink, their text colour: three
    colours of their own would break theirs.
-5. **Each media type has a colour of its own**, from a palette of eight that starts with the
-   mark's three (petrol, ochre, terracotta) and adds plum, slate, olive, rose and sand, each
-   with a tone for the light theme and one for the dark (`--kind-1` to `--kind-8`). A type
-   takes the colour of its place in the schema, so a new one takes the next; past the eighth
-   they repeat. One place assigns them (core/kinds.ts, a rule per type for whatever carries
-   its `data-media`), and only for marks: the parts of the summary's month bars and their
-   key, a collection's dot, the outline of a missing cover. Not on cards, chips nor text:
-   colour everywhere tires, and would compete with the accent for "this is pressed". The
-   themes of their own do not set them, and draw those as they did.
+5. **Each media type has a colour of its own**, the one the schema names (`color`, media-shelf
+   ADR-0033): a palette of eight that starts with the mark's three (petrol, ochre,
+   terracotta) and adds plum, slate, olive, rose and sand, each with a tone for the light
+   theme and one for the dark (`--kind-petrol`…). One place assigns them (core/kinds.ts, a
+   rule per type for whatever carries its `data-media`), and only for marks: the parts of the
+   summary's month bars and their key, a collection's dot, the outline of a missing cover.
+   Not on cards, chips nor text: colour everywhere tires, and would compete with the accent
+   for "this is pressed". A type without a colour the UI draws, and the themes of their own,
+   which set none, draw those as they did; the validator warns of a type without a colour,
+   with one outside the vocabulary or with another's.
 6. **Warnings in amber** (`#9a6a00`, `#d9a93c` dark), apart from the terracotta: in orange a
    warning read as a link. Their soft backgrounds and their shape (a note, a chip) keep them
    apart from the favourites' gold star. The phone's notes and chips take the same variables.
@@ -40,5 +41,5 @@ computer's.
 ## Consequences
 
 - An installed app keeps its old icon until it is installed again.
-- A type's colour follows its place in the schema: reordering the types changes them.
+- A new media type needs a colour in the schema, and a name of the vocabulary the themes draw.
 - The sixteen themes of their own are unchanged.

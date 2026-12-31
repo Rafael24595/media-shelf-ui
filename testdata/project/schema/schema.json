@@ -130,6 +130,7 @@
   "media_types": {
     "movie": {
       "label": "Movies",
+      "color": "petrol",
       "file": "movies.csv",
       "id_prefix": "MOV",
       "formats": [
@@ -151,6 +152,7 @@
     },
     "video_game": {
       "label": "Video games",
+      "color": "ochre",
       "file": "video_games.csv",
       "id_prefix": "GAM",
       "formats": [
@@ -177,6 +179,7 @@
     },
     "book": {
       "label": "Books",
+      "color": "terracotta",
       "file": "books.csv",
       "id_prefix": "BOK",
       "formats": [
@@ -208,6 +211,7 @@
     },
     "technical_book": {
       "label": "Technical books",
+      "color": "plum",
       "file": "technical_books.csv",
       "id_prefix": "TEC",
       "formats": [
@@ -239,6 +243,7 @@
     },
     "series": {
       "label": "Series",
+      "color": "slate",
       "file": "series.csv",
       "id_prefix": "SER",
       "formats": [
@@ -274,6 +279,7 @@
     }
   },
   "vocabularies": {
+    "colors": ["petrol", "ochre", "terracotta", "plum", "slate", "olive", "rose", "sand"],
     "digital_formats": [
       "Digital",
       "eBook",

@@ -26,9 +26,9 @@ export function testSchema(): Schema {
       { name: 'favorite', type: 'boolean' }, // optional: true or empty (media-shelf ADR-0028)
     ],
     media_types: {
-      movie: { label: 'Movies', id_prefix: 'MOV', file: 'movies.csv', extra_columns: [{ name: 'actors', type: 'list' }], formats: ['DVD', 'Blu-ray'] },
-      video_game: { label: 'Video games', id_prefix: 'VID', file: 'video_games.csv', extra_columns: [{ name: 'platform', type: 'list', values: 'platforms' }], formats: ['Physical', 'Digital'], copies_by: 'platform' },
-      book: { label: 'Books', id_prefix: 'BOO', file: 'books.csv', extra_columns: [{ name: 'isbn', type: 'isbn' }], formats: ['Paperback', 'Hardcover'] },
+      movie: { label: 'Movies', color: 'petrol', id_prefix: 'MOV', file: 'movies.csv', extra_columns: [{ name: 'actors', type: 'list' }], formats: ['DVD', 'Blu-ray'] },
+      video_game: { label: 'Video games', color: 'ochre', id_prefix: 'VID', file: 'video_games.csv', extra_columns: [{ name: 'platform', type: 'list', values: 'platforms' }], formats: ['Physical', 'Digital'], copies_by: 'platform' },
+      book: { label: 'Books', color: 'terracotta', id_prefix: 'BOO', file: 'books.csv', extra_columns: [{ name: 'isbn', type: 'isbn' }], formats: ['Paperback', 'Hardcover'] },
     },
     review_queue: { file: 'review_queue.csv', id_prefix: 'REV', columns: [], statuses: ['open', 'resolved', 'discarded'], reasons: { needs_check: 'Check the data against the copy', ambiguous: 'Several candidates' } },
     wishlist: {
@@ -41,6 +41,7 @@ export function testSchema(): Schema {
       ],
     },
     vocabularies: {
+      colors: ['petrol', 'ochre', 'terracotta', 'plum', 'slate', 'olive', 'rose', 'sand'],
       platforms: ['PS2', 'Switch'],
       countries: ['ES', 'FR', 'GB', 'HK', 'JP', 'MX', 'US'],
       series_types: ['Anime'],

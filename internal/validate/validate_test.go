@@ -418,3 +418,24 @@ func TestTheDatesWarnOnly(t *testing.T) {
 	assert.DeepEqual(t, []string{"warning consumed_on: set on an item that is not consumed"}, check(map[string]string{"consumed": "false", "consumed_on": "2026"}))
 	assert.DeepEqual(t, []string{"warning created: '2026-11' is not a YYYY-MM-DD date"}, check(map[string]string{"created": "2026-11"}))
 }
+
+// The media types' colours (media-shelf ADR-0033) are the schema's: warnings, not errors.
+func TestColorsOfTheSchema(t *testing.T) {
+	s := &schema.Schema{
+		MediaTypes: map[string]*schema.MediaType{
+			"movie": {Key: "movie", Color: "petrol"}, "series": {Key: "series", Color: "petrol"},
+			"book": {Key: "book", Color: "magenta"}, "comic": {Key: "comic"},
+		},
+		Vocabularies: schema.Vocabularies{Colors: []string{"petrol", "ochre"}},
+	}
+	var got []string
+	for _, i := range CheckColors(s) {
+		assert.Equal(t, Warning, i.Severity)
+		got = append(got, i.Message)
+	}
+	assert.DeepEqual(t, []string{
+		"media type book: color 'magenta' is not in the colors vocabulary ['ochre', 'petrol']",
+		"media type comic has no color",
+		"media type series has the color of movie, 'petrol'",
+	}, got)
+}
