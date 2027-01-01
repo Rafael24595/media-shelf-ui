@@ -9,7 +9,7 @@ import { CONSUMED_LABEL, MEDIA_LABELS, MISSING_LABELS, REASON_LABELS } from '../
 import { summary, type CollectionSummary, type CrossCount } from '../core/summary.js';
 import { render, type Fragment } from '../core/template.js';
 import { wireMonthKey } from '../core/monthkey.js';
-import { addedFigure, ago, barHeights, consumedFigure, segments, since, timeline, undatedNote, yearOnlyText, yearsHeading, type Dated, type MonthCount } from '../core/timeline.js';
+import { addedFigure, ago, barHeights, consumedFigure, migrationMark, segments, since, timeline, undatedNote, yearBounds, yearOnlyText, yearsHeading, type Dated, type MonthCount } from '../core/timeline.js';
 import { PRIORITY_LABELS, wishSummary } from '../core/wishlist.js';
 
 // listOf is a collection's list on the phone, sorted as asked
@@ -65,14 +65,44 @@ function fillCollection(card: Fragment, c: CollectionSummary): void {
 
 function fillOverTime(page: Fragment): void {
   const today = todayISO();
+  const { first, last } = yearBounds(today);
+  let year = last;
+  const draw = () => {
+    page.text('year', year);
+    page.slot('prev').toggleAttribute('disabled', year <= first);
+    page.slot('next').toggleAttribute('disabled', year >= last);
+    fillYear(page, today, year);
+  };
+  const step = (by: number) => {
+    const to = String(Number(year) + by);
+    if (to < first || to > last) return;
+    year = to;
+    draw();
+  };
+  page.on('prev', 'click', () => step(-1)).on('next', 'click', () => step(1));
+  draw();
+  // the lists are of now, whatever the year shown
   const t = timeline(today);
+  const rows = (slot: string, list: Dated[], when: (d: Dated) => string) => {
+    for (const d of list) page.add(slot, 'row', (r) => r.text('title', d.title).href('title', recordOf(d)).text('when', when(d)));
+  };
+  rows('latest', t.latest, (d) => ago(d.date, today));
+  rows('waiting', t.waiting, (d) => since(d.date));
+  page.show('latest-empty', t.latest.length === 0).show('waiting-empty', t.waiting.length === 0);
+}
+
+// fillYear draws the year's part of the card (ADR-0076): its figures against the year before,
+// its months, and their key; drawn again as the year changes.
+function fillYear(page: Fragment, today: string, year: string): void {
+  const t = timeline(today, year);
+  page.clear('years').clear('months');
   for (const years of t.consumed) {
     const f = consumedFigure(years, MEDIA_LABELS[years.media] || years.media, CONSUMED_LABEL[years.media] || 'Consumed');
     page.add('years', 'year', (k) => k.href('link', listOf(years.media, 'consumed_on'))
       .text('label', f.label).text('count', f.count).text('before', f.before));
   }
-  page.text('years-head', yearsHeading(today)).text('undated', undatedNote(t.undated));
-  const added = addedFigure(t.added, today);
+  page.text('years-head', yearsHeading(year)).text('undated', undatedNote(t.undated));
+  const added = addedFigure(t.added, year);
   page.text('added-label', added.label).text('added', added.count).text('added-before', added.before);
   const heights = barHeights(t.months);
   t.months.forEach((m, i) => page.add('months', 'month', (b) => {
@@ -80,14 +110,8 @@ function fillOverTime(page: Fragment): void {
     b.text('label', m.label.slice(0, 1)).text('count', m.count || '')
       .attr('bar', 'style', `height:${heights[i]}%`).attr('month', 'aria-label', `${m.label}: ${m.count}`);
   }));
-  wireMonthKey({ months: t.months, bars: page.slot('months'), key: page.slot('legend'), name: (m) => MEDIA_LABELS[m] || m });
+  wireMonthKey({ months: t.months, bars: page.slot('months'), key: page.slot('legend'), name: (m) => MEDIA_LABELS[m] || m, mark: migrationMark(t.months, t.undated), undated: t.undated });
   page.text('year-only', yearOnlyText(t.yearOnly));
-  const rows = (slot: string, list: Dated[], when: (d: Dated) => string) => {
-    for (const d of list) page.add(slot, 'row', (r) => r.text('title', d.title).href('title', recordOf(d)).text('when', when(d)));
-  };
-  rows('latest', t.latest, (d) => ago(d.date, today));
-  rows('waiting', t.waiting, (d) => since(d.date));
-  page.show('latest-empty', t.latest.length === 0).show('waiting-empty', t.waiting.length === 0);
 }
 
 // crossRows lists values counted across media types, with their count per type when more

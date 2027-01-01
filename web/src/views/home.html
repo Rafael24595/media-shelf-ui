@@ -33,7 +33,7 @@
 <h2 class="section-title">Across the collection</h2>
 <div class="grid">
   <div class="card over-time">
-    <h3>Over time</h3>
+    <h3 class="over-head">Over time <span class="year-nav"><button type="button" data-slot="prev" aria-label="The year before">‹</button><b data-slot="year"></b><button type="button" data-slot="next" aria-label="The year after">›</button></span></h3>
     <div class="year-head"><span class="sub" data-slot="years-head"></span><span class="sub" data-slot="undated"></span></div>
     <div class="year-row">
       <div class="year-kpis" data-slot="years">
@@ -43,7 +43,7 @@
       </div>
       <div class="kpi added"><span class="sub year-label" data-slot="added-label"></span><span class="year-n" data-slot="added"></span><span class="sub" data-slot="added-before"></span></div>
     </div>
-    <div class="sub">Consumed, the last 12 months</div>
+    <div class="sub">Consumed each month</div>
     <div class="months" data-slot="months">
       <template data-slot="month">
         <div class="month" data-slot="month"><span class="month-bar" data-slot="bar"></span><span class="month-n" data-slot="count"></span><span class="month-label" data-slot="label"></span></div>

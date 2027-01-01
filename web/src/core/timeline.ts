@@ -13,7 +13,6 @@ import { state } from './state.js';
 import { shownTitle } from './titles.js';
 import type { Item } from './api-types.js';
 
-const MONTHS = 12;
 const LISTED = 5;
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -63,23 +62,30 @@ const yearCount = (dates: string[], year: string): YearCount => ({ year, count: 
 // it ran, as the data's manifest says (media-shelf ADR-0034); null when it says none.
 export const madeUp = (): { value: string; on: string } | null => state.manifest?.migrated?.consumed_on ?? null;
 
-// lastMonths are the twelve months up to today's, oldest first.
-export function lastMonths(today: string): MonthCount[] {
-  let y = Number(today.slice(0, 4));
-  let m = Number(today.slice(5, 7));
-  const out: MonthCount[] = [];
-  for (let i = 0; i < MONTHS; i++) {
-    out.unshift({ month: `${y}-${String(m).padStart(2, '0')}`, label: MONTH_NAMES[m - 1] ?? '', count: 0, byMedia: {} });
-    if (--m === 0) { m = 12; y--; }
+// yearMonths are a year's twelve months, January first.
+export const yearMonths = (year: string): MonthCount[] =>
+  MONTH_NAMES.map((label, i) => ({ month: `${year}-${String(i + 1).padStart(2, '0')}`, label, count: 0, byMedia: {} }));
+
+// yearBounds are the years the card may show (ADR-0076): from the migration's (or, without one,
+// the oldest date's) to today's.
+export function yearBounds(today: string): { first: string; last: string } {
+  const last = yearOf(today);
+  const made = madeUp();
+  let first = made ? yearOf(made.on) : last;
+  if (!made) {
+    for (const media of mediaKeys()) for (const it of state.data[media]?.items ?? []) {
+      for (const d of [it.consumed_on, it.created]) if (d && /^\d{4}/.test(d) && yearOf(d) < first) first = yearOf(d);
+    }
   }
-  return out;
+  return { first: first > last ? last : first, last };
 }
 
-// timeline works the figures out as of today (YYYY-MM-DD).
-export function timeline(today: string): Timeline {
-  const current = yearOf(today);
+// timeline works the figures out for a year (by default today's), as of today (YYYY-MM-DD).
+// What the migration left undated is counted in its year only (ADR-0076): the Before column.
+export function timeline(today: string, year: string = yearOf(today)): Timeline {
+  const current = year;
   const previous = String(Number(current) - 1);
-  const months = lastMonths(today);
+  const months = yearMonths(year);
   const byMonth = new Map(months.map((m) => [m.month, m]));
   const consumed: MediaYears[] = [];
   const added = { current: 0, previous: 0 };
@@ -88,6 +94,7 @@ export function timeline(today: string): Timeline {
   let yearOnly = 0;
   const undated: { media: string; count: number }[] = [];
   const made = madeUp();
+  const madeThisYear = made !== null && yearOf(made.on) === year;
 
   for (const media of mediaKeys()) {
     const items = state.data[media]?.items ?? [];
@@ -104,7 +111,7 @@ export function timeline(today: string): Timeline {
       }
       const on = it.consumed_on ?? '';
       if (!on) continue;
-      if (made && on === made.value) { before++; continue; } // consumed before the migration
+      if (made && on === made.value) { if (madeThisYear) before++; continue; } // consumed before the migration
       dates.push(on);
       const month = byMonth.get(on.slice(0, 7));
       if (on.length === 4) {
@@ -158,8 +165,8 @@ export const consumedFigure = ({ current, previous, undated }: MediaYears, name:
 });
 
 // addedFigure is what was added this year, against the last.
-export function addedFigure(added: Timeline['added'], today: string): YearFigure {
-  return { label: 'Added', count: added.current, before: `${Number(today.slice(0, 4)) - 1}: ${added.previous || '—'}` };
+export function addedFigure(added: Timeline['added'], year: string): YearFigure {
+  return { label: 'Added', count: added.current, before: `${Number(year.slice(0, 4)) - 1}: ${added.previous || '—'}` };
 }
 
 // undatedNote says, once for the row, what undated means; empty when nothing is.
@@ -192,15 +199,45 @@ const MONTH_FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'Jul
 // LegendKey is a media type's part of what the key reads: its count and its share, in whole %.
 export interface LegendKey { media: string; count: number; share: number }
 
-// legend is what the bars' key reads (ADR-0074): the twelve months' totals by media type, or one
+// legend is what the bars' key reads (ADR-0074): the year's totals by media type, or one
 // month's when one is pointed at (index); the types in the schema's order, the shares summing
 // to 100 as far as rounding lets them.
 export function legend(months: MonthCount[], index: number | null): { title: string; total: number; keys: LegendKey[] } {
   const picked = index === null ? null : months[index];
   const counts: Record<string, number> = {};
   for (const m of picked ? [picked] : months) for (const [media, n] of Object.entries(m.byMedia)) counts[media] = (counts[media] ?? 0) + n;
+  const title = picked ? `${MONTH_FULL[Number(picked.month.slice(5, 7)) - 1]} ${picked.month.slice(0, 4)}` : `All of ${months[0]?.month.slice(0, 4) ?? ''}`;
+  return { title, ...keysOf(counts) };
+}
+
+// keysOf are counts by media type as the key reads them, in the schema's order.
+function keysOf(counts: Record<string, number>): { total: number; keys: LegendKey[] } {
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   const keys = mediaKeys().filter((k) => counts[k]).map((media) => ({ media, count: counts[media]!, share: Math.round((counts[media]! / total) * 100) }));
-  const title = picked ? `${MONTH_FULL[Number(picked.month.slice(5, 7)) - 1]} ${picked.month.slice(0, 4)}` : 'The last 12 months';
-  return { title, total, keys };
+  return { total, keys };
+}
+
+// beforeLegend is what the key reads of the Before column (ADR-0075): what the migration left
+// undated, by media type.
+export function beforeLegend(undated: Timeline['undated'], mark: MigrationMark): { title: string; total: number; keys: LegendKey[] } {
+  return { title: `Before ${mark.day}, undated`, ...keysOf(Object.fromEntries(undated.map((u) => [u.media, u.count]))) };
+}
+
+// MigrationMark is where the migration falls in the last twelve months (ADR-0075): the month,
+// how far into it (0 to 1, by its day), the day as said, and how many it left undated.
+export interface MigrationMark { index: number; at: number; day: string; undated: number }
+
+// migrationMark is where the bars show the migration, when it falls in their twelve months and
+// left something undated; null otherwise.
+export function migrationMark(months: MonthCount[], undated: Timeline['undated']): MigrationMark | null {
+  const made = madeUp();
+  const total = undated.reduce((n, u) => n + u.count, 0);
+  if (!made || !total) return null;
+  const index = months.findIndex((m) => m.month === made.on.slice(0, 7));
+  if (index < 0) return null;
+  const y = Number(made.on.slice(0, 4));
+  const mo = Number(made.on.slice(5, 7));
+  const d = Number(made.on.slice(8, 10));
+  const days = new Date(Date.UTC(y, mo, 0)).getUTCDate();
+  return { index, at: d / days, day: `${d} ${MONTH_NAMES[mo - 1] ?? ''}`, undated: total };
 }

@@ -17,13 +17,15 @@
   </div>
 
   <section class="sum">
-    <h3>Over time</h3>
+    <h3 class="over-head">Over time <span class="year-nav"><button type="button" data-slot="prev" aria-label="The year before">‹</button><b data-slot="year"></b><button type="button" data-slot="next" aria-label="The year after">›</button></span></h3>
     <p class="hint"><span data-slot="years-head"></span><br><span data-slot="undated"></span></p>
-    <div class="sum-years" data-slot="years">
-      <template data-slot="year"><a data-slot="link"><small data-slot="label"></small><b data-slot="count"></b><small data-slot="before"></small></a></template>
+    <div class="sum-years">
+      <div class="sum-years-list" data-slot="years">
+        <template data-slot="year"><a data-slot="link"><small data-slot="label"></small><b data-slot="count"></b><small data-slot="before"></small></a></template>
+      </div>
       <div class="added"><small data-slot="added-label"></small><b data-slot="added"></b><small data-slot="added-before"></small></div>
     </div>
-    <p class="hint">Consumed, the last 12 months</p>
+    <p class="hint">Consumed each month</p>
     <div class="sum-months" data-slot="months">
       <template data-slot="month"><div data-slot="month"><i data-slot="bar"></i><small data-slot="count"></small><small data-slot="label"></small></div></template>
     </div>

@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { beforeEach, describe, it } from 'node:test';
 
-import { addedFigure, ago, consumedFigure, kindsShown, lastMonths, legend, segments, since, timeline, undatedNote, yearsHeading } from '../src/core/timeline.js';
+import { addedFigure, ago, beforeLegend, consumedFigure, kindsShown, legend, migrationMark, segments, since, timeline, undatedNote, yearBounds, yearMonths, yearsHeading } from '../src/core/timeline.js';
 import { state } from '../src/core/state.js';
 import { items, resetState } from './fixture.js';
 
@@ -24,13 +24,12 @@ const data = () => ({
 
 beforeEach(() => resetState({ data: data() }));
 
-describe('lastMonths', () => {
-  it('lists the twelve months up to this one, across the year', () => {
-    const m = lastMonths(TODAY);
+describe('yearMonths (ADR-0076)', () => {
+  it('lists a year\'s twelve months, January first', () => {
+    const m = yearMonths('2027');
     assert.equal(m.length, 12);
-    assert.deepEqual([m[0]?.month, m[0]?.label, m[11]?.month, m[11]?.label], ['2026-07', 'Jul', '2027-06', 'Jun']);
+    assert.deepEqual([m[0]?.month, m[0]?.label, m[11]?.month, m[11]?.label], ['2027-01', 'Jan', '2027-12', 'Dec']);
   });
-  it('starts in the year before from January', () => assert.equal(lastMonths('2027-01-02')[0]?.month, '2026-02'));
 });
 
 describe('timeline (ADR-0068)', () => {
@@ -45,8 +44,9 @@ describe('timeline (ADR-0068)', () => {
   it('puts the dates with a month in their month, those by year only in none', () => {
     const t = timeline(TODAY);
     const at = (month: string) => t.months.find((m) => m.month === month)?.count;
-    assert.deepEqual([at('2027-06'), at('2027-05'), at('2026-07')], [1, 1, 1]);
+    assert.deepEqual([at('2027-06'), at('2027-05'), at('2026-07')], [1, 1, undefined], 'this year\'s months only');
     assert.equal(t.yearOnly, 2);
+    assert.equal(timeline(TODAY, '2026').months.find((m) => m.month === '2026-07')?.count, 1, 'the year before, when shown');
   });
   it('lists the latest consumed, newest first, without the ones by year only', () =>
     assert.deepEqual(timeline(TODAY).latest.map((d) => d.title), ['Heat', 'Casablanca', 'Last year']));
@@ -85,32 +85,35 @@ describe('the year figures read once per row (ADR-0068)', () => {
 describe('the months by media type (ADR-0070)', () => {
   it('counts each month by media type', () => {
     resetState({ data: { ...data(), video_game: items({ id: 'VID-0002', original_title: 'Okami', consumed: 'true', consumed_on: '2027-06-02', created: '2027-01-01' }) } });
-    const june = timeline(TODAY).months.at(-1)!;
+    const june = timeline(TODAY).months[5]!;
     assert.deepEqual(june.byMedia, { movie: 1, video_game: 1 });
     assert.deepEqual(segments(june), [{ media: 'movie', share: 50 }, { media: 'video_game', share: 50 }]);
   });
-  it('splits nothing for a month with nothing', () => assert.deepEqual(segments(timeline(TODAY).months[1]!), []));
+  it('splits nothing for a month with nothing', () => assert.deepEqual(segments(timeline(TODAY).months[8]!), []));
   it('keys only the media types the months have', () => assert.deepEqual(kindsShown(timeline(TODAY).months), ['movie']));
 });
 
 describe('what the migration made up (media-shelf ADR-0034)', () => {
   beforeEach(() => { state.manifest = { schema_version: 'ADR-0034', migrated: { consumed_on: { value: '2026', on: '2026-12-29' } } }; });
-  it('counts it apart, in no year', () => {
-    const t = timeline(TODAY);
+  it('counts it apart, in no year, and in the migration\'s year only (ADR-0076)', () => {
+    const t = timeline(TODAY, '2026');
     const [movies] = t.consumed;
-    assert.deepEqual(movies?.previous, { year: '2026', count: 1 }, 'only the real one of 2026');
+    assert.deepEqual(movies?.current, { year: '2026', count: 1 }, 'only the real one of 2026');
     assert.equal(movies?.undated, 2);
-    assert.equal(consumedFigure(movies!, 'Movies', 'Watched').before, 'watched · 2026: 1 · 2 undated');
+    assert.equal(consumedFigure(movies!, 'Movies', 'Watched').before, 'watched · 2025: — · 2 undated');
     assert.deepEqual(t.undated, [{ media: 'movie', count: 2 }]);
     assert.equal(t.yearOnly, 0, 'and in no month');
+    const next = timeline(TODAY);
+    assert.deepEqual(next.undated, [], 'not in another year');
+    assert.deepEqual(next.consumed[0]?.previous, { year: '2026', count: 1 }, 'nor in the year before\'s figure');
   });
   it('says once what undated means', () =>
-    assert.equal(undatedNote(timeline(TODAY).undated), 'Undated: consumed before 29 Dec 2026, when is not known'));
+    assert.equal(undatedNote(timeline(TODAY, '2026').undated), 'Undated: consumed before 29 Dec 2026, when is not known'));
   it('shows a type with nothing but undated', () => {
     resetState({ data: { ...data(), video_game: items({ id: 'VID-0009', original_title: 'Okami', consumed: 'true', consumed_on: '2026', created: '2026-11-16' }) } });
     state.manifest = { schema_version: 'ADR-0034', migrated: { consumed_on: { value: '2026', on: '2026-12-29' } } };
-    const games = timeline(TODAY).consumed.find((m) => m.media === 'video_game');
-    assert.deepEqual(games, { media: 'video_game', current: { year: '2027', count: 0 }, previous: { year: '2026', count: 0 }, undated: 1 });
+    const games = timeline(TODAY, '2026').consumed.find((m) => m.media === 'video_game');
+    assert.deepEqual(games, { media: 'video_game', current: { year: '2026', count: 0 }, previous: { year: '2025', count: 0 }, undated: 1 });
   });
   it('takes a real year as a date', () => {
     state.manifest = { schema_version: 'ADR-0034', migrated: { consumed_on: { value: '2025', on: '2025-12-29' } } };
@@ -123,13 +126,46 @@ describe('the bars\' key (ADR-0074)', () => {
     { id: 'VID-0002', original_title: 'Okami', consumed: 'true', consumed_on: '2027-06-02', created: '2027-01-01' },
     { id: 'VID-0003', original_title: 'Ico', consumed: 'true', consumed_on: '2027-05-20', created: '2027-01-01' },
   ) } }));
-  it('reads the twelve months by type, with their shares', () =>
-    assert.deepEqual(legend(timeline(TODAY).months, null), { title: 'The last 12 months', total: 5, keys: [
-      { media: 'movie', count: 3, share: 60 }, { media: 'video_game', count: 2, share: 40 }] }));
+  it('reads the year by type, with their shares', () =>
+    assert.deepEqual(legend(timeline(TODAY).months, null), { title: 'All of 2027', total: 4, keys: [
+      { media: 'movie', count: 2, share: 50 }, { media: 'video_game', count: 2, share: 50 }] }));
   it('reads one month when it is pointed at', () => {
     const months = timeline(TODAY).months;
-    assert.deepEqual(legend(months, months.length - 1), { title: 'June 2027', total: 2, keys: [
+    assert.deepEqual(legend(months, 5), { title: 'June 2027', total: 2, keys: [
       { media: 'movie', count: 1, share: 50 }, { media: 'video_game', count: 1, share: 50 }] });
   });
-  it('reads nothing of a month with nothing', () => assert.deepEqual(legend(timeline(TODAY).months, 1), { title: 'August 2026', total: 0, keys: [] }));
+  it('reads nothing of a month with nothing', () => assert.deepEqual(legend(timeline(TODAY).months, 8), { title: 'September 2027', total: 0, keys: [] }));
+});
+
+describe('where the migration falls (ADR-0075)', () => {
+  beforeEach(() => { state.manifest = { schema_version: 'ADR-0034', migrated: { consumed_on: { value: '2026', on: '2026-12-29' } } }; });
+  it('marks its month and its day, in its year', () => {
+    const t = timeline('2027-01-01', '2026');
+    assert.deepEqual(migrationMark(t.months, t.undated), { index: 11, at: 29 / 31, day: '29 Dec', undated: 2 });
+  });
+  it('reads the Before column by type', () => {
+    const t = timeline('2027-01-01', '2026');
+    assert.deepEqual(beforeLegend(t.undated, migrationMark(t.months, t.undated)!), { title: 'Before 29 Dec, undated', total: 2, keys: [{ media: 'movie', count: 2, share: 100 }] });
+  });
+  it('marks nothing in another year', () => {
+    const t = timeline('2027-01-01');
+    assert.equal(migrationMark(t.months, t.undated), null);
+  });
+  it('marks nothing without what the migration made up', () => {
+    state.manifest = null;
+    const t = timeline('2027-01-01');
+    assert.equal(migrationMark(t.months, t.undated), null);
+  });
+});
+
+describe('the years the card may show (ADR-0076)', () => {
+  it('goes from the migration\'s year to this one', () => {
+    state.manifest = { schema_version: 'ADR-0034', migrated: { consumed_on: { value: '2026', on: '2026-12-29' } } };
+    assert.deepEqual(yearBounds('2028-03-01'), { first: '2026', last: '2028' });
+  });
+  it('without a migration, from the oldest date', () => assert.deepEqual(yearBounds(TODAY), { first: '2026', last: '2027' }));
+  it('is this year alone without dates', () => {
+    resetState({ data: { movie: items() } });
+    assert.deepEqual(yearBounds(TODAY), { first: '2027', last: '2027' });
+  });
 });

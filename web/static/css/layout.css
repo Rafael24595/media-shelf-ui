@@ -118,3 +118,19 @@ a.kpi[href]:hover { background: var(--accent-soft); }
 .month { cursor: pointer; border-radius: 4px; outline-offset: 2px; transition: opacity .15s; }
 .picking > [data-item="month"]:not(.on) { opacity: .4; }
 .type-dot { display: var(--type-show, none); width: 8px; height: 8px; border-radius: 50%; background: var(--type, transparent); margin-right: 8px; vertical-align: middle; flex: none; }
+
+
+/* the Before column (core/monthkey.ts, ADR-0075): what the migration left undated, ahead of the
+   months and apart from them; its bar full height, grey and hatched, cut near the top as it
+   is far higher than the chart */
+.with-before { grid-template-columns: minmax(0, 1.15fr) repeat(12, minmax(0, 1fr)); }
+.before-col { border-right: 1px dashed var(--line); padding-right: 4px; }
+.before-col .capped { height: 100% !important; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--muted) 55%, transparent) 0 4px, color-mix(in srgb, var(--muted) 25%, transparent) 4px 8px) !important; border: 0 !important; position: relative; }
+.before-col .capped::after { content: ""; position: absolute; left: -2px; right: -2px; top: 14%; height: 7px; background: var(--panel, var(--card)); transform: skewY(-12deg); }
+
+/* the year the Over time card shows (ADR-0076): from the migration's to this one */
+.over-head { display: flex; align-items: center; gap: 8px; }
+.year-nav { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; font-variant-numeric: tabular-nums; text-transform: none; letter-spacing: 0; }
+.year-nav b { min-width: 3.2em; text-align: center; font-size: 14px; }
+.year-nav button { border: 0; background: none; color: var(--accent); font: inherit; font-size: 18px; line-height: 1; padding: 2px 8px; cursor: pointer; min-height: 0; border-radius: 6px; }
+.year-nav button:disabled { color: var(--muted); opacity: .35; cursor: default; }
