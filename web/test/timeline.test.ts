@@ -35,7 +35,7 @@ describe('yearMonths (ADR-0076)', () => {
 describe('timeline (ADR-0068)', () => {
   it('counts what was consumed this year and the last, by media type', () => {
     const [movies, ...rest] = timeline(TODAY).consumed;
-    assert.equal(rest.length, 0, 'nothing consumed: not listed');
+    assert.equal(rest.length, 0, 'nothing ever consumed: not listed');
     assert.deepEqual(movies?.current, { year: '2027', count: 2 });
     assert.equal(movies?.undated, 0, 'nothing undated without the manifest\'s word');
     assert.deepEqual(movies?.previous, { year: '2026', count: 3 }, 'a date by year only counts in its year');
@@ -167,5 +167,14 @@ describe('the years the card may show (ADR-0076)', () => {
   it('is this year alone without dates', () => {
     resetState({ data: { movie: items() } });
     assert.deepEqual(yearBounds(TODAY), { first: '2027', last: '2027' });
+  });
+});
+
+describe('the same row in every year (ADR-0076)', () => {
+  it('shows every type with anything ever consumed, 0 when nothing that year', () => {
+    resetState({ data: { ...data(), video_game: items({ id: 'VID-0002', original_title: 'Okami', consumed: 'true', consumed_on: '2026-03-01', created: '2026-01-01' }) } });
+    const rows = (year: string) => timeline(TODAY, year).consumed.map((m) => `${m.media} ${m.current.count}`);
+    assert.deepEqual(rows('2027'), ['movie 2', 'video_game 0']);
+    assert.deepEqual(rows('2026'), ['movie 3', 'video_game 1']);
   });
 });

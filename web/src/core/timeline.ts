@@ -43,7 +43,7 @@ export interface Dated {
 }
 
 export interface Timeline {
-  consumed: MediaYears[]; // the media types with anything consumed: in either year, or undated
+  consumed: MediaYears[]; // the media types with anything ever consumed, in every year alike
   added: { current: number; previous: number };
   months: MonthCount[]; // the last twelve, oldest first, this one last
   yearOnly: number;     // consumed in those years, dated by year only: in no month
@@ -101,6 +101,7 @@ export function timeline(today: string, year: string = yearOf(today)): Timeline 
     const dated = (it: Item, date: string): Dated => ({ media, id: it.id, title: shownTitle(it, media), date });
     const dates: string[] = [];
     let before = 0;
+    let ever = false; // anything consumed, at any time: its figure shows in every year
     for (const it of items) {
       const created = it.created ?? '';
       if (yearOf(created) === current) added.current++;
@@ -109,6 +110,7 @@ export function timeline(today: string, year: string = yearOf(today)): Timeline 
         if (created) waiting.push(dated(it, created));
         continue;
       }
+      ever = true;
       const on = it.consumed_on ?? '';
       if (!on) continue;
       if (made && on === made.value) { if (madeThisYear) before++; continue; } // consumed before the migration
@@ -122,7 +124,7 @@ export function timeline(today: string, year: string = yearOf(today)): Timeline 
       }
     }
     const years = { media, current: yearCount(dates, current), previous: yearCount(dates, previous), undated: before };
-    if (years.current.count || years.previous.count || before) consumed.push(years);
+    if (ever) consumed.push(years); // the same row in every year, 0 when nothing (ADR-0076)
     if (before) undated.push({ media, count: before });
   }
   // newest first; an item without a day sorts as the month's start
