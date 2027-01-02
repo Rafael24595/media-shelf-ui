@@ -18,7 +18,7 @@ import { renderRequest } from './request.js';
 import { renderReview } from './review.js';
 import { setUpScheme } from './scheme.js';
 import { renderSummary } from './summary.js';
-import { renderTaste } from './taste.js';
+import { profile, renderTaste } from './taste.js';
 import { readyCount } from './review-show.js';
 import { opensInPage } from './show.js';
 import { queueFile } from '../core/model.js';
@@ -124,6 +124,9 @@ async function start(): Promise<void> {
   try {
     await Promise.all([loadSchema().then(() => applyKinds()), loadManifest(), loadTemplates('phone/look-up', 'phone/record', 'phone/photos', 'phone/review', 'phone/entry', 'phone/request', 'phone/summary', 'phone/taste')]);
     await Promise.all([...mediaKeys().map((m) => loadMedia(m)), loadQueue(), loadWishlist(), loadPhotos(), loadThumbs(), loadRequests()]);
+    // the taste profile, not waited for: the offline copy keeps it, for Taste away from home
+    // (ADR-0084); a failure leaves Taste to ask for it when opened
+    void profile.refresh().catch(() => {});
   } catch (err) {
     view.replaceChildren(el('p', { class: 'notice err' }, 'The data could not be loaded: ' + (err instanceof Error ? err.message : String(err))));
     return;

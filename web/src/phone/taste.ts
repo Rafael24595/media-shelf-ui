@@ -1,7 +1,7 @@
 // Taste (/summary/taste, ADR-0082): the taste profile (ADR-0078) on the phone, a branch of its
 // Summary, in one column: the most and least favoured features, each on two lines, and the
-// decades. No affinity map: a feature with few rows says so beside its bar. The profile needs
-// the server (GET /api/profile); the last one is drawn at once on coming back.
+// decades. No affinity map: a feature with few rows says so beside its bar. The profile comes
+// from the server (GET /api/profile), or away from home from the offline copy (ADR-0084).
 
 import { api } from '../core/api.js';
 import { MEDIA_LABELS } from '../core/labels.js';
@@ -13,7 +13,9 @@ import {
 } from '../core/taste.js';
 import { render, type Fragment } from '../core/template.js';
 
-const profile = keepLatest(() => api<TasteProfile>('GET', '/api/profile'));
+// profile is the last profile taken. The page takes one at start (main.ts), so that the offline
+// copy holds it before Taste is first opened (ADR-0084).
+export const profile = keepLatest(() => api<TasteProfile>('GET', '/api/profile'));
 
 // EXTREMES is how many features each side shows: fewer than the computer's, on a phone's height
 const EXTREMES = 8;
