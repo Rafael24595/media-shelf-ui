@@ -18,8 +18,16 @@ export function blockedText(name: string, uses: PhotoUses): string {
 
 // deleteQuestion is what the owner confirms before a photo goes to the trash: the entries it
 // will be taken out of, the decided requests that keep its name, and the way back.
-export function deleteQuestion(name: string, uses: PhotoUses): string {
-  const lines = [`Move ${name} to the trash?`];
+export function deleteQuestion(name: string, uses: PhotoUses, folder?: string): string {
+  // the folder is named only when it tells the photo apart from its namesake
+  const where = uses.namesake && folder !== undefined ? ` (${FOLDER_NAMES[folder] ?? folder})` : '';
+  const lines = [`Move ${name}${where} to the trash?`];
+  if (uses.namesake) {
+    // another photo keeps the name, and the entries keep it too (ADR-0080)
+    lines.push('Another photo, in another folder, has the same name: it stays, and so do the entries that name it.');
+    lines.push('It can be restored from the photo trash, at the end of Photos, once the other is gone.');
+    return lines.join('\n\n');
+  }
   if (uses.entries.length) {
     lines.push(`It will be taken out of ${plural(uses.entries.length, 'entry', 'entries')}: ${uses.entries.map((e) => use(e, STATUS_LABELS)).join(', ')}.`);
   }

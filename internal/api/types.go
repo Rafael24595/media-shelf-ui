@@ -115,6 +115,7 @@ type photoUsesResponse struct {
 	Entries      []photoUse `json:"entries" description:"entries whose photo column lists it: deleting it takes it out of them"`
 	Requests     []photoUse `json:"requests" description:"requests that list it; the undecided ones block deleting it"`
 	Blocked      bool       `json:"blocked"`
+	Namesake     bool       `json:"namesake" description:"another photo, in another folder, has the same name: deleting this one leaves the entries as they are, as the name still is of a photo (ADR-0080)"`
 	QueueVersion string     `json:"queue_version" description:"send it in If-Match to delete it"`
 }
 

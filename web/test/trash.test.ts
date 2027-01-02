@@ -7,6 +7,17 @@ import { items, resetState } from './fixture.js';
 describe('deleting a photo (ADR-0037)', () => {
   const uses = (entries: { id: string; status: string }[], requests: { id: string; status: string; blocks?: boolean }[] = []) =>
     ({ entries, requests, blocked: requests.some((r) => r.blocks), queue_version: 'v1' });
+  it('says which folder, and that the entries stay, when another photo has its name (ADR-0080)', () => {
+    const q = deleteQuestion('CLASH.jpg', { ...uses([{ id: 'REV-0046', status: 'resolved' }]), namesake: true }, 'review/processed');
+    assert.equal(q, [
+      'Move CLASH.jpg (Review closed) to the trash?',
+      'Another photo, in another folder, has the same name: it stays, and so do the entries that name it.',
+      'It can be restored from the photo trash, at the end of Photos, once the other is gone.',
+    ].join('\n\n'));
+  });
+  it('names no folder when the name is of one photo only', () => {
+    assert.ok(deleteQuestion('IMG_1.jpg', uses([]), 'pending').startsWith('Move IMG_1.jpg to the trash?'));
+  });
   it('asks plainly when nothing uses it', () => {
     assert.equal(deleteQuestion('IMG_1.jpg', uses([])), 'Move IMG_1.jpg to the trash?\n\nIt can be restored from the photo trash, at the end of Photos.');
   });

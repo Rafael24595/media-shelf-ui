@@ -164,9 +164,10 @@ export async function sendJSON<T>(method: string, url: string, body?: unknown, v
 export const photoUses = (name: string): Promise<PhotoUses> => api<PhotoUses>('GET', `/api/photos/${encodeURIComponent(name)}/uses`);
 
 // trashPhoto moves a photo to the trash, taking it out of the entries that list it; version is
-// the queue's, as photoUses gave it.
-export const trashPhoto = (name: string, version: string): Promise<TrashResult> =>
-  sendJSON<TrashResult>('POST', `/api/photos/${encodeURIComponent(name)}/trash`, undefined, version);
+// the queue's, as photoUses gave it. folder says which photo, when several share its name
+// (ADR-0080).
+export const trashPhoto = (name: string, version: string, folder?: string): Promise<TrashResult> =>
+  sendJSON<TrashResult>('POST', `/api/photos/${encodeURIComponent(name)}/trash${folder === undefined ? '' : `?folder=${encodeURIComponent(folder)}`}`, undefined, version);
 
 // loadTrash reads the photos in the trash.
 export async function loadTrash(): Promise<Trashed[]> {

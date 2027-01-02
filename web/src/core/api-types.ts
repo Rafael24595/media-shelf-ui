@@ -416,6 +416,7 @@ export interface PhotoUses {
   entries: PhotoUse[];
   requests: PhotoUse[];
   blocked: boolean;
+  namesake?: boolean; // another photo has its name: deleting this one leaves the entries as they are (ADR-0080)
   queue_version: string;
 }
 

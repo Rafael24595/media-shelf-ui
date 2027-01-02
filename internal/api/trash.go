@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Rafael24595/go-log/log"
 	"github.com/Rafael24595/go-web/router"
 	"github.com/Rafael24595/go-web/router/result"
 
@@ -29,6 +30,11 @@ func (s *server) photoUses(name string) (photoUsesResponse, error) {
 		return out, err
 	}
 	out.QueueVersion = q.Version
+	n, err := s.ph.Namesakes(name)
+	if err != nil {
+		return out, err
+	}
+	out.Namesake = n > 1
 	for _, e := range q.Items {
 		if containsName(e["photo"], name) {
 			out.Entries = append(out.Entries, photoUse{ID: e["id"], Status: e["status"]})
@@ -94,12 +100,17 @@ func (s *server) trashPhoto(w http.ResponseWriter, r *http.Request, _ *router.Co
 		return result.JsonErr(http.StatusConflict, errorResponse{Error: "in use",
 			Message: "still needed by " + strings.Join(ids, ", ") + ": decide, reject or delete it first"})
 	}
+	// another photo keeps the name: the entries keep it too (ADR-0080)
+	entries := uses.Entries
+	if uses.Namesake {
+		entries = nil
+	}
 	version := ifMatch(r)
-	if len(uses.Entries) > 0 && version != uses.QueueVersion {
+	if len(entries) > 0 && version != uses.QueueVersion {
 		return failure(store.ErrConflict) // the entries may not be the ones the owner was shown
 	}
 	changed := []string{}
-	for _, u := range uses.Entries {
+	for _, u := range entries {
 		q, err := s.st.Queue()
 		if err != nil {
 			return failure(err)
@@ -114,9 +125,15 @@ func (s *server) trashPhoto(w http.ResponseWriter, r *http.Request, _ *router.Co
 		}
 		changed = append(changed, u.ID)
 	}
-	t, err := s.ph.Trash(name)
+	t, err := s.ph.Trash(name, r.URL.Query().Get("folder"))
 	if err != nil {
 		return failure(err)
+	}
+	if uses.Namesake {
+		// the one left may have no clash any more: it settles if its entries are closed (ADR-0080)
+		if _, err := SweepReview(s.st, s.ph); err != nil {
+			log.Errorf("photos: %v", err)
+		}
 	}
 	s.ph.WarmThumbs()
 	if version != "" {

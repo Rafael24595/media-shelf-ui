@@ -244,9 +244,10 @@ var (
 		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[photoUsesResponse]()}, docs.StatusNotFound),
 	}
 	docTrashPhoto = docs.DocRoute{
-		Description: "Moves a photo to the trash (.trash/, ADR-0037), after taking it out of the entries that list it. 409 when an undecided request still needs it, or when the entries changed: send the queue_version of uses in If-Match." + headerNote,
+		Description: "Moves a photo to the trash (.trash/, ADR-0037), after taking it out of the entries that list it; not when another photo has the same name, which the entries keep (ADR-0080). 409 when an undecided request still needs it, or when the entries changed: send the queue_version of uses in If-Match." + headerNote,
 		Tags:        docs.DocTags(tagPhotos),
 		Parameters:  docs.DocOrderParameters{photoParam},
+		Query:       docs.DocParameters{"folder": "optional: the folder of the photo (review/processed…), when photos in several folders share its name; without it, the first of that name"},
 		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[trashResponse]()}, docs.StatusNotFound, docs.StatusConflict),
 	}
 	docTrashList = docs.DocRoute{

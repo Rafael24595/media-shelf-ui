@@ -42,8 +42,9 @@ type Trashed struct {
 
 // Trash moves the photo with that name to the trash, under the folder it was in; a photo of
 // the same name already there is kept, and this one gets a free name in the trash, but keeps
-// its own to go back with.
-func (l *Library) Trash(name string) (Trashed, error) {
+// its own to go back with. With a folder, the photo of that name in that folder: two photos
+// may share a name in different folders (ADR-0080); without, the first of that name.
+func (l *Library) Trash(name, folder string) (Trashed, error) {
 	if !l.Configured() || !ValidName(name) {
 		return Trashed{}, ErrNotFound
 	}
@@ -54,7 +55,7 @@ func (l *Library) Trash(name string) (Trashed, error) {
 	if err != nil {
 		return Trashed{}, err
 	}
-	i := slices.IndexFunc(list, func(p Photo) bool { return p.Name == name })
+	i := slices.IndexFunc(list, func(p Photo) bool { return p.Name == name && (folder == "" || p.Folder == folder) })
 	if i < 0 {
 		return Trashed{}, ErrNotFound
 	}
@@ -83,6 +84,19 @@ func (l *Library) trashFile(folder, name string) (string, error) {
 		return "", err
 	}
 	return path.Join(folder, to), nil
+}
+
+// Namesakes is how many photos under the root have that name: more than one when a name is
+// shared by photos in different folders (ADR-0079, ADR-0080).
+func (l *Library) Namesakes(name string) (int, error) {
+	list, err := l.List()
+	n := 0
+	for _, p := range list {
+		if p.Name == name {
+			n++
+		}
+	}
+	return n, err
 }
 
 func exists(p string) bool {

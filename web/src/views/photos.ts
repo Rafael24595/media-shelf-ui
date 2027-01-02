@@ -60,14 +60,15 @@ export function renderPhotos(): void {
   // again keeps the choice); new ones are chosen
   const leftOut = state.photosLeftOut;
 
-  // deletePhoto moves a photo to the trash once the owner agrees, taking it out of the entries
-  // that list it; it tells why when a request still needs it
-  async function deletePhoto(name: string): Promise<boolean> {
+  // deletePhoto moves the photo of a folder to the trash once the owner agrees, taking it out
+  // of the entries that list it, unless another photo keeps its name (ADR-0080); it tells why
+  // when a request still needs it
+  async function deletePhoto(name: string, folder: string): Promise<boolean> {
     try {
       const uses = await photoUses(name);
       if (uses.blocked) { toast(blockedText(name, uses), 'err'); return false; }
-      if (!confirm(deleteQuestion(name, uses))) return false;
-      const done = await trashPhoto(name, uses.queue_version);
+      if (!confirm(deleteQuestion(name, uses, folder))) return false;
+      const done = await trashPhoto(name, uses.queue_version, folder);
       leftOut.delete(name);
       await Promise.all([loadPhotos(), loadTrash(), done.entries.length ? loadQueue() : null]);
       toast(done.entries.length ? `${name} moved to the trash, and out of ${done.entries.join(', ')}` : `${name} moved to the trash`, 'ok',
@@ -94,9 +95,9 @@ export function renderPhotos(): void {
     if (deletedBox.isConnected) draw(); // not once the page is left
   }
 
-  // lightboxTools offers deleting the photo shown full screen
-  const lightboxTools = (name: string, viewer: { close: () => void }) =>
-    el('button', { type: 'button', class: 'danger', onclick: async () => { if (await deletePhoto(name)) viewer.close(); } }, 'Move to the trash');
+  // lightboxTools offers deleting the photo of a folder shown full screen
+  const lightboxTools = (folder: string) => (name: string, viewer: { close: () => void }) =>
+    el('button', { type: 'button', class: 'danger', onclick: async () => { if (await deletePhoto(name, folder)) viewer.close(); } }, 'Move to the trash');
 
   function draw(): void {
     renderNav('photos');
@@ -111,11 +112,11 @@ export function renderPhotos(): void {
         const clashes = new Set(folder === 'review' ? reviewClashes() : []);
         const choosing = folder === 'pending' && canNotify() && names.length > 0;
         const bar: ChoiceBar = { chosen: s.slot('chosen'), ask: s.slot('ask'), all: s.slot('choose-all'), none: s.slot('choose-none') };
-        s.prop('section', 'open', open).text('title', `${title} (${all.length})`).text('help', help);
+        s.prop('section', 'open', open).attr('section', 'data-folder', folder).text('title', `${title} (${all.length})`).text('help', help);
         if (!all.length) s.add('grid', 'none', () => {});
         all.forEach((n, i) => s.add('grid', 'photo', (p) => {
-          p.attr('thumb', 'title', n).on('thumb', 'click', () => openLightbox(all, i, undefined, lightboxTools))
-            .on('delete', 'click', () => { void deletePhoto(n); })
+          p.attr('thumb', 'title', n).on('thumb', 'click', () => openLightbox(all, i, undefined, lightboxTools(folder)))
+            .on('delete', 'click', () => { void deletePhoto(n, folder); })
             .attr('img', 'src', photoThumbURL(n)).attr('img', 'alt', n)
             .text('name', n);
           const taken = busy.get(n);
@@ -257,13 +258,16 @@ export function renderPhotos(): void {
   drawDeleted();
   const trashBox = page.slot<HTMLDetailsElement>('trash');
   // /photos#trash and /photos#image-trash (from Storage) open their trash and bring it into
-  // view, once it is drawn with what it holds
+  // view, once it is drawn with what it holds; /photos#review, the review photos
   const focus = (box: HTMLDetailsElement, hash: string) => {
     if (location.hash !== hash || box.hidden) return;
     box.open = true;
     box.scrollIntoView({ block: 'start' });
   };
   if (location.hash === '#trash') trashBox.open = true;
+  // /photos#review (from Home) brings the review photos into view
+  const review = document.querySelector<HTMLDetailsElement>('#view details[data-folder="review"]');
+  if (review) focus(review, '#review');
   // the trashes as they are now; a failure leaves what was known, no longer as being read
   void loadTrash().catch(() => {}).finally(() => { trashRead = true; if (trashBox.isConnected) { drawTrash(); focus(trashBox, '#trash'); } });
   void loadDeletedImages().catch(() => {}).finally(() => { deletedRead = true; if (deletedBox.isConnected) { drawDeleted(); focus(deletedBox, '#image-trash'); } });
