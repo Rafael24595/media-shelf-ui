@@ -89,6 +89,7 @@ func TestComputeAMediaType(t *testing.T) {
 	near(t, 0.6, sf.Rate) // (4 + 2) / 10
 	near(t, math.Log(0.6/0.4)-math.Log(0.4/0.6), sf.Affinity)
 	near(t, 0.5, sf.Lift)
+	near(t, 2, sf.Excess) // 4 - 5 × 0.4
 	assert.DeepEqual(t, []string{"m01", "m02", "m03", "m04", "m05"}, sf.Evidence)
 
 	dr, ok := feature(mt, "genre", "drama")
@@ -97,11 +98,37 @@ func TestComputeAMediaType(t *testing.T) {
 	assert.True(t, dr.Affinity < 0)
 
 	// 1990s has the same five rows as Sci-Fi: a tie, broken by column name
-	assert.Equal(t, "decade", mt.Features[0].Column, "the most liked first")
+	assert.Equal(t, "decade", mt.Features[0].Column, "the most favourites above the average first")
 	assert.Equal(t, "1990s", mt.Features[0].Value)
 	assert.Equal(t, "Sci-Fi", mt.Features[1].Value)
 	last := mt.Features[len(mt.Features)-1]
 	assert.Equal(t, "drama", last.Value, "the least liked last")
+}
+
+// TestMuchLikedOutranksFewPerfect: a genre of many rows liked more than the average comes before
+// an actor of a few rows all favourites (ADR-0083): 40 of 60 above 0.4 is 16 favourites more,
+// 5 of 5 is 3.
+func TestMuchLikedOutranksFewPerfect(t *testing.T) {
+	var rows []map[string]string
+	for i := 1; i <= 100; i++ {
+		r := row(fmt.Sprintf("m%03d", i), "drama", "", "", false)
+		switch {
+		case i <= 60:
+			r["genre"] = "sci-fi"
+			r["favorite"] = fmt.Sprint(i <= 40)
+		}
+		if i >= 96 {
+			r["actors"] = "Saga Actor"
+			r["favorite"] = "true"
+		}
+		rows = append(rows, r)
+	}
+	mt := Compute([]Input{{Media: "movie", Columns: movieHeader, Rows: rows}}).Media[0]
+	sf, _ := feature(mt, "genre", "sci-fi")
+	sa, _ := feature(mt, "actors", "Saga Actor")
+	require.True(t, sa.Affinity > sf.Affinity, "the actor has the higher rate")
+	assert.Equal(t, "sci-fi", mt.Features[0].Value, "but the genre accounts for more favourites")
+	assert.True(t, sf.Excess > sa.Excess)
 }
 
 func TestDecadeIsAFeature(t *testing.T) {

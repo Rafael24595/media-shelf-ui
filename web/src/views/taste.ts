@@ -10,7 +10,7 @@ import { keepLatest } from '../core/latest.js';
 import { filterHref } from '../core/listview.js';
 import { mediaKeys, schema } from '../core/model.js';
 import {
-  COLUMN_NAMES, columnsOf, decades, extremes, inColumn, liftText, mapScale, placeLabels, rowTicks, shareText, TASTE_COLUMNS, WELL_BACKED,
+  COLUMN_NAMES, columnsOf, decades, excessText, extremes, inColumn, liftText, mapScale, placeLabels, rowTicks, shareText, TASTE_COLUMNS, WELL_BACKED,
   type MediaTaste, type TasteFeature, type TasteProfile,
 } from '../core/taste.js';
 import { render, type Fragment } from '../core/template.js';
@@ -81,22 +81,23 @@ function drawProfile(page: Fragment, p: TasteProfile): void {
   drawDecades(page, mt);
 }
 
-// drawExtremes draws the diverging bars: the most liked above, the least below, each bar from
-// the middle, as long as its affinity against the longest shown
+// drawExtremes draws the diverging bars: the features with the most favourites above the average
+// above, the most below it below, each bar from the middle, as long as that figure against the
+// longest shown (ADR-0083)
 function drawExtremes(page: Fragment, mt: MediaTaste): void {
   const { liked, less } = extremes(inColumn(mt, shownColumn), EXTREMES);
   const shown = [...liked, ...less];
-  const longest = Math.max(...shown.map((f) => Math.abs(f.affinity)), 0.01);
+  const longest = Math.max(...shown.map((f) => Math.abs(f.excess)), 0.01);
   page.clear('rows');
   if (!shown.length) { page.add('rows', 'none', () => {}); return; }
   const row = (f: TasteFeature) => page.add('rows', 'row', (r) => {
-    const more = f.affinity > 0;
+    const more = f.excess > 0;
     r.text('value', f.value).text('column', shownColumn ? '' : COLUMN_NAMES[f.column] ?? f.column)
-      .text('lift', liftText(f.lift)).text('share', `${shareText(f.f, f.n)} favourites`)
+      .text('lift', excessText(f.excess)).text('share', `${f.f} of ${f.n} favourites · ${liftText(f.lift)}`)
       .toggle('row', 'more', more).toggle('row', 'less', !more)
-      .attr('row', 'title', `${f.value} (${COLUMN_NAMES[f.column] ?? f.column}): ${f.f} of ${f.n} favourites, ${liftText(f.lift)} against your average`);
+      .attr('row', 'title', `${f.value} (${COLUMN_NAMES[f.column] ?? f.column}): ${f.f} of ${f.n} favourites, ${excessText(f.excess)} favourites above your average (${liftText(f.lift)})`);
     const fill = r.slot('fill');
-    fill.style.width = `${(Math.abs(f.affinity) / longest) * 50}%`;
+    fill.style.width = `${(Math.abs(f.excess) / longest) * 50}%`;
     // a column of the data links to its rows; a decade is worked out, and does not
     if (f.column !== 'decade') r.href('label', filterHref(mt.media, f.column, f.value));
   });
@@ -156,7 +157,7 @@ function drawMap(page: Fragment, mt: MediaTaste): void {
   root.append(dots);
   // the names of the strongest well backed, each side
   const backed = features.filter((f) => f.n >= WELL_BACKED);
-  const named = [...backed.filter((f) => f.affinity > 0).slice(0, LABELLED), ...backed.filter((f) => f.affinity < 0).slice(-LABELLED)];
+  const named = [...backed.filter((f) => f.excess > 0).slice(0, LABELLED), ...backed.filter((f) => f.excess < 0).slice(-LABELLED)];
   const labels = svg('g', { class: 'taste-labels' });
   const heights = placeLabels(named.map((f) => ({ x: px(f.n), y: py(f.affinity) + 4 })), LABEL_GAP, LABEL_REACH);
   named.forEach((f, i) => {

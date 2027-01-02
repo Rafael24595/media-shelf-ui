@@ -11,6 +11,7 @@ export interface TasteFeature {
   rate: number;     // its favourite rate, smoothed toward the base rate
   affinity: number; // log-odds above the base rate's: 0 the average
   lift: number;     // rate / base rate - 1
+  excess: number;   // favourites above what the average gives its rows, f - n·p (ADR-0083)
   evidence: string[];
 }
 
@@ -21,7 +22,7 @@ export interface MediaTaste {
   favorites: number;
   base_rate: number;
   enough: boolean;
-  features: TasteFeature[]; // the most liked first
+  features: TasteFeature[]; // by excess, the most first (ADR-0083)
 }
 
 // TasteProfile is the whole profile.
@@ -57,12 +58,20 @@ export function columnsOf(mt: MediaTaste): string[] {
 export const inColumn = (mt: MediaTaste, column: string): TasteFeature[] =>
   column ? mt.features.filter((f) => f.column === column) : mt.features;
 
-// extremes are the most and least favoured features: the liked ones the most liked first, the
-// others the least liked last, as a diverging chart reads top to bottom.
+// extremes are the most and least favoured features, by their favourites above the average
+// (ADR-0083): those above it the most first, those below the most below last, as a diverging
+// chart reads top to bottom.
 export function extremes(features: TasteFeature[], count: number): { liked: TasteFeature[]; less: TasteFeature[] } {
-  const liked = features.filter((f) => f.affinity > 0).slice(0, count);
-  const less = features.filter((f) => f.affinity < 0).slice(-count);
+  const byExcess = [...features].sort((a, b) => b.excess - a.excess);
+  const liked = byExcess.filter((f) => f.excess > 0).slice(0, count);
+  const less = byExcess.filter((f) => f.excess < 0).slice(-count);
   return { liked, less };
+}
+
+// excessText writes favourites above the average with one decimal and a sign: +23.6, −14.1.
+export function excessText(excess: number): string {
+  const x = Math.round(excess * 10) / 10;
+  return x > 0 ? `+${x.toFixed(1)}` : x < 0 ? `−${(-x).toFixed(1)}` : '0.0';
 }
 
 // Decade is a decade's rows and favourites, for the by-decade chart.

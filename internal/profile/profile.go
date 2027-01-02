@@ -16,8 +16,8 @@ import (
 )
 
 // Version is the algorithm's: raised by any change of the rules of ADR-0078 (features,
-// weights, prior, thresholds, rounding).
-const Version = 1
+// weights, prior, thresholds, rounding) or of ADR-0083 (the order).
+const Version = 2
 
 const (
 	prior        = 5.0 // α: the rows the base rate is worth, pulling a feature's rate toward it
@@ -68,7 +68,7 @@ type MediaTaste struct {
 	Favorites int       `json:"favorites" description:"F: those that are favourites"`
 	BaseRate  float64   `json:"base_rate" description:"p = F / N"`
 	Enough    bool      `json:"enough" description:"whether there are rows and favourites enough to say anything"`
-	Features  []Feature `json:"features" description:"listed features (n ≥ 3), the most liked first; none when not enough"`
+	Features  []Feature `json:"features" description:"listed features (n ≥ 3), by favourites above the average, the most first (ADR-0083); none when not enough"`
 }
 
 // Feature is one value of a feature column, and how it goes with the favourites.
@@ -80,6 +80,7 @@ type Feature struct {
 	Rate     float64  `json:"rate" description:"its favourite rate, smoothed toward the base rate"`
 	Affinity float64  `json:"affinity" description:"log-odds of its rate above the base rate's: 0 the average, positive liked more often"`
 	Lift     float64  `json:"lift" description:"rate / base rate - 1"`
+	Excess   float64  `json:"excess" description:"favourites above what the base rate predicts for its rows, f - n·p: how much of the owner's favourites it accounts for (ADR-0083)"`
 	Evidence []string `json:"evidence" description:"up to five ids, favourites first"`
 }
 
@@ -143,6 +144,11 @@ func logit(p float64) float64 { return math.Log(p / (1 - p)) }
 
 // smoothed is a feature's rate, pulled toward the base rate by the prior (ADR-0078, 6).
 func smoothed(f, n int, p float64) float64 { return (float64(f) + prior*p) / (float64(n) + prior) }
+
+// excess is how many more favourites a feature has than the base rate predicts for its rows
+// (ADR-0083): it grows with how much of it there is and how much more it is liked, so that a
+// genre of 150 rows outranks an actor of 5 films of one saga.
+func excess(f, n int, p float64) float64 { return float64(f) - float64(n)*p }
 
 // affinity is a rate's log-odds above the base rate's (ADR-0078, 7).
 func affinity(rate, p float64) float64 { return logit(rate) - logit(p) }
@@ -212,13 +218,15 @@ func media(name string, cols []string, rows []map[string]string) MediaTaste {
 		rate := smoothed(len(t.favs), len(t.ids), p)
 		mt.Features = append(mt.Features, Feature{
 			Column: t.column, Value: t.shown(), Rows: len(t.ids), Favorite: len(t.favs),
-			Rate: round(rate), Affinity: round(affinity(rate, p)), Lift: round(rate/p - 1),
+			Rate: round(rate), Affinity: round(affinity(rate, p)), Lift: round(rate/p - 1), Excess: round(excess(len(t.favs), len(t.ids), p)),
 			Evidence: evidence(t),
 		})
 	}
 	sort.SliceStable(mt.Features, func(i, j int) bool {
 		a, b := mt.Features[i], mt.Features[j]
 		switch {
+		case a.Excess != b.Excess:
+			return a.Excess > b.Excess
 		case a.Affinity != b.Affinity:
 			return a.Affinity > b.Affinity
 		case a.Rows != b.Rows:

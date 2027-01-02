@@ -8,7 +8,7 @@ import { MEDIA_LABELS } from '../core/labels.js';
 import { keepLatest } from '../core/latest.js';
 import { mediaKeys, schema } from '../core/model.js';
 import {
-  COLUMN_NAMES, columnsOf, decades, extremes, inColumn, liftText, shareText, TASTE_COLUMNS, WELL_BACKED,
+  COLUMN_NAMES, columnsOf, decades, excessText, extremes, inColumn, liftText, TASTE_COLUMNS, WELL_BACKED,
   type MediaTaste, type TasteFeature, type TasteProfile,
 } from '../core/taste.js';
 import { render, type Fragment } from '../core/template.js';
@@ -73,17 +73,17 @@ function drawProfile(page: Fragment, p: TasteProfile): void {
 
 function drawExtremes(page: Fragment, mt: MediaTaste): void {
   const { liked, less } = extremes(inColumn(mt, shownColumn), EXTREMES);
-  const longest = Math.max(...[...liked, ...less].map((f) => Math.abs(f.affinity)), 0.01);
+  const longest = Math.max(...[...liked, ...less].map((f) => Math.abs(f.excess)), 0.01);
   page.clear('rows');
   if (!liked.length && !less.length) { page.add('rows', 'none', () => {}); return; }
   const row = (f: TasteFeature) => page.add('rows', 'row', (r) => {
-    const more = f.affinity > 0;
+    const more = f.excess > 0;
     // what the map shows on the computer: a feature of few rows is an anecdote, and says so
     const thin = f.n < WELL_BACKED ? ' · few rows' : '';
     r.text('value', f.value).text('column', shownColumn ? '' : COLUMN_NAMES[f.column] ?? f.column)
-      .text('lift', liftText(f.lift)).text('share', `${shareText(f.f, f.n)} favourites${thin}`)
+      .text('lift', excessText(f.excess)).text('share', `${f.f} of ${f.n} favourites · ${liftText(f.lift)}${thin}`)
       .toggle('row', 'more', more).toggle('row', 'less', !more).toggle('row', 'thin', Boolean(thin));
-    r.slot('fill').style.width = `${(Math.abs(f.affinity) / longest) * 50}%`;
+    r.slot('fill').style.width = `${(Math.abs(f.excess) / longest) * 50}%`;
   });
   liked.forEach(row);
   if (liked.length && less.length) page.add('rows', 'gap', () => {});

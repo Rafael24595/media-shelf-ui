@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "data": "b1a5e600068da8f1f2b4e3d56537268a0a844834be5ce68e41b31f7aada5da3f",
   "media": [
     {
@@ -10,20 +10,6 @@
       "enough": true,
       "features": [
         {
-          "column": "creator",
-          "value": "Ridley Scott",
-          "n": 3,
-          "f": 3,
-          "rate": 0.625,
-          "affinity": 0.9163,
-          "lift": 0.5625,
-          "evidence": [
-            "m01",
-            "m02",
-            "m12"
-          ]
-        },
-        {
           "column": "decade",
           "value": "1990s",
           "n": 5,
@@ -31,6 +17,7 @@
           "rate": 0.6,
           "affinity": 0.8109,
           "lift": 0.5,
+          "excess": 2,
           "evidence": [
             "m01",
             "m02",
@@ -47,12 +34,28 @@
           "rate": 0.6,
           "affinity": 0.8109,
           "lift": 0.5,
+          "excess": 2,
           "evidence": [
             "m01",
             "m02",
             "m03",
             "m04",
             "m05"
+          ]
+        },
+        {
+          "column": "creator",
+          "value": "Ridley Scott",
+          "n": 3,
+          "f": 3,
+          "rate": 0.625,
+          "affinity": 0.9163,
+          "lift": 0.5625,
+          "excess": 1.8,
+          "evidence": [
+            "m01",
+            "m02",
+            "m12"
           ]
         },
         {
@@ -63,6 +66,7 @@
           "rate": 0.5455,
           "affinity": 0.5878,
           "lift": 0.3636,
+          "excess": 1.6,
           "evidence": [
             "m01",
             "m02",
@@ -79,6 +83,7 @@
           "rate": 0.5455,
           "affinity": 0.5878,
           "lift": 0.3636,
+          "excess": 1.6,
           "evidence": [
             "m01",
             "m02",
@@ -95,6 +100,7 @@
           "rate": 0.5455,
           "affinity": 0.5878,
           "lift": 0.3636,
+          "excess": 1.6,
           "evidence": [
             "m01",
             "m02",
@@ -111,6 +117,7 @@
           "rate": 0.4,
           "affinity": 0,
           "lift": 0,
+          "excess": 0,
           "evidence": [
             "m11",
             "m12",
@@ -127,6 +134,7 @@
           "rate": 0.2,
           "affinity": -0.9808,
           "lift": -0.5,
+          "excess": -2,
           "evidence": [
             "m06",
             "m07",
@@ -143,6 +151,7 @@
           "rate": 0.2,
           "affinity": -0.9808,
           "lift": -0.5,
+          "excess": -2,
           "evidence": [
             "m06",
             "m07",
@@ -168,6 +177,7 @@
           "rate": 0.5648,
           "affinity": 0.5972,
           "lift": 0.3556,
+          "excess": 1.3333,
           "evidence": [
             "g01",
             "g03",
@@ -183,6 +193,7 @@
           "rate": 0.4755,
           "affinity": 0.2384,
           "lift": 0.1412,
+          "excess": 1,
           "evidence": [
             "g04",
             "g08",
@@ -199,6 +210,7 @@
           "rate": 0.4167,
           "affinity": 0,
           "lift": 0,
+          "excess": 0,
           "evidence": [
             "g01",
             "g03",
@@ -215,6 +227,7 @@
           "rate": 0.4056,
           "affinity": -0.0459,
           "lift": -0.0267,
+          "excess": -0.1667,
           "evidence": [
             "g05",
             "g07",
@@ -231,6 +244,7 @@
           "rate": 0.391,
           "affinity": -0.1065,
           "lift": -0.0615,
+          "excess": -0.3333,
           "evidence": [
             "g03",
             "g12",
@@ -247,6 +261,7 @@
           "rate": 0.3578,
           "affinity": -0.2483,
           "lift": -0.1412,
+          "excess": -1,
           "evidence": [
             "g01",
             "g03",
@@ -263,6 +278,7 @@
           "rate": 0.3389,
           "affinity": -0.3318,
           "lift": -0.1867,
+          "excess": -1.1667,
           "evidence": [
             "g16",
             "g20",

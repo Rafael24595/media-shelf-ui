@@ -2,11 +2,11 @@ import { strict as assert } from 'node:assert';
 import { describe, it } from 'node:test';
 
 import {
-  columnsOf, decades, extremes, inColumn, liftText, mapScale, type MediaTaste, placeLabels, rowTicks, shareText, type TasteFeature,
+  columnsOf, decades, excessText, extremes, inColumn, liftText, mapScale, type MediaTaste, placeLabels, rowTicks, shareText, type TasteFeature,
 } from '../src/core/taste.js';
 
 const feature = (column: string, value: string, n: number, f: number, affinity: number): TasteFeature =>
-  ({ column, value, n, f, rate: 0, affinity, lift: affinity / 2, evidence: [] });
+  ({ column, value, n, f, rate: 0, affinity, lift: affinity / 2, excess: f - n * 0.4, evidence: [] });
 
 // sorted as the server sends them: the most liked first
 const movies: MediaTaste = {
@@ -30,10 +30,20 @@ describe('the taste profile (ADR-0078)', () => {
     assert.deepEqual(inColumn(movies, 'genre').map((f) => f.value), ['family', 'historical']);
     assert.equal(inColumn(movies, '').length, 7);
   });
-  it('gives the extremes: the most liked first, the least liked last', () => {
+  it('gives the extremes by favourites above the average: the most first, the most below last', () => {
+    // 1990s: 16 - 12 = +4; pixar +5.8; family +5; historical 3 - 11.6 = -8.6; Bob -5.2; 1950s -7.8
     const { liked, less } = extremes(movies.features, 2);
     assert.deepEqual(liked.map((f) => f.value), ['pixar', 'family']);
-    assert.deepEqual(less.map((f) => f.value), ['historical', 'Bob']);
+    assert.deepEqual(less.map((f) => f.value), ['1950s', 'historical']);
+  });
+  it('ranks a genre of many rows above a few perfect ones (ADR-0083)', () => {
+    const { liked } = extremes([feature('actors', 'Saga', 5, 5, 1.3), feature('genre', 'sci-fi', 149, 80, 0.6)], 2);
+    assert.deepEqual(liked.map((f) => f.value), ['sci-fi', 'Saga']);
+  });
+  it('writes favourites above the average', () => {
+    assert.equal(excessText(23.64), '+23.6');
+    assert.equal(excessText(-14.06), '−14.1');
+    assert.equal(excessText(0.02), '0.0');
   });
   it('leaves out an average feature from both sides', () => {
     const { liked, less } = extremes([feature('genre', 'x', 5, 2, 0)], 3);
