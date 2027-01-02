@@ -1,0 +1,285 @@
+{
+  "version": 1,
+  "data": "b1a5e600068da8f1f2b4e3d56537268a0a844834be5ce68e41b31f7aada5da3f",
+  "media": [
+    {
+      "media": "movie",
+      "rows": 20,
+      "favorites": 8,
+      "base_rate": 0.4,
+      "enough": true,
+      "features": [
+        {
+          "column": "creator",
+          "value": "Ridley Scott",
+          "n": 3,
+          "f": 3,
+          "rate": 0.625,
+          "affinity": 0.9163,
+          "lift": 0.5625,
+          "evidence": [
+            "m01",
+            "m02",
+            "m12"
+          ]
+        },
+        {
+          "column": "decade",
+          "value": "1990s",
+          "n": 5,
+          "f": 4,
+          "rate": 0.6,
+          "affinity": 0.8109,
+          "lift": 0.5,
+          "evidence": [
+            "m01",
+            "m02",
+            "m03",
+            "m04",
+            "m05"
+          ]
+        },
+        {
+          "column": "genre",
+          "value": "Sci-Fi",
+          "n": 5,
+          "f": 4,
+          "rate": 0.6,
+          "affinity": 0.8109,
+          "lift": 0.5,
+          "evidence": [
+            "m01",
+            "m02",
+            "m03",
+            "m04",
+            "m05"
+          ]
+        },
+        {
+          "column": "countries",
+          "value": "UK",
+          "n": 6,
+          "f": 4,
+          "rate": 0.5455,
+          "affinity": 0.5878,
+          "lift": 0.3636,
+          "evidence": [
+            "m01",
+            "m02",
+            "m03",
+            "m04",
+            "m05"
+          ]
+        },
+        {
+          "column": "countries",
+          "value": "US",
+          "n": 6,
+          "f": 4,
+          "rate": 0.5455,
+          "affinity": 0.5878,
+          "lift": 0.3636,
+          "evidence": [
+            "m01",
+            "m02",
+            "m03",
+            "m04",
+            "m05"
+          ]
+        },
+        {
+          "column": "tags",
+          "value": "space",
+          "n": 6,
+          "f": 4,
+          "rate": 0.5455,
+          "affinity": 0.5878,
+          "lift": 0.3636,
+          "evidence": [
+            "m01",
+            "m02",
+            "m03",
+            "m04",
+            "m05"
+          ]
+        },
+        {
+          "column": "genre",
+          "value": "comedy",
+          "n": 10,
+          "f": 4,
+          "rate": 0.4,
+          "affinity": 0,
+          "lift": 0,
+          "evidence": [
+            "m11",
+            "m12",
+            "m13",
+            "m14",
+            "m15"
+          ]
+        },
+        {
+          "column": "decade",
+          "value": "2000s",
+          "n": 5,
+          "f": 0,
+          "rate": 0.2,
+          "affinity": -0.9808,
+          "lift": -0.5,
+          "evidence": [
+            "m06",
+            "m07",
+            "m08",
+            "m09",
+            "m10"
+          ]
+        },
+        {
+          "column": "genre",
+          "value": "drama",
+          "n": 5,
+          "f": 0,
+          "rate": 0.2,
+          "affinity": -0.9808,
+          "lift": -0.5,
+          "evidence": [
+            "m06",
+            "m07",
+            "m08",
+            "m09",
+            "m10"
+          ]
+        }
+      ]
+    },
+    {
+      "media": "video_game",
+      "rows": 24,
+      "favorites": 10,
+      "base_rate": 0.4167,
+      "enough": true,
+      "features": [
+        {
+          "column": "decade",
+          "value": "1990s",
+          "n": 4,
+          "f": 3,
+          "rate": 0.5648,
+          "affinity": 0.5972,
+          "lift": 0.3556,
+          "evidence": [
+            "g01",
+            "g03",
+            "g04",
+            "g02"
+          ]
+        },
+        {
+          "column": "genre",
+          "value": "rpg",
+          "n": 12,
+          "f": 6,
+          "rate": 0.4755,
+          "affinity": 0.2384,
+          "lift": 0.1412,
+          "evidence": [
+            "g04",
+            "g08",
+            "g12",
+            "g16",
+            "g20"
+          ]
+        },
+        {
+          "column": "platform",
+          "value": "PC",
+          "n": 24,
+          "f": 10,
+          "rate": 0.4167,
+          "affinity": 0,
+          "lift": 0,
+          "evidence": [
+            "g01",
+            "g03",
+            "g04",
+            "g05",
+            "g07"
+          ]
+        },
+        {
+          "column": "decade",
+          "value": "2000s",
+          "n": 10,
+          "f": 4,
+          "rate": 0.4056,
+          "affinity": -0.0459,
+          "lift": -0.0267,
+          "evidence": [
+            "g05",
+            "g07",
+            "g08",
+            "g12",
+            "g06"
+          ]
+        },
+        {
+          "column": "platform",
+          "value": "PlayStation 2",
+          "n": 8,
+          "f": 3,
+          "rate": 0.391,
+          "affinity": -0.1065,
+          "lift": -0.0615,
+          "evidence": [
+            "g03",
+            "g12",
+            "g24",
+            "g06",
+            "g09"
+          ]
+        },
+        {
+          "column": "genre",
+          "value": "shooter",
+          "n": 12,
+          "f": 4,
+          "rate": 0.3578,
+          "affinity": -0.2483,
+          "lift": -0.1412,
+          "evidence": [
+            "g01",
+            "g03",
+            "g05",
+            "g07",
+            "g09"
+          ]
+        },
+        {
+          "column": "decade",
+          "value": "2010s",
+          "n": 10,
+          "f": 3,
+          "rate": 0.3389,
+          "affinity": -0.3318,
+          "lift": -0.1867,
+          "evidence": [
+            "g16",
+            "g20",
+            "g24",
+            "g15",
+            "g17"
+          ]
+        }
+      ]
+    },
+    {
+      "media": "book",
+      "rows": 3,
+      "favorites": 2,
+      "base_rate": 0.6667,
+      "enough": false,
+      "features": []
+    }
+  ]
+}

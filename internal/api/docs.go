@@ -14,6 +14,7 @@ import (
 
 	"media-shelf-ui/internal/images"
 	"media-shelf-ui/internal/photos"
+	"media-shelf-ui/internal/profile"
 	"media-shelf-ui/internal/store"
 	"media-shelf-ui/internal/validate"
 )
@@ -390,6 +391,11 @@ var (
 		Description: "What the data takes on disk, worked out when asked (ADR-0045): the data files with their rows, the item images by id prefix with the largest, the photos by folder, the thumbnail caches and the trash.",
 		Tags:        docs.DocTags(tagInstance),
 		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[statsResponse]()}),
+	}
+	docProfile = docs.DocRoute{
+		Description: "The owner's taste profile, worked out of the collection when asked (ADR-0078): per media type, how much more often than the average each genre, creator, decade and the like goes with a favourite. The same data gives the same bytes.",
+		Tags:        docs.DocTags(tagInstance),
+		Responses:   errorsOf(docs.DocResponses{docs.StatusOK: docs.DocJsonPayload[profile.Profile]()}),
 	}
 	docCoverList = docs.DocRoute{
 		Description: "Every cover with its size, by row id, and the longer side under which a cover is low resolution (ADR-0039); no covers without images_dir.",
