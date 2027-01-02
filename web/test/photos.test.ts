@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert';
 import { beforeEach, describe, it } from 'node:test';
 
 import {
-  chosenPhotos, onPicture, openCatalogRequests, photoExists, photoShown, photosIn, photoThumbURL, photoURL, skipReason, wrapIndex, zoomable, zoomPoint, pictureSize } from '../src/core/photos.js';
+  chosenPhotos, onPicture, openCatalogRequests, photoExists, photoShown, photosIn, photoThumbURL, photoURL, reviewClashes, skipReason, wrapIndex, zoomable, zoomPoint, pictureSize } from '../src/core/photos.js';
 import { photo, photos, request, requests, resetState } from './fixture.js';
 
 beforeEach(() => resetState());
@@ -18,6 +18,15 @@ describe('photoThumbURL and photoShown', () => {
     assert.deepEqual(photoShown('a b.jpg'), { thumb: '/api/photos/a%20b.jpg/thumb?v=1794823200000', full: '/api/photos/a%20b.jpg' });
   });
   it('still give an address for a photo not in the list', () => assert.equal(photoThumbURL('z.jpg'), '/api/photos/z.jpg/thumb'));
+});
+
+describe('reviewClashes', () => {
+  it('names the review photos whose name is also in Review closed', () => {
+    resetState({ photos: photos([photo('a.jpg', 'review'), photo('a.jpg', 'review/processed'), photo('b.jpg', 'review'),
+      photo('c.jpg', 'review/processed'), photo('b.jpg', 'pending/processed')]) });
+    assert.deepEqual(reviewClashes(), ['a.jpg']);
+  });
+  it('finds none without photos', () => assert.deepEqual(reviewClashes(), []));
 });
 
 describe('photosIn and photoExists', () => {

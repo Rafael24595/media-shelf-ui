@@ -157,3 +157,5 @@
 
 /* an image action under way (ADR-0047): the others wait, and look it */
 .iimages[aria-busy=true] figcaption button { opacity: .5; pointer-events: none; }
+/* a review photo whose name a photo in Review closed has too, with other content (ADR-0079) */
+.pitem .pclash { background: var(--warn); color: var(--on-accent); cursor: help; }

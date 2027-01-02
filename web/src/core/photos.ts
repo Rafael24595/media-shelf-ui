@@ -32,6 +32,13 @@ export const PHOTO_FOLDERS: [folder: string, title: string][] = [
 // photosIn lists the names of the photos in a folder.
 export const photosIn = (folder: string): string[] => (state.photos?.list || []).filter((p) => p.folder === folder).map((p) => p.name);
 
+// reviewClashes are the photos in review/ whose name a photo in review/processed/ has too:
+// the server keeps them there, as their content differs (ADR-0079)
+export function reviewClashes(): string[] {
+  const closed = new Set(photosIn('review/processed'));
+  return photosIn('review').filter((n) => closed.has(n));
+}
+
 // photoExists tells whether a photo is in the photos folder.
 export const photoExists = (name: string): boolean => Boolean(state.photos?.byName.has(name));
 

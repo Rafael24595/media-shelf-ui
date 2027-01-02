@@ -118,6 +118,11 @@ func runServe(args []string) int {
 	// thumbnails of the photos and images added or changed by hand while it was stopped, made
 	// in the background so the grids find them ready (ADR-0019)
 	go warmThumbs(library, gallery)
+	if moved, err := api.SweepReview(st, library); err != nil {
+		log.Warningf("photos: review/ not swept: %v", err)
+	} else if len(moved) > 0 {
+		log.Messagef("photos: %d left review/, their entries closed (ADR-0079)", len(moved))
+	}
 
 	// Ctrl+C, and on Windows closing the console window (delivered as SIGTERM), stop the
 	// server cleanly so the logger can write what it still holds.

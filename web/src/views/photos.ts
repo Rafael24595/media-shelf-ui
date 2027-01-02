@@ -11,7 +11,7 @@ import { $, checkedOf, el, toast } from '../core/dom.js';
 import { blockedText, deletedFrom, deletedThumbURL, deletedURL, deleteQuestion, FOLDER_NAMES, notUndoneText, trashText, trashThumbURL, trashURL, undoneText } from '../core/trash.js';
 import { REQ_STATUS } from '../core/labels.js';
 import { canNotify } from '../core/model.js';
-import { chosenPhotos, openCatalogRequests, photosIn, photoThumbURL } from '../core/photos.js';
+import { chosenPhotos, openCatalogRequests, photosIn, photoThumbURL, reviewClashes } from '../core/photos.js';
 import { busyWith } from '../core/proposals.js';
 import { state } from '../core/state.js';
 import { render, type Fragment } from '../core/template.js';
@@ -27,6 +27,10 @@ const SECTIONS: [folder: string, title: string, help: string, open: boolean][] =
   ['wishlist', 'Wishlist', 'Pictures of wanted titles, sent with wish requests from the wishlist. They are never cataloged.', false],
   ['wishlist/processed', 'Wishlist done', '', false],
 ];
+
+// CLASH_NOTE says why a review photo stays: another photo of its name, with other content, is
+// in Review closed; the owner keeps one (ADR-0079)
+const CLASH_NOTE = 'Review closed holds another photo with this name, with different content, so this one cannot move there. Keep the right one and move the other to the trash.';
 
 // ChoiceBar is the bar to choose the photos of the catalog request.
 interface ChoiceBar {
@@ -104,6 +108,7 @@ export function renderPhotos(): void {
         // chosen again until it ends (ADR-0038)
         const busy = folder === 'pending' ? busyWith(state.requests?.list ?? [], 'catalog', all, []) : new Map<string, Request>();
         const names = all.filter((n) => !busy.has(n));
+        const clashes = new Set(folder === 'review' ? reviewClashes() : []);
         const choosing = folder === 'pending' && canNotify() && names.length > 0;
         const bar: ChoiceBar = { chosen: s.slot('chosen'), ask: s.slot('ask'), all: s.slot('choose-all'), none: s.slot('choose-none') };
         s.prop('section', 'open', open).text('title', `${title} (${all.length})`).text('help', help);
@@ -114,7 +119,8 @@ export function renderPhotos(): void {
             .attr('img', 'src', photoThumbURL(n)).attr('img', 'alt', n)
             .text('name', n);
           const taken = busy.get(n);
-          p.show('busy', taken);
+          p.show('busy', taken).show('clash', clashes.has(n));
+          if (clashes.has(n)) p.attr('clash', 'title', CLASH_NOTE);
           if (taken) {
             p.show('check', false).toggle('cell', 'busy', true)
               .text('busy', taken.status === 'proposed' ? 'Proposal ready' : 'Cataloging').href('busy', `/proposals#${taken.id}`)

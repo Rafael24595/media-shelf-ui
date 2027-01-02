@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"testing/fstest"
 
@@ -102,9 +103,53 @@ func TestPhotosAndSettle(t *testing.T) {
 	assert.Nil(t, err, "review photo not moved: %v", err)
 
 	out = patch("REV-0004", map[string]string{"photo": "PXL_20261109_200958707.jpg|SHARED.jpg|REV-0004_box.jpg", "status": "discarded", "resolution": "Not owned."})
-	assert.DeepEqual(t, []any{"SHARED.jpg", "REV-0004_box.jpg"}, out["moved"], "a shared photo moves once its last entry closes")
+	assert.DeepEqual(t, []any{"REV-0004_box.jpg", "SHARED.jpg"}, out["moved"], "a shared photo moves once its last entry closes (by name)")
 	_, err = os.Stat(filepath.Join(photoDir, "pending", "processed", "PXL_20261109_200958707.jpg"))
 	assert.Nil(t, err, "photos outside review/ must stay: %v", err)
+}
+
+// TestSweepReview: closing an entry also settles the photos named after it that its column
+// does not list, those of entries closed before, and a copy of one already settled; a
+// different photo of a settled one's name stays (ADR-0079).
+func TestSweepReview(t *testing.T) {
+	dataDir, schemaFile := copyTestProject(t)
+	photoDir := t.TempDir()
+	st, err := store.New(dataDir, schemaFile)
+	require.Nil(t, err)
+	lib := testPhotos(t, photoDir)
+	h := New(st, lib, fstest.MapFS{"index.html": {Data: []byte("x")}}, Info{}, Options{}).Handler()
+	w := func(rel, content string) {
+		t.Helper()
+		require.Nil(t, os.MkdirAll(filepath.Dir(filepath.Join(photoDir, rel)), 0o755))
+		require.Nil(t, os.WriteFile(filepath.Join(photoDir, rel), []byte(content), 0o644))
+	}
+	w("review/REV-0003_upload.jpg", "a") // named after REV-0003, not in its column
+	w("review/LEFT.jpg", "b")            // no open entry mentions it
+	w("review/processed/COPY.jpg", "c")
+	w("review/COPY.jpg", "c") // the same bytes: a copy
+	w("review/processed/CLASH.jpg", "d")
+	w("review/CLASH.jpg", "e")         // another photo of that name
+	w("review/REV-0004_open.jpg", "f") // REV-0004 stays open
+
+	moved, err := SweepReview(st, lib)
+	require.Nil(t, err)
+	assert.DeepEqual(t, []string{"COPY.jpg", "LEFT.jpg"}, moved, "before REV-0003 closes")
+
+	q, err := st.Queue()
+	require.Nil(t, err)
+	rec := do(t, h, "PATCH", "/api/queue/REV-0003", q.Version, map[string]any{"fields": map[string]string{"status": "resolved", "resolution": "Done."}})
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	var out map[string]any
+	decodeJSON(t, rec, &out)
+	assert.True(t, slices.Contains(out["moved"].([]any), any("REV-0003_upload.jpg")), "moved: %v", out["moved"])
+
+	in := func(rel string) bool { _, err := os.Stat(filepath.Join(photoDir, rel)); return err == nil }
+	assert.True(t, in("review/processed/REV-0003_upload.jpg"))
+	assert.True(t, in("review/processed/LEFT.jpg"))
+	assert.True(t, in(".trash/review/COPY.jpg"), "the copy goes to the trash")
+	assert.True(t, in("review/processed/COPY.jpg"))
+	assert.True(t, in("review/CLASH.jpg"), "a different photo stays")
+	assert.True(t, in("review/REV-0004_open.jpg"), "an open entry's photo stays")
 }
 
 func TestPhotosNotConfigured(t *testing.T) {

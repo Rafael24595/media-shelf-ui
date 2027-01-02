@@ -59,9 +59,19 @@ func (l *Library) Trash(name string) (Trashed, error) {
 		return Trashed{}, ErrNotFound
 	}
 	p := list[i]
-	dir := filepath.Join(l.root, TrashFolder, filepath.FromSlash(p.Folder))
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	rel, err := l.trashFile(p.Folder, name)
+	if err != nil {
 		return Trashed{}, err
+	}
+	return Trashed{Path: rel, Name: name, Folder: p.Folder, Size: p.Size, Modified: p.Modified, Thumbnail: p.Thumbnail}, nil
+}
+
+// trashFile moves folder/name to the trash, under its folder, with a free name there; it
+// returns its path in the trash. The caller holds l.mu.
+func (l *Library) trashFile(folder, name string) (string, error) {
+	dir := filepath.Join(l.root, TrashFolder, filepath.FromSlash(folder))
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", err
 	}
 	ext := filepath.Ext(name)
 	base := strings.TrimSuffix(name, ext)
@@ -69,10 +79,10 @@ func (l *Library) Trash(name string) (Trashed, error) {
 	for n := 2; exists(filepath.Join(dir, to)); n++ {
 		to = fmt.Sprintf("%s~%d%s", base, n, ext)
 	}
-	if err := os.Rename(filepath.Join(l.root, filepath.FromSlash(p.Folder), name), filepath.Join(dir, to)); err != nil {
-		return Trashed{}, err
+	if err := os.Rename(filepath.Join(l.root, filepath.FromSlash(folder), name), filepath.Join(dir, to)); err != nil {
+		return "", err
 	}
-	return Trashed{Path: path.Join(p.Folder, to), Name: name, Folder: p.Folder, Size: p.Size, Modified: p.Modified, Thumbnail: p.Thumbnail}, nil
+	return path.Join(folder, to), nil
 }
 
 func exists(p string) bool {

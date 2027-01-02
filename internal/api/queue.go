@@ -4,6 +4,7 @@
 package api
 
 import (
+	"errors"
 	"net/http"
 	"strings"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/Rafael24595/go-web/router"
 	"github.com/Rafael24595/go-web/router/result"
 
+	"media-shelf-ui/internal/photos"
 	"media-shelf-ui/internal/store"
 )
 
@@ -99,41 +101,67 @@ func (s *server) renamePhoto(from, to, version string) string {
 	return version
 }
 
-// settlePhotos moves the review photos of a closed entry to review/processed/ when no open
-// entry mentions them any more: lists them, or is the entry they are named after (a photo
-// uploaded to an entry, not in its column until that entry is saved, ADR-0006), since a
-// photo may be added to several entries (ADR-0027). Failures are logged, not returned: the entry is already
-// saved and a photo left in review/ is still found by name.
+// settlePhotos sweeps review/ once an entry is closed (SweepReview): its photos, those named
+// after it but not in its column included, leave review/ when no open entry mentions them.
+// Failures are logged, not returned: the entry is already saved and a photo left in review/ is
+// still found by name.
 func (s *server) settlePhotos(entry store.Item) []string {
-	moved := []string{}
-	if !s.ph.Configured() || entry["status"] == "open" || entry["photo"] == "" {
-		return moved
+	if !s.ph.Configured() || entry["status"] == "open" {
+		return []string{}
 	}
-	q, err := s.st.Queue()
+	moved, err := SweepReview(s.st, s.ph)
 	if err != nil {
 		log.Errorf("photos: %v", err)
-		return moved
-	}
-	for _, name := range strings.Split(entry["photo"], "|") {
-		stillOpen := false
-		for _, e := range q.Items {
-			if e["status"] == "open" && (containsName(e["photo"], name) || namedAfter(e["id"], name)) {
-				stillOpen = true
-				break
-			}
-		}
-		if stillOpen {
-			continue
-		}
-		ok, err := s.ph.Settle(name)
-		if err != nil {
-			log.Errorf("photos: %v", err)
-		}
-		if ok {
-			moved = append(moved, name)
-		}
 	}
 	return moved
+}
+
+// SweepReview settles every photo directly in review/ that no open entry of the queue
+// mentions, by listing it or by being named after it (a photo uploaded to an entry, not in its
+// column until that entry is saved, ADR-0006), since a photo may be added to several entries
+// (ADR-0027): it moves to review/processed/, or to the trash when it is a copy of the one there
+// (ADR-0079). A different photo of the same name stays, and is logged. It returns the photos
+// that left review/. At start-up and after an entry is closed, so that none is left behind.
+func SweepReview(st *store.Store, ph *photos.Library) ([]string, error) {
+	moved := []string{}
+	if !ph.Configured() {
+		return moved, nil
+	}
+	list, err := ph.List()
+	if err != nil {
+		return moved, err
+	}
+	q, err := st.Queue()
+	if err != nil {
+		return moved, err
+	}
+	for _, p := range list {
+		if p.Folder != photos.ReviewFolder || mentionedOpen(q.Items, p.Name) {
+			continue
+		}
+		ok, err := ph.Settle(p.Name)
+		if errors.Is(err, photos.ErrClash) {
+			log.Warningf("photos: %v; both are kept until one is deleted", err)
+			continue
+		}
+		if err != nil {
+			return moved, err
+		}
+		if ok {
+			moved = append(moved, p.Name)
+		}
+	}
+	return moved, nil
+}
+
+// mentionedOpen tells whether an open entry lists the photo or is the one it is named after.
+func mentionedOpen(entries []store.Item, name string) bool {
+	for _, e := range entries {
+		if e["status"] == "open" && (containsName(e["photo"], name) || namedAfter(e["id"], name)) {
+			return true
+		}
+	}
+	return false
 }
 
 // namedAfter tells whether a photo's name starts with an entry id: REV-0004_box.jpg is

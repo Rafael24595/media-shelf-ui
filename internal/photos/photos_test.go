@@ -214,3 +214,36 @@ func TestUnbind(t *testing.T) {
 	}
 	assert.DeepEqual(t, []string{"review/box.jpg", "review/photo.png", "review/shelf-2.jpg", "review/processed/shelf.jpg"}, names)
 }
+
+func TestSettleACopyGoesToTheTrash(t *testing.T) {
+	root := t.TempDir()
+	write(t, filepath.Join(root, "review", "A.jpg"))
+	write(t, filepath.Join(root, "review", "processed", "A.jpg")) // same bytes
+	l := New(root)
+
+	moved, err := l.Settle("A.jpg")
+	require.Nil(t, err)
+	assert.True(t, moved, "the copy left review/")
+	_, err = os.Stat(filepath.Join(root, "review", "A.jpg"))
+	assert.True(t, os.IsNotExist(err), "the copy is still in review/")
+	_, err = os.Stat(filepath.Join(root, TrashFolder, "review", "A.jpg"))
+	assert.Nil(t, err, "the copy is not in the trash: %v", err)
+	_, err = os.Stat(filepath.Join(root, "review", "processed", "A.jpg"))
+	assert.Nil(t, err, "the settled photo must stay: %v", err)
+}
+
+func TestSettleADifferentPhotoOfTheSameNameStays(t *testing.T) {
+	root := t.TempDir()
+	write(t, filepath.Join(root, "review", "A.jpg"))
+	require.Nil(t, os.MkdirAll(filepath.Join(root, "review", "processed"), 0o755))
+	require.Nil(t, os.WriteFile(filepath.Join(root, "review", "processed", "A.jpg"), []byte("other"), 0o644))
+	l := New(root)
+
+	moved, err := l.Settle("A.jpg")
+	assert.False(t, moved)
+	assert.ErrorIs(t, ErrClash, err)
+	_, err = os.Stat(filepath.Join(root, "review", "A.jpg"))
+	assert.Nil(t, err, "it must stay in review/: %v", err)
+	trash, _ := l.TrashList()
+	assert.Equal(t, 0, len(trash))
+}

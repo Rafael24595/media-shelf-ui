@@ -157,10 +157,32 @@ func (l *Library) Find(name string) (string, error) {
 	return "", ErrNotFound
 }
 
+// ErrClash is returned by Settle when review/processed/ already has a photo of that name with
+// other bytes: the one in review/ stays, for the owner to tell which to keep (ADR-0079).
+var ErrClash = errors.New("a different photo of that name is already in review/processed/")
+
 // Settle moves a photo that is directly in review/ to review/processed/. Photos elsewhere
-// are left alone. It reports whether the photo was moved.
+// are left alone. When review/processed/ already has one of that name with the same bytes,
+// this one is a copy and goes to the trash instead, where it can be restored (ADR-0079); with
+// other bytes it stays, and ErrClash says so. It reports whether the photo left review/.
 func (l *Library) Settle(name string) (bool, error) {
-	return l.move(name, ReviewFolder, ProcessedFolder)
+	moved, err := l.move(name, ReviewFolder, ProcessedFolder)
+	if !errors.Is(err, errTaken) {
+		return moved, err
+	}
+	same, err := sameBytes(filepath.Join(l.root, ReviewFolder, name), filepath.Join(l.root, filepath.FromSlash(ProcessedFolder), name))
+	if err != nil {
+		return false, err
+	}
+	if !same {
+		return false, fmt.Errorf("cannot move %s: %w", name, ErrClash)
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if _, err := l.trashFile(ReviewFolder, name); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 // SettlePending moves a photo that is directly in pending/ to pending/processed/ (its items
@@ -174,6 +196,9 @@ func (l *Library) SettlePending(name string) (bool, error) {
 func (l *Library) SettleWish(name string) (bool, error) {
 	return l.move(name, WishlistFolder, WishlistProcessed)
 }
+
+// errTaken is returned by move when the destination already has a file of that name.
+var errTaken = errors.New("already exists")
 
 func (l *Library) move(name, from, to string) (bool, error) {
 	if !l.Configured() || !ValidName(name) {
@@ -192,7 +217,7 @@ func (l *Library) move(name, from, to string) (bool, error) {
 	}
 	dst := filepath.Join(dstDir, name)
 	if _, err := os.Stat(dst); err == nil {
-		return false, fmt.Errorf("cannot move %s: %s already exists", name, dst)
+		return false, fmt.Errorf("cannot move %s: %s %w", name, dst, errTaken)
 	}
 	if err := os.Rename(src, dst); err != nil {
 		return false, err
