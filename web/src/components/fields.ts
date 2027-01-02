@@ -3,6 +3,7 @@
 // filters.
 
 import type { Column } from '../core/api-types.js';
+import { FUTURE_NOTE, isFuture } from '../core/dates.js';
 import { checkedOf, el, fold, list, sameSet, todayISO, valueOf } from '../core/dom.js';
 import { countryName, countryOptions, parseCountry } from '../core/countries.js';
 import { label, valueLabel } from '../core/labels.js';
@@ -184,17 +185,26 @@ export function fieldControl(media: string, col: Column, value: string | undefin
   // when it was last consumed: typed to the year, the month or the day, picked in the
   // browser's calendar, or today at a click; marked consumed without one, the server dates it
   // on saving (ADR-0063). Not a date input, which takes whole days only: 2026 stays possible.
+  // Never in the future: the calendar offers none, and one typed is said at once (ADR-0077).
   if (col.name === 'consumed_on') {
-    const input = el('input', { type: 'text', value: value || '', inputmode: 'numeric', placeholder: 'YYYY, YYYY-MM or YYYY-MM-DD', oninput: (e: Event) => set(valueOf(e)) }) as HTMLInputElement;
-    const fill = (day: string) => { input.value = day; set(day); };
-    // the calendar is a date input of its own, out of sight, opened by its button
+    const note = el('span', { class: 'field-note err', 'aria-live': 'polite' });
+    const check = (v: string) => {
+      const future = isFuture(v.trim(), todayISO());
+      note.textContent = future ? FUTURE_NOTE : '';
+      input.setAttribute('aria-invalid', String(future));
+    };
+    const input = el('input', { type: 'text', value: value || '', inputmode: 'numeric', placeholder: 'YYYY, YYYY-MM or YYYY-MM-DD', oninput: (e: Event) => { set(valueOf(e)); check(valueOf(e)); } }) as HTMLInputElement;
+    const fill = (day: string) => { input.value = day; set(day); check(day); };
+    // the calendar is a date input of its own, out of sight, opened by its button; up to today
     const picker = el('input', { type: 'date', class: 'picker', tabindex: '-1', 'aria-hidden': 'true', onchange: (e: Event) => { if (valueOf(e)) fill(valueOf(e)); } }) as HTMLInputElement;
     const calendar = el('button', { type: 'button', class: 'icon', title: 'Pick a day', 'aria-label': 'Pick a day', onclick: () => {
-      picker.value = /^\d{4}-\d{2}-\d{2}$/.test(input.value) ? input.value : todayISO();
+      picker.max = todayISO(); // today, as the calendar opens: the page may have been open since yesterday
+      picker.value = /^\d{4}-\d{2}-\d{2}$/.test(input.value) && !isFuture(input.value, picker.max) ? input.value : picker.max;
       try { picker.showPicker(); } catch { picker.focus(); }
     } }, calendarIcon());
     const today = el('button', { type: 'button', onclick: () => fill(todayISO()) }, 'Today');
-    return el('div', { class: 'date-field' }, input, el('span', { class: 'picker-box' }, calendar, picker), today);
+    check(value || '');
+    return el('div', { class: 'date-field' }, input, el('span', { class: 'picker-box' }, calendar, picker), today, note);
   }
   if (col.type === 'boolean') {
     // an optional one writes true or nothing, which counts as false: a favourite (media-shelf ADR-0028)

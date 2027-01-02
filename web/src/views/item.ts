@@ -1,6 +1,7 @@
 // The item form in the drawer: view, edit and create rows (also from a review entry). The
 // markup is in item.html (ADR-0012); the draft and what to send are in core/item.ts.
 
+import { isFuture } from '../core/dates.js';
 import { closeDrawer, openDrawer } from '../components/drawer.js';
 import { handleWriteError } from '../components/errors.js';
 import { copiesEditor } from '../components/copies.js';
@@ -9,7 +10,7 @@ import { fieldControl } from '../components/fields.js';
 import { loadReport } from '../components/status.js';
 import { api, loadMedia } from '../core/api.js';
 import type { Column, Fields, Item, ItemResponse } from '../core/api-types.js';
-import { $, el, list, toast } from '../core/dom.js';
+import { $, el, list, toast, todayISO } from '../core/dom.js';
 import { changedItemFields, formSections, hasChanges, itemDraft, showsRequired } from '../core/item.js';
 import { label, MEDIA_LABELS } from '../core/labels.js';
 import { columns, copiesBy, loaded, openEntriesFor, vocab } from '../core/model.js';
@@ -126,6 +127,12 @@ export function openItem(media: string, id: string | null, opts: ItemOptions = {
     if (reviewed) draft.reviewed = 'true';
     const fields = changedItemFields(media, draft, original);
     if (original && Object.keys(fields).length === 0) { closeDrawer(); return; }
+    // a day not yet come is no date it was consumed: not sent; the field says it (ADR-0077)
+    if (isFuture((draft.consumed_on ?? '').trim(), todayISO())) {
+      document.querySelector<HTMLElement>('#drawer .date-field input[aria-invalid="true"]')?.focus();
+      if (reviewed) draft.reviewed = wasReviewed ?? '';
+      return;
+    }
     // unmarked, the date it was consumed goes with it: said first (ADR-0063)
     if (original?.consumed === 'true' && draft.consumed !== 'true' && original.consumed_on
       && !confirm(`${label(media, 'consumed_on')} ${original.consumed_on} will be cleared.`)) {

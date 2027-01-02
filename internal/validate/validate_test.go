@@ -470,3 +470,23 @@ func TestManifestMigrated(t *testing.T) {
 		assert.Nil(t, m.Migrated, "a malformed one is left out: "+bad)
 	}
 }
+
+// A consumed_on in the future is warned of, to its own precision (media-shelf ADR-0035).
+func TestConsumedOnInTheFuture(t *testing.T) {
+	s := loadSchema(t)
+	before := Today
+	Today = func() string { return "2027-01-02" }
+	defer func() { Today = before }()
+	for d, future := range map[string]bool{"2027-01-03": true, "2027-02": true, "2028": true, "2027-01-02": false, "2027-01": false, "2027": false, "2026-12-31": false} {
+		row := map[string]string{"id": "MOV-0001", "original_title": "X", "printed_title": "X", "formats": "DVD", "consumed": "true", "reviewed": "false", "consumed_on": d}
+		var got []string
+		for _, i := range CheckRow(s, "movie", row, "movies.csv", 2) {
+			got = append(got, i.Severity+" "+i.Message)
+		}
+		if future {
+			assert.DeepEqual(t, []string{"warning consumed_on: '" + d + "' is in the future (today is 2027-01-02)"}, got, d)
+		} else {
+			assert.Empty(t, got, d)
+		}
+	}
+}

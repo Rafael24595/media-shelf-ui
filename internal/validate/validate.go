@@ -131,6 +131,10 @@ func validDate(v string) bool {
 	return err == nil
 }
 
+// Today is today's date, YYYY-MM-DD, by the local clock: a consumed_on after it is in the
+// future (media-shelf ADR-0035). A variable, for the tests.
+var Today = func() string { return time.Now().Format("2006-01-02") }
+
 // partialDate tells whether v is YYYY, YYYY-MM or a real YYYY-MM-DD.
 func partialDate(v string) bool {
 	return partialRe.MatchString(v) && (len(v) < 10 || validDate(v))
@@ -225,6 +229,8 @@ func CheckRow(s *schema.Schema, media string, r map[string]string, file string, 
 			add(Warning, "consumed_on", fmt.Sprintf("consumed_on: '%s' is not YYYY, YYYY-MM or YYYY-MM-DD", d))
 		} else if consumed != "true" {
 			add(Warning, "consumed_on", "consumed_on: set on an item that is not consumed")
+		} else if today := Today(); d > today[:len(d)] {
+			add(Warning, "consumed_on", fmt.Sprintf("consumed_on: '%s' is in the future (today is %s)", d, today))
 		}
 	}
 	if d := r["created"]; d != "" && (!fullDateRe.MatchString(d) || !validDate(d)) {

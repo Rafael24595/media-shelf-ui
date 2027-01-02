@@ -52,7 +52,11 @@ html .chipedit .chip button, html .chipedit .chip button:is(:hover, :active, :fo
 html .chipedit .chip button:hover { color: var(--err); }
 
 /* a date typed, or today at a click (ADR-0063) */
-.date-field { display: flex; gap: 8px; }
+.date-field { display: flex; flex-wrap: wrap; gap: 8px; }
+/* a date in the future, said at once (ADR-0077) */
+.date-field .field-note { flex-basis: 100%; font-size: 12px; color: var(--err); }
+.date-field .field-note:empty { display: none; }
+.date-field input[aria-invalid="true"] { border-color: var(--err); }
 .date-field input { flex: 1; min-width: 0; }
 .date-field .picker-box { position: relative; display: inline-flex; }
 .date-field button.icon { display: inline-flex; align-items: center; justify-content: center; padding-left: 9px; padding-right: 9px; }
