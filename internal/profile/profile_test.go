@@ -160,8 +160,44 @@ func TestListValuesCountOncePerRow(t *testing.T) {
 	ann, ok := feature(mt, "actors", "Ann")
 	require.True(t, ok)
 	assert.Equal(t, 4, ann.Rows)
+	near(t, 4, ann.Weighted) // "ann" again is Ann, at her first place
 	_, ok = feature(mt, "actors", "Bob")
-	assert.True(t, ok)
+	assert.False(t, ok, "second billed in four films weighs 2: below three rows")
+}
+
+// TestTheCastWeighsByBilling: the lead counts whole, the second 1/2, the third 1/3 (ADR-0085);
+// a secondary of a saga all favourites stays below its lead.
+func TestTheCastWeighsByBilling(t *testing.T) {
+	rows := movies()
+	for _, r := range rows[:12] {
+		r["actors"] = "Lead|Second|Third"
+	}
+	mt := Compute([]Input{{Media: "movie", Columns: movieHeader, Rows: rows}}).Media[0]
+	lead, _ := feature(mt, "actors", "Lead")
+	second, _ := feature(mt, "actors", "Second")
+	third, _ := feature(mt, "actors", "Third")
+	assert.Equal(t, 12, second.Rows, "the rows are the rows")
+	near(t, 12, lead.Weighted)
+	near(t, 6, second.Weighted)
+	near(t, 4, third.Weighted)
+	// m01–m04 and m11–m12 of the twelve are favourites: 6
+	near(t, 3, second.WFavs)
+	near(t, lead.Excess/2, second.Excess)
+	near(t, 4-5*0.4, func() float64 { sf, _ := feature(mt, "genre", "Sci-Fi"); return sf.Excess }())
+	assert.True(t, lead.Excess > second.Excess && second.Excess > third.Excess)
+}
+
+// TestNoActorsForGames: a game's cast are its voices (ADR-0085).
+func TestNoActorsForGames(t *testing.T) {
+	rows := movies()
+	for _, r := range rows {
+		r["actors"] = "Voice"
+	}
+	mt := Compute([]Input{{Media: "video_game", Columns: movieHeader, Rows: rows}}).Media[0]
+	for _, f := range mt.Features {
+		assert.True(t, f.Column != "actors")
+	}
+	assert.True(t, len(Compute([]Input{{Media: "movie", Columns: movieHeader, Rows: rows}}).Media[0].Features) > len(mt.Features))
 }
 
 func TestFeaturesBelowThreeRowsAreNotListed(t *testing.T) {

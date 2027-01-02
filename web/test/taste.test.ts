@@ -6,7 +6,7 @@ import {
 } from '../src/core/taste.js';
 
 const feature = (column: string, value: string, n: number, f: number, affinity: number): TasteFeature =>
-  ({ column, value, n, f, rate: 0, affinity, lift: affinity / 2, excess: f - n * 0.4, evidence: [] });
+  ({ column, value, n, f, wn: n, wf: f, rate: 0, affinity, lift: affinity / 2, excess: f - n * 0.4, evidence: [] });
 
 // sorted as the server sends them: the most liked first
 const movies: MediaTaste = {

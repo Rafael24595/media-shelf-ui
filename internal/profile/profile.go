@@ -10,14 +10,15 @@ import (
 	"encoding/hex"
 	"math"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 )
 
 // Version is the algorithm's: raised by any change of the rules of ADR-0078 (features,
-// weights, prior, thresholds, rounding) or of ADR-0083 (the order).
-const Version = 2
+// weights, prior, thresholds, rounding), of ADR-0083 (the order) or of ADR-0085 (the cast).
+const Version = 3
 
 const (
 	prior        = 5.0 // α: the rows the base rate is worth, pulling a feature's rate toward it
@@ -29,22 +30,38 @@ const (
 )
 
 // Feature columns, in this order, with their weights for a row's score (ADR-0078, 3; the
-// weights are used by the ranking, the next step). decade
-// is worked out from release_date; a column a media type has not is left out.
+// weights are used by the ranking, the next step). decade is worked out from release_date; a
+// column a media type has not is left out, and so are those it is not read for (except).
 type featureColumn struct {
 	Name   string
 	Weight float64
+	Except []string // media types it is not read for
 }
 
 var featureColumns = []featureColumn{
-	{"genre", 1.0},
-	{"creator", 1.0},
-	{"tags", 0.75},
-	{"actors", 0.5},
-	{"decade", 0.5},
-	{"platform", 0.5},
-	{"publisher", 0.5},
-	{"countries", 0.25},
+	{"genre", 1.0, nil},
+	{"creator", 1.0, nil},
+	{"tags", 0.75, nil},
+	// a game's cast are its voices, which no one chooses a game by (ADR-0085)
+	{"actors", 0.5, []string{"video_game"}},
+	{"decade", 0.5, nil},
+	{"platform", 0.5, nil},
+	{"publisher", 0.5, nil},
+	{"countries", 0.25, nil},
+}
+
+// billed is the column whose values weigh by their place (ADR-0085): the cast, in billing order,
+// the first 1, the second 1/2, the third 1/3…, so that a lead counts whole and those who go
+// with the films they are in count little.
+const billed = "actors"
+
+// placeWeight is how much a value counts in a row, by its place among the row's values of its
+// column (0 the first).
+func placeWeight(column string, place int) float64 {
+	if column == billed {
+		return 1 / float64(place+1)
+	}
+	return 1
 }
 
 // Input is a media type's rows, with its columns (its file's header).
@@ -68,7 +85,7 @@ type MediaTaste struct {
 	Favorites int       `json:"favorites" description:"F: those that are favourites"`
 	BaseRate  float64   `json:"base_rate" description:"p = F / N"`
 	Enough    bool      `json:"enough" description:"whether there are rows and favourites enough to say anything"`
-	Features  []Feature `json:"features" description:"listed features (n ≥ 3), by favourites above the average, the most first (ADR-0083); none when not enough"`
+	Features  []Feature `json:"features" description:"listed features (wn ≥ 3), by favourites above the average, the most first (ADR-0083); none when not enough"`
 }
 
 // Feature is one value of a feature column, and how it goes with the favourites.
@@ -77,6 +94,8 @@ type Feature struct {
 	Value    string   `json:"value" description:"as most of its rows write it"`
 	Rows     int      `json:"n" description:"rows with it"`
 	Favorite int      `json:"f" description:"of them, favourites"`
+	Weighted float64  `json:"wn" description:"its rows weighed by billing (the cast, ADR-0085), n for the other columns; the figures below are worked out of wn and wf"`
+	WFavs    float64  `json:"wf" description:"its favourites weighed the same"`
 	Rate     float64  `json:"rate" description:"its favourite rate, smoothed toward the base rate"`
 	Affinity float64  `json:"affinity" description:"log-odds of its rate above the base rate's: 0 the average, positive liked more often"`
 	Lift     float64  `json:"lift" description:"rate / base rate - 1"`
@@ -118,13 +137,16 @@ func valuesOf(row map[string]string, column string) []string {
 func key(v string) string { return strings.ToLower(strings.TrimSpace(v)) }
 
 // columnsOf are the feature columns a media type has, in their order.
-func columnsOf(header []string) []string {
+func columnsOf(media string, header []string) []string {
 	has := map[string]bool{}
 	for _, h := range header {
 		has[h] = true
 	}
 	var out []string
 	for _, c := range featureColumns {
+		if slices.Contains(c.Except, media) {
+			continue
+		}
 		if (c.Name == "decade" && has["release_date"]) || has[c.Name] {
 			out = append(out, c.Name)
 		}
@@ -143,12 +165,12 @@ func round(x float64) float64 {
 func logit(p float64) float64 { return math.Log(p / (1 - p)) }
 
 // smoothed is a feature's rate, pulled toward the base rate by the prior (ADR-0078, 6).
-func smoothed(f, n int, p float64) float64 { return (float64(f) + prior*p) / (float64(n) + prior) }
+func smoothed(f, n, p float64) float64 { return (f + prior*p) / (n + prior) }
 
 // excess is how many more favourites a feature has than the base rate predicts for its rows
 // (ADR-0083): it grows with how much of it there is and how much more it is liked, so that a
 // genre of 150 rows outranks an actor of 5 films of one saga.
-func excess(f, n int, p float64) float64 { return float64(f) - float64(n)*p }
+func excess(f, n, p float64) float64 { return f - n*p }
 
 // affinity is a rate's log-odds above the base rate's (ADR-0078, 7).
 func affinity(rate, p float64) float64 { return logit(rate) - logit(p) }
@@ -166,7 +188,7 @@ func Compute(inputs []Input) Profile {
 	out := Profile{Version: Version, Media: []MediaTaste{}}
 	for _, in := range inputs {
 		rows := byID(in.Rows)
-		cols := columnsOf(in.Columns)
+		cols := columnsOf(in.Media, in.Columns)
 		hashRows(h, in.Media, cols, rows)
 		out.Media = append(out.Media, media(in.Media, cols, rows))
 	}
@@ -193,6 +215,7 @@ type tally struct {
 	firstForm []string       // forms in the order first met, to break ties
 	ids       []string
 	favs      []string
+	wn, wf    float64 // rows and favourites weighed by place (placeWeight)
 }
 
 func media(name string, cols []string, rows []map[string]string) MediaTaste {
@@ -212,13 +235,14 @@ func media(name string, cols []string, rows []map[string]string) MediaTaste {
 	}
 	p := float64(f) / float64(n)
 	for _, t := range tallies(cols, rows) {
-		if len(t.ids) < minListed {
+		// weighed: a secondary of five films counts less than three rows, and is not listed
+		if t.wn < minListed-1e-9 {
 			continue
 		}
-		rate := smoothed(len(t.favs), len(t.ids), p)
+		rate := smoothed(t.wf, t.wn, p)
 		mt.Features = append(mt.Features, Feature{
-			Column: t.column, Value: t.shown(), Rows: len(t.ids), Favorite: len(t.favs),
-			Rate: round(rate), Affinity: round(affinity(rate, p)), Lift: round(rate/p - 1), Excess: round(excess(len(t.favs), len(t.ids), p)),
+			Column: t.column, Value: t.shown(), Rows: len(t.ids), Favorite: len(t.favs), Weighted: round(t.wn), WFavs: round(t.wf),
+			Rate: round(rate), Affinity: round(affinity(rate, p)), Lift: round(rate/p - 1), Excess: round(excess(t.wf, t.wn, p)),
 			Evidence: evidence(t),
 		})
 	}
@@ -240,7 +264,8 @@ func media(name string, cols []string, rows []map[string]string) MediaTaste {
 	return mt
 }
 
-// tallies counts each feature's rows and favourites, a row counting once per feature.
+// tallies counts each feature's rows and favourites, a row counting once per feature, at the
+// weight of the first place it has in the row.
 func tallies(cols []string, rows []map[string]string) []*tally {
 	byKey := map[string]*tally{}
 	var order []string
@@ -248,12 +273,15 @@ func tallies(cols []string, rows []map[string]string) []*tally {
 		fav := r["favorite"] == "true"
 		for _, c := range cols {
 			seen := map[string]bool{}
+			place := 0
 			for _, v := range valuesOf(r, c) {
 				k := c + "\x1f" + key(v)
 				if seen[k] {
 					continue
 				}
 				seen[k] = true
+				w := placeWeight(c, place)
+				place++
 				t := byKey[k]
 				if t == nil {
 					t = &tally{column: c, forms: map[string]int{}}
@@ -265,8 +293,10 @@ func tallies(cols []string, rows []map[string]string) []*tally {
 				}
 				t.forms[v]++
 				t.ids = append(t.ids, r["id"])
+				t.wn += w
 				if fav {
 					t.favs = append(t.favs, r["id"])
+					t.wf += w
 				}
 			}
 		}

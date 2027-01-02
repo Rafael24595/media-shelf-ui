@@ -8,10 +8,12 @@ export interface TasteFeature {
   value: string;
   n: number;        // rows with it
   f: number;        // of them, favourites
+  wn: number;       // its rows weighed by billing for the cast (ADR-0085), n otherwise
+  wf: number;       // its favourites weighed the same
   rate: number;     // its favourite rate, smoothed toward the base rate
   affinity: number; // log-odds above the base rate's: 0 the average
   lift: number;     // rate / base rate - 1
-  excess: number;   // favourites above what the average gives its rows, f - n·p (ADR-0083)
+  excess: number;   // favourites above what the average gives its rows, wf - wn·p (ADR-0083, ADR-0085)
   evidence: string[];
 }
 
