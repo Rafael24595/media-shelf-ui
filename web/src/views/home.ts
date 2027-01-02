@@ -5,11 +5,11 @@
 import { $, pct, todayISO } from '../core/dom.js';
 import { CONSUMED_LABEL, MEDIA_LABELS, MISSING_LABELS, REASON_LABELS } from '../core/labels.js';
 import { wireMonthKey } from '../core/monthkey.js';
-import { addedFigure, ago, barHeights, consumedFigure, migrationMark, segments, since, timeline, undatedNote, yearBounds, yearOnlyText, yearsHeading, type Dated, type MonthCount } from '../core/timeline.js';
+import { addedFigure, ago, askedYear, barHeights, consumedFigure, migrationMark, segments, since, timeline, undatedNote, yearBounds, yearOnlyText, yearQuery, yearsHeading, type Dated, type MonthCount } from '../core/timeline.js';
 import { filterHref, viewHref } from '../core/listview.js';
 import { summary, type CollectionSummary, type CrossCount } from '../core/summary.js';
 import { render, type Fragment } from '../core/template.js';
-import { detailHref, navigate } from '../core/urls.js';
+import { detailHref, navigate, setURL } from '../core/urls.js';
 import { PRIORITY_LABELS, wishSummary } from '../core/wishlist.js';
 
 // Every figure links to its view with only that filter (viewHref, filterHref).
@@ -96,7 +96,8 @@ function crossRows(page: Fragment, list: string, field: string, values: CrossCou
 function fillOverTime(page: Fragment): void {
   const today = todayISO();
   const { first, last } = yearBounds(today);
-  let year = last;
+  // the year the address asks for, else today's (ADR-0088)
+  let year = askedYear(location.search, { first, last });
   const draw = () => {
     page.text('year', year);
     page.slot('prev').toggleAttribute('disabled', year <= first);
@@ -107,6 +108,7 @@ function fillOverTime(page: Fragment): void {
     const to = String(Number(year) + by);
     if (to < first || to > last) return;
     year = to;
+    setURL('/' + yearQuery(year, last), false); // in place, as the lists' filters (ADR-0088)
     draw();
   };
   page.on('prev', 'click', () => step(-1)).on('next', 'click', () => step(1));

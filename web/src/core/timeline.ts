@@ -80,6 +80,16 @@ export function yearBounds(today: string): { first: string; last: string } {
   return { first: first > last ? last : first, last };
 }
 
+// askedYear is the year the Summary's address asks for (?year=2025, ADR-0088), when it is one
+// the card may show; otherwise the last, today's.
+export function askedYear(search: string, bounds: { first: string; last: string }): string {
+  const y = new URLSearchParams(search).get('year') ?? '';
+  return /^\d{4}$/.test(y) && y >= bounds.first && y <= bounds.last ? y : bounds.last;
+}
+
+// yearQuery writes the year shown in the address, leaving out today's: the Summary as it opens.
+export const yearQuery = (year: string, last: string): string => (year === last ? '' : `?year=${year}`);
+
 // timeline works the figures out for a year (by default today's), as of today (YYYY-MM-DD).
 // What the migration left undated is counted in its year only (ADR-0076): the Before column.
 export function timeline(today: string, year: string = yearOf(today)): Timeline {

@@ -9,7 +9,7 @@ import { CONSUMED_LABEL, MEDIA_LABELS, MISSING_LABELS, REASON_LABELS } from '../
 import { summary, type CollectionSummary, type CrossCount } from '../core/summary.js';
 import { render, type Fragment } from '../core/template.js';
 import { wireMonthKey } from '../core/monthkey.js';
-import { addedFigure, ago, barHeights, consumedFigure, migrationMark, segments, since, timeline, undatedNote, yearBounds, yearOnlyText, yearsHeading, type Dated, type MonthCount } from '../core/timeline.js';
+import { addedFigure, ago, askedYear, barHeights, consumedFigure, migrationMark, segments, since, timeline, undatedNote, yearBounds, yearOnlyText, yearQuery, yearsHeading, type Dated, type MonthCount } from '../core/timeline.js';
 import { PRIORITY_LABELS, wishSummary } from '../core/wishlist.js';
 
 // listOf is a collection's list on the phone, sorted as asked
@@ -66,7 +66,8 @@ function fillCollection(card: Fragment, c: CollectionSummary): void {
 function fillOverTime(page: Fragment): void {
   const today = todayISO();
   const { first, last } = yearBounds(today);
-  let year = last;
+  // the year the address asks for, else today's (ADR-0088)
+  let year = askedYear(location.search, { first, last });
   const draw = () => {
     page.text('year', year);
     page.slot('prev').toggleAttribute('disabled', year <= first);
@@ -77,6 +78,7 @@ function fillOverTime(page: Fragment): void {
     const to = String(Number(year) + by);
     if (to < first || to > last) return;
     year = to;
+    history.replaceState(history.state, '', '/summary' + yearQuery(year, last)); // in place (ADR-0088)
     draw();
   };
   page.on('prev', 'click', () => step(-1)).on('next', 'click', () => step(1));

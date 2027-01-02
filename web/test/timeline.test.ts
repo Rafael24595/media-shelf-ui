@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { beforeEach, describe, it } from 'node:test';
 
-import { addedFigure, ago, beforeLegend, consumedFigure, kindsShown, legend, migrationMark, segments, since, timeline, undatedNote, yearBounds, yearMonths, yearsHeading } from '../src/core/timeline.js';
+import { addedFigure, ago, askedYear, beforeLegend, consumedFigure, kindsShown, legend, migrationMark, segments, since, timeline, undatedNote, yearBounds, yearMonths, yearQuery, yearsHeading } from '../src/core/timeline.js';
 import { state } from '../src/core/state.js';
 import { items, resetState } from './fixture.js';
 
@@ -176,5 +176,20 @@ describe('the same row in every year (ADR-0076)', () => {
     const rows = (year: string) => timeline(TODAY, year).consumed.map((m) => `${m.media} ${m.current.count}`);
     assert.deepEqual(rows('2027'), ['movie 2', 'video_game 0']);
     assert.deepEqual(rows('2026'), ['movie 3', 'video_game 1']);
+  });
+});
+
+describe('the year in the address of the Summary (ADR-0088)', () => {
+  const bounds = { first: '2026', last: '2027' };
+  it('takes a year the card may show', () => {
+    assert.equal(askedYear('?year=2026', bounds), '2026');
+    assert.equal(askedYear('?year=2027', bounds), '2027');
+  });
+  it('takes the current year for anything else', () => {
+    for (const q of ['', '?year=2025', '?year=2028', '?year=26', '?year=abcd', '?other=1']) assert.equal(askedYear(q, bounds), '2027', q);
+  });
+  it('leaves the current year out of the address', () => {
+    assert.equal(yearQuery('2026', '2027'), '?year=2026');
+    assert.equal(yearQuery('2027', '2027'), '');
   });
 });
