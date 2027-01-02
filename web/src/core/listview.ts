@@ -63,6 +63,8 @@ export interface Chip {
 // values are combined with OR ("any") or AND ("all"); different filters are combined with AND.
 export const LIST_FILTERS: [field: string, title: string][] = [
   ['formats', 'Format'], ['platform', 'Platform'], ['genre', 'Genre'], ['tags', 'Tag'],
+  // the people, so that the Taste page can link a creator or an actor to their rows (ADR-0086)
+  ['creator', 'Creator'], ['actors', 'Actor'], ['publisher', 'Publisher'],
   ['missing_items', 'Missing'], ['countries', 'Country'],
 ];
 
@@ -127,7 +129,7 @@ export function sortColumns(media: string): [key: string, title: string][] {
 export const hasFavorites = (media: string): boolean => columns(media).some((c) => c.name === 'favorite');
 
 // IN_PANEL are the list filters shown under More filters, not in the toolbar (ADR-0039).
-export const IN_PANEL = new Set(['genre', 'tags', 'missing_items', 'countries']);
+export const IN_PANEL = new Set(['genre', 'tags', 'creator', 'actors', 'publisher', 'missing_items', 'countries']);
 
 // moreInUse counts the filters of the More filters panel that are in use, for its button.
 export function moreInUse(vs: ListView): number {
@@ -150,7 +152,8 @@ export type Layout = 'list' | 'covers';
 //   q, in=<column> (repeatable: where q looks), consumed=true|false, reviewed=true|false,
 //   incomplete=1, nocondition=1, queued=1, cover=missing|low|good, favorite=1,
 //   <field>=value (repeatable) and <field>_match=all for formats, platform, genre, tags,
-//   missing_items, countries (codes); sort=<column>, order=desc, page=N (1-based), size=N,
+//   creator, actors, publisher, missing_items, countries (codes);
+//   sort=<column>, order=desc, page=N (1-based), size=N,
 //   view=covers
 export function parseView(media: string, params: URLSearchParams): ListView {
   const bool = (k: string): ListView['consumed'] => { const v = params.get(k); return v === 'true' || v === 'false' ? v : ''; };

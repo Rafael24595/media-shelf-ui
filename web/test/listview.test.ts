@@ -32,8 +32,8 @@ describe('tableColumns', () => {
 
 describe('listFields', () => {
   it('only gives the filters whose column the media type has', () => {
-    assert.deepEqual(listFields('movie').map(([f]) => f), ['formats', 'genre', 'tags', 'missing_items', 'countries']);
-    assert.deepEqual(listFields('video_game').map(([f]) => f), ['formats', 'platform', 'genre', 'tags', 'missing_items', 'countries']);
+    assert.deepEqual(listFields('movie').map(([f]) => f), ['formats', 'genre', 'tags', 'creator', 'actors', 'missing_items', 'countries']);
+    assert.deepEqual(listFields('video_game').map(([f]) => f), ['formats', 'platform', 'genre', 'tags', 'creator', 'missing_items', 'countries']);
   });
 });
 
@@ -72,7 +72,13 @@ describe('parseView', () => {
       { q: vs.q, consumed: vs.consumed, reviewed: vs.reviewed, incomplete: vs.incomplete, queued: vs.queued, sort: vs.sort, dir: vs.dir, page: vs.page, size: vs.size },
       { q: '', consumed: '', reviewed: '', incomplete: false, queued: false, sort: 'id', dir: 1, page: 0, size: DEFAULT_SIZE },
     );
-    assert.deepEqual(Object.keys(vs.lists), ['formats', 'genre', 'tags', 'missing_items', 'countries']);
+    assert.deepEqual(Object.keys(vs.lists), ['formats', 'genre', 'tags', 'creator', 'actors', 'missing_items', 'countries']);
+  });
+  it('filters by a person exactly, as the Taste page links (ADR-0086)', () => {
+    const vs = view('movie', 'actors=Robin%20Williams&creator=Chris%20Columbus');
+    assert.deepEqual([...vs.lists.actors!.values], ['Robin Williams']);
+    assert.deepEqual([...vs.lists.creator!.values], ['Chris Columbus']);
+    assert.ok(viewQuery('movie', vs).includes('actors=Robin+Williams'));
   });
   it('reads every parameter', () => {
     const vs = view('movie', 'q=alien&consumed=true&reviewed=false&incomplete=1&queued=1&genre=Drama&genre=Horror&genre_match=all&sort=release_date&order=desc&page=3&size=50');
