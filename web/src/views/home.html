@@ -1,7 +1,9 @@
 <!-- Summary: totals per collection, review queue, wishlist, missing pieces, genres, photos
      and proposals. Filled by home.js; every figure links to its filtered view. -->
 
-<h1>Collection summary</h1>
+<!-- the Taste page is a branch of the Summary (ADR-0081): a button, drawn by each theme as its
+     own buttons are, as a link would be too quiet beside the title -->
+<div class="page-head"><h1>Collection summary</h1><button type="button" data-slot="taste">Taste profile →</button></div>
 
 <div class="kpis">
   <div><div class="sub">Total</div><div class="big" data-slot="total"></div></div>

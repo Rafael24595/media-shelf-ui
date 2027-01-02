@@ -55,6 +55,7 @@ async function start(): Promise<void> {
       'views/item',
       'views/validate',
       'views/storage',
+      'views/taste',
       'views/detail',
       'components/photo-strip',
       'components/lightbox',

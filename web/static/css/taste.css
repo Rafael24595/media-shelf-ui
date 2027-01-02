@@ -1,0 +1,58 @@
+/* Taste (/taste, ADR-0081): the taste profile's charts. Liked and less liked are two hues of the
+   media-type colours, so that every theme has its own (ADR-0070, media-shelf ADR-0033), with the
+   side of the middle line and the signed figures saying it too, never the colour alone.
+   Themes without those colours (ADR-0070) fall back to their accent and their grey. */
+:root { --taste-more: var(--kind-terracotta, var(--accent)); --taste-less: var(--kind-slate, var(--muted)); }
+
+/* the way to the Taste page from the Summary's heading, and back (ADR-0081) */
+.page-head { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+.page-head h1 { margin: 0; }
+.page-head > button { margin-left: auto; } /* the page's action, where the collections have theirs */
+.taste-back { margin-bottom: 8px; }
+.taste-note { display: flex; align-items: center; gap: 6px; margin: -4px 0 14px; }
+.taste-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; margin-bottom: 10px; }
+.taste-bar .seg button + button { margin-left: -1px; }
+.taste-bar .seg button:not(:first-child):not(:last-child) { border-radius: 0; }
+.taste-few { margin: 0 0 12px; }
+.taste-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.taste-grid .card > .sub { margin-bottom: 12px; }
+.taste-extremes { grid-row: span 2; }
+.taste-foot { margin-top: 14px; }
+@media (max-width: 1000px) { .taste-grid { grid-template-columns: minmax(0, 1fr); } .taste-extremes { grid-row: auto; } }
+
+/* the diverging bars: a label, a track with its middle line, the lift and the share */
+.taste-rows { display: grid; grid-template-columns: minmax(0, 11em) minmax(80px, 1fr) 3.4em auto; gap: 5px 10px; align-items: center; }
+.taste-row { display: contents; }
+.taste-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); text-decoration: none; }
+a.taste-label[href]:hover { text-decoration: underline; }
+.taste-track { position: relative; height: 12px; }
+.taste-rows .taste-track::before { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--line); }
+.taste-fill { position: absolute; top: 0; bottom: 0; }
+.taste-row.more .taste-fill { left: 50%; background: var(--taste-more); border-radius: 0 4px 4px 0; }
+.taste-row.less .taste-fill { right: 50%; background: var(--taste-less); border-radius: 4px 0 0 4px; }
+.taste-lift { font-variant-numeric: tabular-nums; text-align: right; font-weight: 600; }
+.taste-share { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.taste-gap { grid-column: 1 / -1; height: 6px; border-bottom: 1px dashed var(--line); margin-bottom: 6px; }
+
+/* the affinity map */
+.taste-svg { width: 100%; height: auto; display: block; overflow: visible; }
+.taste-grid-lines line { stroke: var(--line); stroke-width: 1; }
+.taste-grid-lines line.zero { stroke: var(--muted); }
+.taste-grid-lines line.backed { stroke: var(--muted); stroke-dasharray: 4 4; }
+.taste-grid-lines text { fill: var(--muted); font-size: 11px; }
+.taste-grid-lines text.axis-title { font-size: 11px; }
+.taste-dots circle { stroke: var(--panel); stroke-width: 1.5; fill-opacity: .8; }
+.taste-dots circle.more { fill: var(--taste-more); }
+.taste-dots circle.less { fill: var(--taste-less); }
+.taste-dots circle.even { fill: var(--muted); }
+.taste-dots circle:hover { fill-opacity: 1; stroke: var(--text); }
+.taste-labels line.leader { stroke: var(--muted); stroke-width: 1; }
+.taste-labels text { fill: var(--text); font-size: 11px; paint-order: stroke; stroke: var(--panel); stroke-width: 3px; stroke-linejoin: round; pointer-events: none; }
+
+/* the decades: rows, favourites in colour, a mark where the average share would reach */
+.taste-decade-rows { display: grid; grid-template-columns: 4em minmax(80px, 1fr) auto; gap: 5px 10px; align-items: center; }
+.taste-decade { font-variant-numeric: tabular-nums; cursor: help; }
+.taste-track.decade { display: flex; gap: 2px; }
+.taste-dfav { background: var(--taste-more); border-radius: 4px 0 0 4px; }
+.taste-drest { background: color-mix(in srgb, var(--muted) 35%, transparent); border-radius: 0 4px 4px 0; }
+.taste-base { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--text); }

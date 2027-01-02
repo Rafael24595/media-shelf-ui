@@ -10,6 +10,7 @@ import { CONSUMED_LABEL, label, valueLabel } from './labels.js';
 import { columns, copiesBy, copiesByFormats, formatField, openEntriesFor, schema } from './model.js';
 import { state } from './state.js';
 import { printedTitles, shownTitle } from './titles.js';
+import { slugOf } from './urls.js';
 
 // ListFilter is one list filter of the URL: the values asked for and whether an item must
 // have all of them (otherwise any).
@@ -321,3 +322,12 @@ export function clearFilters(vs: ListView): void {
 const lastSpace = (t: string): number => t.trimEnd().lastIndexOf(' ');
 export const titleHead = (t = ''): string => t.slice(0, lastSpace(t) + 1);
 export const titleLast = (t = ''): string => t.slice(lastSpace(t) + 1);
+
+// viewHref is a collection's view with only these settings (ADR-0005 URLs), discarding the
+// filters used before in it.
+export const viewHref = (m: string, params: Partial<ListView> = {}): string =>
+  `/${slugOf(m)}${viewQuery(m, Object.assign(parseView(m, new URLSearchParams()), params))}`;
+
+// filterHref is a collection's view with one list column filtered to one value.
+export const filterHref = (m: string, field: string, value: string): string =>
+  viewHref(m, { lists: { [field]: { values: new Set([value]), all: false } } });

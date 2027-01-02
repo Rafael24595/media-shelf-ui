@@ -1,0 +1,50 @@
+<!-- Taste (/taste): the taste profile (ADR-0078, ADR-0081), worked out by the server from the
+     favourites: the most and least favoured features, the affinity map and the decades, for
+     one media type at a time. Filled by taste.js. -->
+<nav class="taste-back"><a class="link" href="/">← Summary</a></nav>
+<h1>Taste profile</h1>
+<p class="sub taste-note"><span class="spinner" aria-hidden="true" data-slot="spinner"></span> <span data-slot="note">Working out the profile…</span></p>
+
+<div class="taste-bar" data-slot="bar">
+  <span class="seg" role="group" aria-label="Media type" data-slot="media"><template data-slot="media-button"><button type="button" data-slot="b"></button></template></span>
+  <span class="seg" role="group" aria-label="Feature" data-slot="columns"><template data-slot="column-button"><button type="button" data-slot="b"></button></template></span>
+</div>
+<p class="sub taste-few" data-slot="few"></p>
+
+<div class="taste-grid" data-slot="charts">
+  <div class="card taste-extremes">
+    <h3>Most and least favoured</h3>
+    <div class="sub">How much more or less often than your average a feature goes with a favourite, among those with 3 rows or more.</div>
+    <div class="taste-rows" data-slot="rows">
+      <template data-slot="row">
+        <div class="taste-row" data-slot="row">
+          <a class="taste-label" data-slot="label"><span data-slot="value"></span> <span class="sub" data-slot="column"></span></a>
+          <span class="taste-track"><span class="taste-fill" data-slot="fill"></span></span>
+          <span class="taste-lift" data-slot="lift"></span>
+          <span class="sub taste-share" data-slot="share"></span>
+        </div>
+      </template>
+      <template data-slot="gap"><div class="taste-gap" aria-hidden="true"></div></template>
+      <template data-slot="none"><span class="sub">Nothing stands out here.</span></template>
+    </div>
+  </div>
+
+  <div class="card taste-map">
+    <h3>Affinity map</h3>
+    <div class="sub">Every feature by its rows (across, on a log scale) and its affinity (up, liked more often; down, less). To the right of the dashed line, 10 rows or more: well backed.</div>
+    <div class="taste-plot" data-slot="plot"></div>
+  </div>
+
+  <div class="card taste-decades" data-slot="decades-card">
+    <h3>By decade</h3>
+    <div class="sub">Rows of each decade of release, the favourites in colour; the line is your average.</div>
+    <div class="taste-decade-rows" data-slot="decades">
+      <template data-slot="decade">
+        <span class="taste-decade" data-slot="name"></span>
+        <span class="taste-track decade"><span class="taste-dfav" data-slot="fav"></span><span class="taste-drest" data-slot="rest"></span><span class="taste-base" data-slot="base"></span></span>
+        <span class="sub taste-share" data-slot="share"></span>
+      </template>
+    </div>
+  </div>
+</div>
+<p class="sub taste-foot" data-slot="foot"></p>

@@ -6,16 +6,13 @@ import { $, pct, todayISO } from '../core/dom.js';
 import { CONSUMED_LABEL, MEDIA_LABELS, MISSING_LABELS, REASON_LABELS } from '../core/labels.js';
 import { wireMonthKey } from '../core/monthkey.js';
 import { addedFigure, ago, barHeights, consumedFigure, migrationMark, segments, since, timeline, undatedNote, yearBounds, yearOnlyText, yearsHeading, type Dated, type MonthCount } from '../core/timeline.js';
-import { parseView, viewQuery, type ListView } from '../core/listview.js';
+import { filterHref, viewHref } from '../core/listview.js';
 import { summary, type CollectionSummary, type CrossCount } from '../core/summary.js';
 import { render, type Fragment } from '../core/template.js';
-import { detailHref, slugOf } from '../core/urls.js';
+import { detailHref, navigate } from '../core/urls.js';
 import { PRIORITY_LABELS, wishSummary } from '../core/wishlist.js';
 
-// Every figure links to its view with only that filter (ADR-0005 URLs), discarding the
-// filters used before in that collection.
-const to = (m: string, params: Partial<ListView> = {}): string => `/${slugOf(m)}${viewQuery(m, Object.assign(parseView(m, new URLSearchParams()), params))}`;
-const listFilter = (m: string, field: string, value: string): string => to(m, { lists: { [field]: { values: new Set([value]), all: false } } });
+// Every figure links to its view with only that filter (viewHref, filterHref).
 
 export function renderHome(): void {
   const s = summary();
@@ -49,26 +46,29 @@ export function renderHome(): void {
   page.show('proposals', s.proposals > 0);
   if (s.proposals) page.text('proposals-count', s.proposals);
 
+  page.on('taste', 'click', () => navigate('/taste'));
+
   page.mount($('#view'));
 }
+
 
 function fillCollection(card: Fragment, c: CollectionSummary): void {
   card.attr('dot', 'data-media', c.media); // its colour, the key of the bars (ADR-0070)
   const m = c.media;
-  card.text('name', MEDIA_LABELS[m] || m).href('name', to(m))
-    .text('count', c.total).href('count', to(m))
-    .href('consumed', to(m, { consumed: 'true' }))
+  card.text('name', MEDIA_LABELS[m] || m).href('name', viewHref(m))
+    .text('count', c.total).href('count', viewHref(m))
+    .href('consumed', viewHref(m, { consumed: 'true' }))
     .text('consumed-label', CONSUMED_LABEL[m] || 'Consumed')
     .text('consumed-value', `${c.consumed} (${pct(c.consumed, c.total)}%)`)
-    .href('reviewed', to(m, { reviewed: 'true' }))
+    .href('reviewed', viewHref(m, { reviewed: 'true' }))
     .text('reviewed-value', `${c.reviewed} (${pct(c.reviewed, c.total)}%)`)
-    .href('incomplete', to(m, { incomplete: true }))
+    .href('incomplete', viewHref(m, { incomplete: true }))
     .text('incomplete-value', c.incomplete)
     .attr('reviewed-bar', 'style', `width:${pct(c.reviewed, c.total)}%`)
     .show('formats', c.formats.length > 0)
     .show('empty', c.formats.length === 0);
   for (const { value, count } of c.formats) {
-    card.add('formats', 'format', (row) => row.text('label', value).href('label', listFilter(m, c.formatField, value)).text('count', count));
+    card.add('formats', 'format', (row) => row.text('label', value).href('label', filterHref(m, c.formatField, value)).text('count', count));
   }
 }
 
@@ -78,13 +78,13 @@ function crossRows(page: Fragment, list: string, field: string, values: CrossCou
   for (const { value, total, perMedia } of values) {
     if (perMedia.length === 1) {
       const only = perMedia[0]?.media ?? '';
-      page.add(list, 'value', (row) => row.text('label', label(value)).href('label', listFilter(only, field, value)).text('count', total));
+      page.add(list, 'value', (row) => row.text('label', label(value)).href('label', filterHref(only, field, value)).text('count', total));
       continue;
     }
     page.add(list, 'value-per-media', (row) => {
       row.text('label', label(value)).text('count', total);
       for (const { media, count } of perMedia) {
-        row.add('media', 'media-link', (link) => link.text('link', `${MEDIA_LABELS[media]} ${count}`).href('link', listFilter(media, field, value)));
+        row.add('media', 'media-link', (link) => link.text('link', `${MEDIA_LABELS[media]} ${count}`).href('link', filterHref(media, field, value)));
       }
     });
   }
@@ -128,7 +128,7 @@ function fillYear(page: Fragment, today: string, year: string): void {
   page.clear('years').clear('months');
   for (const years of t.consumed) {
     const f = consumedFigure(years, MEDIA_LABELS[years.media] || years.media, CONSUMED_LABEL[years.media] || 'Consumed');
-    page.add('years', 'year', (k) => k.href('link', to(years.media, { consumed: 'true', sort: 'consumed_on', dir: -1 }))
+    page.add('years', 'year', (k) => k.href('link', viewHref(years.media, { consumed: 'true', sort: 'consumed_on', dir: -1 }))
       .text('label', f.label).text('count', f.count).text('before', f.before));
   }
   page.text('years-head', yearsHeading(year)).text('undated', undatedNote(t.undated));
