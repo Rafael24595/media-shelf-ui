@@ -2,6 +2,8 @@
      core/timeline.ts) in one column; what the phone can open is a link, the rest a number. -->
 <div class="summary">
   <p class="hint"><span data-slot="total"></span> items · <span data-slot="reviewed"></span> reviewed</p>
+  <!-- the Taste page, a branch of the Summary (ADR-0082) -->
+  <a class="taste-open" href="/summary/taste">Taste profile <span aria-hidden="true">›</span></a>
   <div data-slot="collections">
     <template data-slot="collection">
       <section class="sum">
@@ -67,6 +69,6 @@
 
   <section class="sum" data-slot="photos">
     <h3><a href="/photos">Photos</a> <a class="sum-n" href="/photos" data-slot="photos-pending"></a></h3>
-    <div class="sum-rows"><span>Waiting to be cataloged</span><span data-slot="photos-pending-2"></span><a href="/review">In review</a><span data-slot="photos-review"></span></div>
+    <div class="sum-rows"><span>Waiting to be cataloged</span><span data-slot="photos-pending-2"></span><a href="/photos">In review</a><span data-slot="photos-review"></span></div>
   </section>
 </div>

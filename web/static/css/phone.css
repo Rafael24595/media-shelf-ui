@@ -209,3 +209,31 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .year-nav button:disabled { color: var(--muted); opacity: .35; cursor: default; }
 .sum-years-list { display: contents; }
 .summary .over-head .year-nav button { font-size: 24px; padding: 4px 12px; } /* for the finger */
+
+/* Taste (/summary/taste, ADR-0082): the profile in one column. Liked and less liked take the
+   terracotta and slate media-type colours; the side of the middle line and the signed figures
+   say it too. */
+.taste { --taste-more: var(--kind-terracotta, var(--accent)); --taste-less: var(--kind-slate, var(--muted)); }
+.taste .chips { margin-top: 6px; }
+.taste .chips[hidden], .taste .sum[hidden] { display: none; }
+.taste-open { display: flex; align-items: center; justify-content: space-between; width: 100%; margin: 10px 0; padding: 11px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--fg); font: inherit; font-size: 15px; font-weight: 600; text-decoration: none; }
+.ptaste-help { margin: 0 0 8px; font-size: 13px; }
+.ptaste-row { padding: 6px 0; }
+.ptaste-head { display: flex; align-items: baseline; gap: 8px; font-size: 15px; }
+.ptaste-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ptaste-name small, .ptaste-share { color: var(--muted); font-size: 12px; }
+.ptaste-head b { font-variant-numeric: tabular-nums; }
+.ptaste-track { position: relative; height: 10px; margin: 4px 0 2px; }
+.ptaste-track::before { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--line); }
+.ptaste-fill { position: absolute; top: 0; bottom: 0; }
+.ptaste-row.more .ptaste-fill { left: 50%; background: var(--taste-more); border-radius: 0 4px 4px 0; }
+.ptaste-row.less .ptaste-fill { right: 50%; background: var(--taste-less); border-radius: 4px 0 0 4px; }
+.ptaste-row.thin .ptaste-fill { opacity: .55; }
+.ptaste-share { font-variant-numeric: tabular-nums; }
+.ptaste-gap { border-bottom: 1px dashed var(--line); margin: 6px 0; }
+.ptaste-decades { display: grid; grid-template-columns: 3.2em minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; font-size: 14px; font-variant-numeric: tabular-nums; }
+.ptaste-decades small { color: var(--muted); }
+.ptaste-dtrack { position: relative; display: flex; gap: 2px; height: 10px; }
+.ptaste-dfav { background: var(--taste-more); border-radius: 4px 0 0 4px; }
+.ptaste-drest { background: color-mix(in srgb, var(--muted) 35%, transparent); border-radius: 0 4px 4px 0; }
+.ptaste-base { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--fg); }

@@ -1,0 +1,38 @@
+<!-- Taste (/summary/taste, phone/taste.ts, ADR-0082): the taste profile in one column, a branch
+     of the Summary. The affinity map stays on the computer: on a phone it is a cloud of dots
+     too close to tap; the bars say which features have few rows instead. -->
+<div class="taste">
+  <p class="hint" data-slot="note">Working out the profile…</p>
+  <div class="chips" role="group" aria-label="Media type" data-slot="media"><template data-slot="media-button"><button type="button" data-slot="b"></button></template></div>
+  <div class="chips" role="group" aria-label="Feature" data-slot="columns"><template data-slot="column-button"><button type="button" data-slot="b"></button></template></div>
+  <p class="hint" data-slot="few"></p>
+
+  <section class="sum" data-slot="extremes">
+    <h3>Most and least favoured</h3>
+    <p class="hint ptaste-help">Against your average, among features with 3 rows or more.</p>
+    <div data-slot="rows">
+      <template data-slot="row">
+        <div class="ptaste-row" data-slot="row">
+          <div class="ptaste-head"><span class="ptaste-name"><span data-slot="value"></span> <small data-slot="column"></small></span><b data-slot="lift"></b></div>
+          <div class="ptaste-track"><span class="ptaste-fill" data-slot="fill"></span></div>
+          <small class="ptaste-share" data-slot="share"></small>
+        </div>
+      </template>
+      <template data-slot="gap"><div class="ptaste-gap" aria-hidden="true"></div></template>
+      <template data-slot="none"><p class="hint">Nothing stands out here.</p></template>
+    </div>
+  </section>
+
+  <section class="sum" data-slot="decades-card">
+    <h3>By decade</h3>
+    <p class="hint ptaste-help">Favourites in colour; the line is your average.</p>
+    <div class="ptaste-decades" data-slot="decades">
+      <template data-slot="decade">
+        <span data-slot="name"></span>
+        <span class="ptaste-dtrack"><span class="ptaste-dfav" data-slot="fav"></span><span class="ptaste-drest" data-slot="rest"></span><span class="ptaste-base" data-slot="base"></span></span>
+        <small data-slot="share"></small>
+      </template>
+    </div>
+  </section>
+  <p class="hint" data-slot="foot"></p>
+</div>

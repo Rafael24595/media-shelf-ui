@@ -1,5 +1,5 @@
 // The phone's page (ADR-0033, ADR-0035): loads the schema and the data the phone may read, and
-// draws Look up, a record, the Summary (ADR-0069), Review (the queue, an entry, the proposals,
+// draws Look up, a record, the Summary (ADR-0069) and its Taste (ADR-0082), Review (the queue, an entry, the proposals,
 // a request) or Photos from the address. Served by the phone's listener for every page address; the desktop's entry
 // point is main.ts.
 
@@ -18,6 +18,7 @@ import { renderRequest } from './request.js';
 import { renderReview } from './review.js';
 import { setUpScheme } from './scheme.js';
 import { renderSummary } from './summary.js';
+import { renderTaste } from './taste.js';
 import { readyCount } from './review-show.js';
 import { opensInPage } from './show.js';
 import { queueFile } from '../core/model.js';
@@ -36,6 +37,11 @@ function draw(scroll = 0): void {
     tab = 'summary';
     heading = 'Summary';
     renderSummary(view);
+  } else if (parts[0] === 'summary' && parts[1] === 'taste' && parts.length === 2) {
+    tab = 'summary';
+    back = true;
+    heading = 'Taste profile';
+    renderTaste(view);
   } else if (parts[0] === 'photos') {
     tab = 'photos';
     heading = 'Photos';
@@ -116,7 +122,7 @@ const sends = (path: string): boolean => path.startsWith('/photos') || /^\/revie
 async function start(): Promise<void> {
   view.replaceChildren(el('p', { class: 'hint loading' }, 'Loading the collection…'));
   try {
-    await Promise.all([loadSchema().then(() => applyKinds()), loadManifest(), loadTemplates('phone/look-up', 'phone/record', 'phone/photos', 'phone/review', 'phone/entry', 'phone/request', 'phone/summary')]);
+    await Promise.all([loadSchema().then(() => applyKinds()), loadManifest(), loadTemplates('phone/look-up', 'phone/record', 'phone/photos', 'phone/review', 'phone/entry', 'phone/request', 'phone/summary', 'phone/taste')]);
     await Promise.all([...mediaKeys().map((m) => loadMedia(m)), loadQueue(), loadWishlist(), loadPhotos(), loadThumbs(), loadRequests()]);
   } catch (err) {
     view.replaceChildren(el('p', { class: 'notice err' }, 'The data could not be loaded: ' + (err instanceof Error ? err.message : String(err))));
