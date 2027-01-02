@@ -11,9 +11,10 @@ import { filterHref } from '../core/listview.js';
 import { mediaKeys, schema } from '../core/model.js';
 import {
   COLUMN_NAMES, columnsOf, decades, excessText, extremes, inColumn, liftText, mapScale, placeLabels, rowTicks, shareText, TASTE_COLUMNS, WELL_BACKED,
-  type MediaTaste, type TasteFeature, type TasteProfile,
+  parseTaste, tasteQuery, type MediaTaste, type TasteFeature, type TasteProfile,
 } from '../core/taste.js';
 import { render, type Fragment } from '../core/template.js';
+import { setURL } from '../core/urls.js';
 
 // profile is the last profile taken, kept while the app is open
 export const profile = keepLatest(() => api<TasteProfile>('GET', '/api/profile'));
@@ -21,13 +22,25 @@ export const profile = keepLatest(() => api<TasteProfile>('GET', '/api/profile')
 // EXTREMES is how many features each side of the diverging chart shows
 const EXTREMES = 10;
 
-// the media type and the column shown, kept while the app is open
+// the media type and the column shown: from the address (ADR-0087), else the last ones while the
+// app is open
 let shownMedia = '';
 let shownColumn = '';
+
+// show changes what is shown and writes it in the address, in place: Back leaves the page, as
+// the lists' filters do
+function show(media: string, column: string): void {
+  shownMedia = media;
+  shownColumn = column;
+  setURL('/taste' + tasteQuery({ media, column }), false);
+}
 
 const mediaLabel = (m: string): string => MEDIA_LABELS[m] || schema().media_types[m]?.label || m;
 
 export function renderTaste(): void {
+  const asked = parseTaste(location.search);
+  if (asked.media) shownMedia = asked.media;
+  if (asked.media || asked.column) shownColumn = asked.column;
   const page = render('views/taste').mount($('#view'));
   void draw(page);
 }
@@ -69,12 +82,13 @@ function drawProfile(page: Fragment, p: TasteProfile): void {
   page.clear('media');
   for (const m of enough) {
     page.add('media', 'media-button', (b) => b.text('b', mediaLabel(m.media)).attr('b', 'aria-pressed', String(m.media === shownMedia))
-      .on('b', 'click', () => { shownMedia = m.media; drawProfile(page, p); }));
+      // a column the other media type has not goes back to all of them, in the address too
+      .on('b', 'click', () => { show(m.media, columnsOf(m).includes(shownColumn) ? shownColumn : ''); drawProfile(page, p); }));
   }
   page.clear('columns');
   for (const [c, label] of [['', 'All'] as [string, string], ...TASTE_COLUMNS.filter(([c]) => cols.includes(c))]) {
     page.add('columns', 'column-button', (b) => b.text('b', label).attr('b', 'aria-pressed', String(c === shownColumn))
-      .on('b', 'click', () => { shownColumn = c; drawProfile(page, p); }));
+      .on('b', 'click', () => { show(shownMedia, c); drawProfile(page, p); }));
   }
   drawExtremes(page, mt);
   drawMap(page, mt);

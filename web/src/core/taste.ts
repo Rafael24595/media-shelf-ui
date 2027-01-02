@@ -140,3 +140,22 @@ export function placeLabels(labels: Label[], gap: number, reach: number): number
   }
   return out;
 }
+
+// TasteView is what the Taste page shows: a media type and a column ('' for all of them).
+export interface TasteView { media: string; column: string }
+
+// parseTaste reads the Taste page's address (ADR-0087): ?media=video_game&column=actors. What
+// is missing is '' and the page takes its default; a value it does not have is ignored there.
+export function parseTaste(search: string): TasteView {
+  const q = new URLSearchParams(search);
+  return { media: q.get('media') || '', column: q.get('column') || '' };
+}
+
+// tasteQuery writes it back, leaving out what is empty: '' for the page as it opens.
+export function tasteQuery(v: TasteView): string {
+  const q = new URLSearchParams();
+  if (v.media) q.set('media', v.media);
+  if (v.column) q.set('column', v.column);
+  const s = q.toString();
+  return s ? `?${s}` : '';
+}

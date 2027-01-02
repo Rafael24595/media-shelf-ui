@@ -9,7 +9,7 @@ import { keepLatest } from '../core/latest.js';
 import { mediaKeys, schema } from '../core/model.js';
 import {
   COLUMN_NAMES, columnsOf, decades, excessText, extremes, inColumn, liftText, TASTE_COLUMNS, WELL_BACKED,
-  type MediaTaste, type TasteFeature, type TasteProfile,
+  parseTaste, tasteQuery, type MediaTaste, type TasteFeature, type TasteProfile,
 } from '../core/taste.js';
 import { render, type Fragment } from '../core/template.js';
 
@@ -20,12 +20,24 @@ export const profile = keepLatest(() => api<TasteProfile>('GET', '/api/profile')
 // EXTREMES is how many features each side shows: fewer than the computer's, on a phone's height
 const EXTREMES = 8;
 
+// the media type and the column shown: from the address (ADR-0087), else the last ones
 let shownMedia = '';
 let shownColumn = '';
+
+// show changes what is shown and writes it in the address, in place, keeping the entry's state
+// (how far it is scrolled, main.ts)
+function show(media: string, column: string): void {
+  shownMedia = media;
+  shownColumn = column;
+  history.replaceState(history.state, '', '/summary/taste' + tasteQuery({ media, column }));
+}
 
 const mediaLabel = (m: string): string => MEDIA_LABELS[m] || schema().media_types[m]?.label || m;
 
 export function renderTaste(view: HTMLElement): void {
+  const asked = parseTaste(location.search);
+  if (asked.media) shownMedia = asked.media;
+  if (asked.media || asked.column) shownColumn = asked.column;
   const page = render('phone/taste').mount(view);
   void draw(page);
 }
@@ -62,12 +74,13 @@ function drawProfile(page: Fragment, p: TasteProfile): void {
   page.clear('media');
   for (const m of enough) {
     page.add('media', 'media-button', (b) => b.text('b', mediaLabel(m.media)).toggle('b', 'on', m.media === shownMedia)
-      .attr('b', 'aria-pressed', String(m.media === shownMedia)).on('b', 'click', () => { shownMedia = m.media; drawProfile(page, p); }));
+      .attr('b', 'aria-pressed', String(m.media === shownMedia))// a column the other media type has not goes back to all of them, in the address too
+      .on('b', 'click', () => { show(m.media, columnsOf(m).includes(shownColumn) ? shownColumn : ''); drawProfile(page, p); }));
   }
   page.clear('columns');
   for (const [c, label] of [['', 'All'] as [string, string], ...TASTE_COLUMNS.filter(([c]) => cols.includes(c))]) {
     page.add('columns', 'column-button', (b) => b.text('b', label).toggle('b', 'on', c === shownColumn)
-      .attr('b', 'aria-pressed', String(c === shownColumn)).on('b', 'click', () => { shownColumn = c; drawProfile(page, p); }));
+      .attr('b', 'aria-pressed', String(c === shownColumn)).on('b', 'click', () => { show(shownMedia, c); drawProfile(page, p); }));
   }
   drawExtremes(page, mt);
   drawDecades(page, mt);

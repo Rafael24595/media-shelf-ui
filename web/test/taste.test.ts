@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert';
 import { describe, it } from 'node:test';
 
 import {
-  columnsOf, decades, excessText, extremes, inColumn, liftText, mapScale, type MediaTaste, placeLabels, rowTicks, shareText, type TasteFeature,
+  columnsOf, decades, excessText, extremes, inColumn, parseTaste, tasteQuery, liftText, mapScale, type MediaTaste, placeLabels, rowTicks, shareText, type TasteFeature,
 } from '../src/core/taste.js';
 
 const feature = (column: string, value: string, n: number, f: number, affinity: number): TasteFeature =>
@@ -82,5 +82,13 @@ describe('the taste profile (ADR-0078)', () => {
   });
   it('leaves names apart where they are', () => {
     assert.deepEqual(placeLabels([{ x: 0, y: 80 }, { x: 0, y: 20 }], 13, 120), [80, 20]);
+  });
+  it('keeps the media type and the column in the address (ADR-0087)', () => {
+    assert.deepEqual(parseTaste('?media=video_game&column=genre'), { media: 'video_game', column: 'genre' });
+    assert.deepEqual(parseTaste(''), { media: '', column: '' });
+    assert.equal(tasteQuery({ media: 'movie', column: 'actors' }), '?media=movie&column=actors');
+    assert.equal(tasteQuery({ media: 'movie', column: '' }), '?media=movie');
+    assert.equal(tasteQuery({ media: '', column: '' }), '');
+    assert.deepEqual(parseTaste(tasteQuery({ media: 'series', column: 'tags' })), { media: 'series', column: 'tags' });
   });
 });
